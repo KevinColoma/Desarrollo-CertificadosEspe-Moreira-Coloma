@@ -1,0 +1,39 @@
+<!-- Archivo: login.component.html. Modulo: certificados. Que hace: parte del host de desarrollo. Descripcion: archivo del host de desarrollo del modulo. -->
+<div class="login-page">
+  <p-card styleClass="login-card">
+    <ng-template pTemplate="header">
+      <div class="login-header">
+        <img src="assets/layout/images/Espe-logo100.png" alt="ESPE" class="login-logo" />
+        <h2>Módulo de Certificados</h2>
+        <p>SIGI · ESPE</p>
+      </div>
+    </ng-template>
+
+    <div *ngIf="isMockMode; else ssoLoading" class="login-form">
+      <p class="login-hint">Acceso simulado para desarrollo. Selecciona un rol para continuar.</p>
+
+      <label for="role">Rol</label>
+      <p-dropdown
+        inputId="role"
+        [options]="roles"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="selectedRole"
+        styleClass="w-full"
+      ></p-dropdown>
+
+      <p-button
+        label="Ingresar"
+        icon="pi pi-sign-in"
+        styleClass="w-full mt-3"
+        (onClick)="ingresar()"
+      ></p-button>
+    </div>
+
+    <ng-template #ssoLoading>
+      <div class="login-form">
+        <p>Redirigiendo al inicio de sesión institucional...</p>
+      </div>
+    </ng-template>
+  </p-card>
+</div>

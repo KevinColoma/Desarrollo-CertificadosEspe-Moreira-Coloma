@@ -1,0 +1,49 @@
+/* Archivo: login.component.scss. Modulo: certificados. Que hace: parte del host de desarrollo. Descripcion: estilos del host de desarrollo del modulo. */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-ground);
+  padding: 1rem;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+.login-header {
+  text-align: center;
+  padding: 2rem 2rem 1rem;
+}
+
+.login-logo {
+  width: 140px;
+  margin-bottom: 1rem;
+}
+
+.login-header h2 {
+  margin: 0;
+}
+
+.login-header p {
+  margin: 0.25rem 0 0;
+  color: var(--text-color-secondary);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.login-hint {
+  margin: 0 0 0.5rem;
+  color: var(--text-color-secondary);
+  font-size: 0.9rem;
+}
+
+.w-full {
+  width: 100%;
+}

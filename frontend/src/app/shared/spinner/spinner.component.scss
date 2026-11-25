@@ -1,0 +1,15 @@
+/* Archivo: spinner.component.scss. Modulo: certificados. Que hace: indicador de carga. Descripcion: estilos del host de desarrollo del modulo. */
+
+
+.spinner-content {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.spinner-text {
+  margin-top: 0px; /* ajusta a tu gusto */
+  font-size: 1.3rem;
+  color: white
+}

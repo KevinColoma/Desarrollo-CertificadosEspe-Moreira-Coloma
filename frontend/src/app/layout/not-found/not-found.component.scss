@@ -1,0 +1,29 @@
+/* Archivo: not-found.component.scss. Modulo: certificados. Que hace: pagina de recurso no encontrado. Descripcion: estilos del host de desarrollo del modulo. */
+.notfound-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+}
+
+.notfound-card {
+  text-align: center;
+  padding: 40px;
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+
+.code {
+  font-size: 6rem;
+  margin: 0;
+  color: var(--primary-color);
+}
+
+h2 {
+  margin: 10px 0;
+}
+
+p {
+  margin-bottom: 20px;
+  color: var(--text-color-secondary);
+}

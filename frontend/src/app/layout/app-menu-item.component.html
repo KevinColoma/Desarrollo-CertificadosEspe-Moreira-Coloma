@@ -1,0 +1,49 @@
+<!-- Archivo: app-menu-item.component.html. Modulo: certificados. Que hace: item del menu lateral. Descripcion: archivo del host de desarrollo del modulo. -->
+<ng-container *ngIf="item.visible !== false">
+  <!-- Item con lógica de click personalizada -->
+  <a
+    href="#"
+    (click)="onItemClick($event)"
+    class="menuitem"
+    [class.menuitem-parent]="hasItems"
+    [class.menuitem-active]="active && hasItems"
+    [class.menuitem-link]="!hasItems"
+    [class.menuitem-current]="isActive && !hasItems"
+  >
+    <!-- Icono -->
+    <i
+      *ngIf="item.icon?.type === 'prime'"
+      [class]="'menuitem-icon ' + item.icon.value"
+    ></i>
+    <span
+      *ngIf="item.icon?.type === 'material'"
+      class="material-icons menuitem-icon"
+    >
+      {{ item.icon.value }}
+    </span>
+
+    <!-- Label -->
+    <span class="menuitem-label">{{ item.label }}</span>
+
+    <!-- Flecha (solo si tiene hijos) -->
+    <i
+      *ngIf="hasItems"
+      [class]="active ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
+      class="menuitem-toggle"
+    ></i>
+  </a>
+
+  <!-- Submenu (solo si tiene items) -->
+  <ul
+    *ngIf="hasItems"
+    [@submenuAnimation]="animationState"
+    class="submenu"
+  >
+    <li *ngFor="let child of item.items; let i = index"
+        app-menuitem
+        [item]="child"
+        [index]="i"
+        [parentKey]="key">
+    </li>
+  </ul>
+</ng-container>

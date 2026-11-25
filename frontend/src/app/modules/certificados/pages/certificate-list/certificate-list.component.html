@@ -1,0 +1,107 @@
+<!-- Archivo: certificate-list.component.html. Modulo: certificados. Que hace: CRUD de certificados. Descripcion: archivo del host de desarrollo del modulo. -->
+<div class="card">
+  <div class="header">
+    <div>
+      <h2>Certificados</h2>
+      <p>CRUD mínimo para validar la conexión con Oracle.</p>
+    </div>
+    <p-button label="Nuevo" icon="pi pi-plus" (onClick)="openNew()"></p-button>
+  </div>
+
+  <p-table
+    [value]="certificates"
+    [loading]="loading"
+    [paginator]="true"
+    [rows]="10"
+    responsiveLayout="scroll"
+    styleClass="p-datatable-sm"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Código</th>
+        <th>Nombre</th>
+        <th>Descripción</th>
+        <th>Estado</th>
+        <th style="width: 10rem">Acciones</th>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="body" let-certificate>
+      <tr>
+        <td>{{ certificate.code }}</td>
+        <td>{{ certificate.name }}</td>
+        <td>{{ certificate.description }}</td>
+        <td>
+          <p-tag
+            [value]="certificate.status === 'ACTIVE' ? 'Activo' : 'Revocado'"
+            [severity]="certificate.status === 'ACTIVE' ? 'success' : 'danger'"
+          ></p-tag>
+        </td>
+        <td>
+          <p-button
+            icon="pi pi-pencil"
+            styleClass="p-button-text p-button-sm"
+            (onClick)="openEdit(certificate)"
+          ></p-button>
+          <p-button
+            icon="pi pi-trash"
+            styleClass="p-button-text p-button-sm p-button-danger"
+            (onClick)="confirmDelete(certificate)"
+          ></p-button>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="5">No hay certificados registrados.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+
+<p-dialog
+  [(visible)]="dialogVisible"
+  [header]="editingId === null ? 'Nuevo certificado' : 'Editar certificado'"
+  [modal]="true"
+  appendTo="body"
+  [baseZIndex]="1000"
+  [style]="{ width: '32rem' }"
+>
+  <form [formGroup]="form" class="form">
+    <label for="code">Código</label>
+    <input id="code" pInputText formControlName="code" maxlength="50" />
+    <small class="error" *ngIf="form.get('code')?.invalid && form.get('code')?.touched">
+      El código es obligatorio y admite hasta 50 caracteres.
+    </small>
+
+    <label for="name">Nombre</label>
+    <input id="name" pInputText formControlName="name" maxlength="200" />
+    <small class="error" *ngIf="form.get('name')?.invalid && form.get('name')?.touched">
+      El nombre es obligatorio y admite hasta 200 caracteres.
+    </small>
+
+    <label for="description">Descripción</label>
+    <textarea id="description" pInputTextarea formControlName="description" rows="3" maxlength="500"></textarea>
+
+    <label for="status">Estado</label>
+    <p-dropdown
+      inputId="status"
+      formControlName="status"
+      [options]="statusOptions"
+      optionLabel="label"
+      optionValue="value"
+      styleClass="w-full"
+    ></p-dropdown>
+  </form>
+
+  <ng-template pTemplate="footer">
+    <p-button label="Cancelar" styleClass="p-button-text" (onClick)="dialogVisible = false"></p-button>
+    <p-button
+      label="Guardar"
+      icon="pi pi-save"
+      [loading]="saving"
+      (onClick)="save()"
+    ></p-button>
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,42 @@
+/* Archivo: certificate-list.component.scss. Modulo: certificados. Que hace: CRUD de certificados. Descripcion: estilos del host de desarrollo del modulo. */
+.card {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  padding: 1.5rem;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.header h2 {
+  margin: 0;
+}
+
+.header p {
+  margin: 0.25rem 0 0;
+  color: var(--text-color-secondary);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.form label {
+  font-weight: 600;
+}
+
+.error {
+  color: var(--red-500);
+}
+
+.w-full {
+  width: 100%;
+}
