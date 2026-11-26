@@ -9,26 +9,34 @@
       </div>
     </ng-template>
 
-    <div *ngIf="isMockMode; else ssoLoading" class="login-form">
-      <p class="login-hint">Acceso simulado para desarrollo. Selecciona un rol para continuar.</p>
+    <form *ngIf="isMockMode; else ssoLoading" class="login-form" [formGroup]="loginForm" (ngSubmit)="ingresar()">
+      <p class="login-hint">Acceso local simulado. Selecciona una persona ficticia para continuar.</p>
 
-      <label for="role">Rol</label>
+      <label for="identity">Persona de demostración</label>
       <p-dropdown
-        inputId="role"
-        [options]="roles"
+        inputId="identity"
+        [options]="identities"
         optionLabel="label"
-        optionValue="value"
-        [(ngModel)]="selectedRole"
+        optionValue="alias"
+        placeholder="Selecciona una persona"
+        formControlName="alias"
         styleClass="w-full"
       ></p-dropdown>
 
+      <p *ngIf="checkingSession" class="login-hint" role="status">Comprobando la sesión…</p>
+      <p *ngIf="loginError || (sessionError$ | async) as message" class="text-red-600" role="alert">
+        {{ message }}
+      </p>
+
       <p-button
+        type="submit"
         label="Ingresar"
         icon="pi pi-sign-in"
         styleClass="w-full mt-3"
-        (onClick)="ingresar()"
+        [loading]="submitting"
+        [disabled]="checkingSession || submitting || loginForm.invalid"
       ></p-button>
-    </div>
+    </form>
 
     <ng-template #ssoLoading>
       <div class="login-form">

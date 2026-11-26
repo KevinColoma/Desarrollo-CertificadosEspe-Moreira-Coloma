@@ -2,16 +2,16 @@
  * Archivo: certificados-routing.module.ts.
  * Modulo: certificados.
  * Que hace: define las rutas internas del modulo.
- * Descripcion: la ruta raiz del modulo muestra la gestion de certificados.
+ * Descripcion: la ruta raiz del modulo muestra su pagina de bienvenida.
  */
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
-import { CertificateListComponent } from './pages/certificate-list/certificate-list.component';
+import { CertificatesWelcomeComponent } from './pages/certificates-welcome/certificates-welcome.component';
 
 const routes: Routes = [
   {
     path: '',
-    component: CertificateListComponent,
+    component: CertificatesWelcomeComponent,
     data: { breadcrumb: 'Certificados' },
   },
 ];

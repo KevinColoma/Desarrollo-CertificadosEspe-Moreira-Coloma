@@ -4,11 +4,13 @@
  * Que hace: permite iniciar sesion en modo simulado o redirige a WSO2.
  * Descripcion: es una pantalla de desarrollo; en produccion se usa el SSO institucional.
  */
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { environment } from 'src/environments/environment';
+import { finalize, from } from 'rxjs';
 import { AuthService } from '../../service/auth.service';
-import { MOCK_ROLES, UserRole } from '../auth.types';
+import { MOCK_IDENTITIES } from '../mock-identities';
 
 
 @Component({
@@ -18,13 +20,20 @@ import { MOCK_ROLES, UserRole } from '../auth.types';
 })
 export class LoginComponent implements OnInit {
 
-  readonly roles = MOCK_ROLES;
-  selectedRole: UserRole = 'ADMIN';
-  readonly isMockMode = environment.authMode === 'mock';
+  readonly identities = MOCK_IDENTITIES;
+  readonly loginForm = new FormGroup({
+    alias: new FormControl<string | null>(null, Validators.required),
+  });
+  readonly isMockMode = this.authService.isMockMode();
+  readonly sessionError$ = this.authService.sessionError$;
+  checkingSession = true;
+  submitting = false;
+  loginError = '';
 
   constructor(
     private readonly authService: AuthService,
     private readonly router: Router,
+    private readonly destroyRef: DestroyRef,
   ) {
   }
 
@@ -34,12 +43,29 @@ export class LoginComponent implements OnInit {
       return;
     }
 
-    if (this.authService.isLoggedIn()) {
-      this.router.navigate(['/certificados']);
-    }
+    from(this.authService.whenAuthReady()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((valid) => {
+      if (valid) {
+        void this.router.navigate(['/certificados']);
+      } else {
+        this.checkingSession = false;
+      }
+    });
   }
 
   ingresar(): void {
-    this.authService.loginMock(this.selectedRole);
+    const alias = this.loginForm.controls.alias.value;
+    if (!this.isMockMode || !alias || this.checkingSession || this.submitting) {
+      return;
+    }
+
+    this.loginError = '';
+    this.submitting = true;
+    this.authService.loginMock(alias).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.submitting = false),
+    ).subscribe({
+      next: () => void this.router.navigate(['/certificados']),
+      error: (error: Error) => this.loginError = error.message,
+    });
   }
 }

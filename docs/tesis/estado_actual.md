@@ -23,14 +23,31 @@ ni modificarse automáticamente.
 - Instrucciones de verificación en el [README del backend](../../backend/README.md).
 - Evidencia y condiciones de cierre en el [informe de la fase 1](../../cierre_fase_1.md).
 
-## Avance del backend — Fase 2A
+## Avance del backend — Fase 2A validada
 
 - JPA reactivado solo para las entidades y repositorios de `TESIS_ESPE.PERSONA`, `ROL` y `PERSONA_ROL`. La entidad y el repositorio `CERTIFICADOS` de la plantilla siguen fuera de JPA.
 - Servicio interno de consulta de personas y sus roles registrados, con DTO y transacción de solo lectura. No se añadieron endpoints ni se conectó el servicio al login.
 - Se mantienen `spring.jpa.hibernate.ddl-auto=none`, `spring.flyway.enabled=false` y `spring.sql.init.mode=never`, sin modificaciones automáticas en Oracle.
 - Compilación y suite local sin Oracle: 11 pruebas aprobadas. Los perfiles `mock` y `wso2` inicializaron los tres repositorios JPA con un datasource simulado, sin cargar el modelo de la plantilla.
-- La verificación JPA contra Oracle queda pendiente de autorización expresa para `TESIS_APP_RO`, mediante `oracleIdentityReadOnlyTest`. La prueba JDBC de la fase 1 no validaba los mapeos JPA.
+- **Prueba JPA real aprobada:** `bash ./gradlew oracleIdentityReadOnlyTest --rerun-tasks --console=plain` terminó con `BUILD SUCCESSFUL in 16s`. La cuenta de lectura `TESIS_APP_RO` verificó en Oracle XE 21c (servicio `xepdb1`, PDB `XEPDB1`) la consulta JPA de una persona, su rol y la relación de clave compuesta en `TESIS_ESPE`.
 - Detalles en el [informe de la fase 2A](cierre_fase_2a.md).
+
+## Avance del backend — Fase 2B validada
+
+- Autenticación simulada local mediante sesión HTTP y catálogo cerrado de alias. El catálogo versionado permanece vacío; los alias autorizados se configuran externamente. Se eliminaron la identidad predeterminada y las cabeceras como fuente de autenticación.
+- El contexto propio consulta los roles vigentes en Oracle mediante el servicio de identidad. El único permiso activo es `VIEW_OWN_CONTEXT`; no hay permisos de negocio ni registro externo habilitados.
+- Las mutaciones de sesión requieren CSRF. El perfil `mock` exige configuración local explícita y escucha en loopback.
+- Validación local: 39 pruebas aprobadas con servicios simulados. Angular no se modificó.
+- **Validación funcional contra Oracle XE 21c aprobada:** acceso sin sesión `401`, obtención del token CSRF e inicio con `docente-carlos` (`204`). `/api/v1.0/private/me` devolvió a Carlos Andrade Demo con los roles `DOCENTE` y `SOLICITANTE`. El cierre devolvió `204` y la sesión anterior dejó de autorizar el acceso.
+- Contrato, pruebas y procedimiento en el [informe de la fase 2B](cierre_fase_2b.md).
+
+## Avance del frontend — Fase 2C validada
+
+- El login de SIGI muestra las cinco identidades ficticias aprobadas. Angular envía solo el alias, usa la sesión y CSRF del backend y verifica el contexto mediante `/private/me`. El layout muestra el nombre y los roles para información, sin conceder permisos.
+- El módulo carga una bienvenida provisional sin consultar el CRUD antiguo. El frontend y el proxy de desarrollo se limitan a loopback; el adaptador WSO2 sigue separado.
+- Validación automatizada: compilaciones `local` y `wso2` correctas, 19 pruebas aprobadas y recorrido en navegador mediante el proxy con API simulada.
+- **Validación manual con la integración real:** el equipo probó Angular, Spring Boot en modo mock y Oracle XE 21c en el navegador. Confirmó que la interfaz del login ESPE se visualiza correctamente, conserva el diseño de SIGI y que el inicio de sesión integrado funciona satisfactoriamente.
+- Alcance, pruebas y procedimiento de verificación manual en el [informe de la fase 2C](cierre_fase_2c.md).
 
 ## Funcionalidades verificadas en Oracle
 

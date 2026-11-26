@@ -78,17 +78,21 @@
         </div>
 
         <!-- Cerrar sesión -->
-        <a
-            style="cursor: pointer"
-            class="layout-topbar-action flex align-items-center gap-1"
+        <small *ngIf="authService.sessionError$ | async as error" class="text-red-600" role="alert">
+            {{ error }}
+        </small>
+        <button
+            type="button"
+            class="p-link layout-topbar-action flex align-items-center gap-1"
             (click)="logout()"
             pRipple
             pTooltip="Cerrar sesión"
             tooltipPosition="bottom"
+            [disabled]="(authService.logoutPending$ | async) === true"
         >
             <i class="pi pi-sign-out" style="font-size: 1.25rem;"></i>
             <span>Salir</span>
-        </a>
+        </button>
 
     </div>
 </div>

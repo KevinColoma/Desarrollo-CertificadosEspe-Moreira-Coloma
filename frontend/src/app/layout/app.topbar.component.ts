@@ -41,8 +41,7 @@ export class AppTopbarComponent {
         this.layoutService.onTopbarMenuToggle();
     }
 
-    logout() {
-        // logout() redirige la pagina completa al logout de WSO2.
+    logout(): void {
         this.authService.logout();
     }
 }
