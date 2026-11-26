@@ -2,7 +2,8 @@
 
 Java 17 and Spring Boot 3 backend for the certificados module. Phase 1 verified
 read-only access to the existing `TESIS_ESPE` V2 schema. Phase 2A adds JPA
-queries for registered people and roles.
+queries for registered people and roles. Phase 2B uses those queries for the
+local mock session.
 
 ## Local verification without Oracle
 
@@ -15,7 +16,8 @@ bash ./gradlew test
 The ordinary suite excludes the `oracle-read-only` and `oracle-identity-read-only`
 tags. The configuration tests load `mock` and `wso2` with no server or external
 connections. They verify the three JPA repositories, isolation of the legacy
-CRUD, and rejection of the Oracle owner account.
+CRUD, and rejection of the Oracle owner account. The session tests use MockMvc
+and a stubbed identity service; they do not connect to Oracle.
 
 ## Oracle configuration
 
@@ -37,7 +39,7 @@ privileges inherited through roles. This phase neither creates accounts nor
 changes grants. Do not use the schema owner or the template account. Hikari's
 read-only setting does not enforce Oracle privileges.
 
-`mock` (the default) and `wso2` share the same datasource settings. Flyway is
+The explicitly selected `mock` and `wso2` profiles share the same datasource settings. Flyway is
 disabled and its runtime dependencies were removed. Hibernate uses `ddl-auto=none`
 and Spring SQL initialization is set to `never`; `SqlInitializationAutoConfiguration`
 remains excluded. The reference SQL, historical migrations and demo Compose file
@@ -91,3 +93,24 @@ The test confirms the session account, service and PDB before querying
 role, composite key and role names returned by the service. It runs only reads,
 opens no HTTP port and prints no personal records. Do not insert a fixture if
 the schema has no existing association.
+
+## Phase 2B: local mock sessions
+
+The mock backend requires `SPRING_PROFILES_ACTIVE=mock` and `APP_ENV=local`.
+It binds to `127.0.0.1` by default, requires a loopback listener, and uses
+`TESIS_APP_RO` for Oracle. Do not expose it via a shared proxy or tunnel.
+
+The alias catalog is empty by default. After explicit approval, add only
+approved fictional identities to an external properties file. Use one entry
+per alias as follows, replacing both placeholders with approved values:
+
+```properties
+app.auth.mock.aliases.<approved-alias>=<approved-person-id>
+```
+
+Aliases must start with a lowercase ASCII letter and contain at most 64
+lowercase letters, digits or hyphens. IDs must be positive `PERSONA.ID_PERSONA`
+values. No roles or credentials belong in the catalog. For the session contract
+and the authorized Oracle verification steps, see the
+[Phase 2B report](../docs/tesis/cierre_fase_2b.md). The unchanged Angular host
+still uses the legacy headers and cannot sign in against this backend.

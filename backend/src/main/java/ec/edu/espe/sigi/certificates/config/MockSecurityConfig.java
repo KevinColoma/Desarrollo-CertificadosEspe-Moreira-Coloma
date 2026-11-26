@@ -1,50 +1,76 @@
 /**
  * Archivo: MockSecurityConfig.java.
  * Modulo: certificados.
- * Que hace: configura seguridad simulada para desarrollo local.
- * Descripcion: activa el filtro mock y deja publicos salud, documentacion y rutas publicas.
+ * Configura sesiones, CSRF y autorizacion local con denegacion por defecto.
  */
 package ec.edu.espe.sigi.certificates.config;
 
+import ec.edu.espe.sigi.certificates.core.model.identity.IdentityPermission;
 import ec.edu.espe.sigi.certificates.security.MockAuthFilter;
+import ec.edu.espe.sigi.certificates.security.MockIdentityService;
+import ec.edu.espe.sigi.certificates.security.MockSessionController;
+import ec.edu.espe.sigi.certificates.utils.ApiConstants;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.context.NullSecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.servlet.util.matcher.MvcRequestMatcher;
+import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
 
 
 @Configuration
 @EnableWebSecurity
 @Profile("mock")
+@EnableConfigurationProperties(MockIdentityCatalog.class)
 public class MockSecurityConfig {
+
+    public static final String CSRF_HEADER = "X-XSRF-TOKEN";
 
     @Bean
     public SecurityFilterChain mockSecurityFilterChain(
             HttpSecurity http,
-            MockAuthFilter mockAuthFilter
+            MockIdentityService identities,
+            HandlerMappingIntrospector introspector,
+            @Value("${server.servlet.session.cookie.name}") String sessionCookieName
     ) throws Exception {
+        var routes = new MvcRequestMatcher.Builder(introspector);
+        HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
+        csrfTokens.setHeaderName(CSRF_HEADER);
 
         http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
                 .cors(Customizer.withDefaults())
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .requestCache(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .logout(logout -> logout
+                        .logoutRequestMatcher(routes.pattern(HttpMethod.DELETE, MockSessionController.SESSION_PATH))
+                        .deleteCookies(sessionCookieName)
+                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/actuator/health",
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/api/v1.0/public/**"
-                        ).permitAll()
-                        .anyRequest().authenticated()
+                        .requestMatchers(HttpMethod.GET, MockSessionController.CSRF_PATH).permitAll()
+                        .requestMatchers(HttpMethod.POST, MockSessionController.SESSION_PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, ApiConstants.API_V1 + ApiConstants.PRIVATE + "/me")
+                        .hasAuthority(IdentityPermission.VIEW_OWN_CONTEXT.name())
+                        .anyRequest().denyAll()
                 )
-                .addFilterBefore(mockAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new MockAuthFilter(identities,
+                        routes.pattern(ApiConstants.API_V1 + ApiConstants.PRIVATE + "/**")), CsrfFilter.class);
 
         return http.build();
     }

@@ -14,7 +14,9 @@ import ec.edu.espe.sigi.certificates.core.repository.identity.PersonRoleReposito
 import ec.edu.espe.sigi.certificates.core.repository.identity.RoleRepository;
 import ec.edu.espe.sigi.certificates.core.service.certificates.CertificateService;
 import ec.edu.espe.sigi.certificates.core.service.identity.IdentityQueryService;
+import ec.edu.espe.sigi.certificates.security.MockSessionController;
 import jakarta.persistence.EntityManagerFactory;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
@@ -42,6 +44,9 @@ class OracleConfigurationTest {
                 .withPropertyValues("spring.profiles.active=" + profile)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
+                    if ("wso2".equals(profile)) {
+                        assertThat(context).doesNotHaveBean(MockSessionController.class);
+                    }
                     var environment = context.getEnvironment();
                     assertThat(environment.getProperty("spring.datasource.url"))
                             .isEqualTo("jdbc:oracle:thin:@//example.invalid:1521/test");
@@ -84,11 +89,43 @@ class OracleConfigurationTest {
     })
     void shouldRejectSchemaOwnerBeforeOpeningConnections(String ownerSetting) {
         contextRunner()
-                .withPropertyValues(ownerSetting)
+                .withPropertyValues("spring.profiles.active=mock", ownerSetting)
                 .run(context -> {
                     assertThat(context).hasFailed();
                     assertThat(context.getStartupFailure())
                             .hasRootCauseMessage("Oracle requires a dedicated non-owner account.");
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "spring.profiles.active=",
+            "APP_ENV=production",
+            "APP_ENV=",
+            "spring.profiles.active=mock,wso2",
+            "spring.profiles.active=mock,staging",
+            "server.address=0.0.0.0",
+            "management.server.port=8090",
+            "server.forward-headers-strategy=framework",
+            "app.auth.mode=wso2"
+    })
+    void shouldRejectUnauthorizedAuthConfiguration(String setting) {
+        contextRunner()
+                .withPropertyValues("spring.profiles.active=mock", setting)
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure()).hasStackTraceContaining(" authentication ");
+                });
+    }
+
+    @Test
+    void shouldRequireTheApprovedReadOnlyAccountInMock() {
+        contextRunner()
+                .withPropertyValues("spring.profiles.active=mock")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasRootCauseMessage("Mock identity requires the TESIS_APP_RO account.");
                 });
     }
 
@@ -104,7 +141,8 @@ class OracleConfigurationTest {
                 .withPropertyValues(
                         "TESIS_ORACLE_JDBC_URL=jdbc:oracle:thin:@//example.invalid:1521/test",
                         "TESIS_ORACLE_USERNAME=test_reader",
-                        "TESIS_ORACLE_PASSWORD=test_placeholder"
+                        "TESIS_ORACLE_PASSWORD=test_placeholder",
+                        "APP_ENV=local"
                 );
     }
 }

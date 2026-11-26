@@ -7,19 +7,33 @@
 package ec.edu.espe.sigi.certificates.core.controller.identity;
 
 import ec.edu.espe.sigi.certificates.core.dto.identity.MeResponseDTO;
+import ec.edu.espe.sigi.certificates.security.MockPrincipal;
 import ec.edu.espe.sigi.certificates.security.SecurityUtils;
 import ec.edu.espe.sigi.certificates.utils.ApiConstants;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping(ApiConstants.API_V1 + ApiConstants.PRIVATE + "/me")
 public class MeController {
 
     @GetMapping
-    public ResponseEntity<MeResponseDTO> me() {
+    public ResponseEntity<?> me(Authentication authentication) {
+        if (authentication.getPrincipal() instanceof MockPrincipal mock) {
+            List<String> permissions = authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .toList();
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(new MockMeResponse(mock.alias(), mock.displayName(), mock.roles(), permissions));
+        }
+
         return ResponseEntity.ok(new MeResponseDTO(
                 SecurityUtils.getUsername(),
                 SecurityUtils.getDisplayName(),
@@ -36,6 +50,9 @@ public class MeController {
                 attribute("URLFOTO", "urlfoto", "photoUrl", "picture"),
                 SecurityUtils.getRoles()
         ));
+    }
+
+    record MockMeResponse(String username, String displayName, List<String> roles, List<String> permissions) {
     }
 
     private String attribute(String... keys) {

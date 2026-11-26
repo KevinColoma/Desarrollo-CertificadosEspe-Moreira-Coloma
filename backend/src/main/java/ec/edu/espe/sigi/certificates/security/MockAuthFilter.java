@@ -1,34 +1,35 @@
 /**
  * Archivo: MockAuthFilter.java.
  * Modulo: certificados.
- * Que hace: simula un usuario autenticado en el perfil mock.
- * Descripcion: lee X-Mock-User y X-Mock-Role; queda aislado y no se activa en produccion.
+ * Reconstruye el contexto local desde la sesion y la identidad vigente en Oracle.
  */
 package ec.edu.espe.sigi.certificates.security;
 
+import ec.edu.espe.sigi.certificates.config.AuthModeGuard;
+import ec.edu.espe.sigi.certificates.core.model.identity.IdentityPermission;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.context.annotation.Profile;
+import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 
 
-@Component
-@Profile("mock")
+@RequiredArgsConstructor
 public class MockAuthFilter extends OncePerRequestFilter {
 
-    private static final String DEFAULT_USER = "mock.user";
-    private static final String DEFAULT_ROLE = "ADMIN";
+    private final MockIdentityService identities;
+    private final RequestMatcher privateApi;
 
     @Override
     protected void doFilterInternal(
@@ -37,27 +38,60 @@ public class MockAuthFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        if (SecurityContextHolder.getContext().getAuthentication() == null) {
-            String username = headerOrDefault(request, "X-Mock-User", DEFAULT_USER);
-            String rolesHeader = headerOrDefault(request, "X-Mock-Role", DEFAULT_ROLE);
-
-            List<GrantedAuthority> authorities = Arrays.stream(rolesHeader.split(","))
-                    .map(String::trim)
-                    .filter(role -> !role.isBlank())
-                    .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
-                    .map(GrantedAuthority.class::cast)
-                    .toList();
-
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(username, null, authorities);
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+        if (!AuthModeGuard.isLoopbackAddress(request.getRemoteAddr()) || !hasLocalHost(request)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        if (request.getHeader("X-Mock-User") != null || request.getHeader("X-Mock-Role") != null) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            return;
         }
 
+        if (privateApi.matches(request)) {
+            try {
+                restoreAuthentication(request.getSession(false));
+            } catch (DataAccessException | TransactionException exception) {
+                response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                return;
+            }
+        }
         filterChain.doFilter(request, response);
     }
 
-    private String headerOrDefault(HttpServletRequest request, String header, String defaultValue) {
-        String value = request.getHeader(header);
-        return value != null && !value.isBlank() ? value : defaultValue;
+    private void restoreAuthentication(HttpSession session) {
+        if (session == null) {
+            return;
+        }
+        Object stored;
+        try {
+            stored = session.getAttribute(MockIdentityService.SESSION_ATTRIBUTE);
+        } catch (IllegalStateException expired) {
+            return;
+        }
+        if (!(stored instanceof MockIdentityService.Selection selection)) {
+            return;
+        }
+
+        var principal = identities.resolve(selection.alias())
+                .filter(identity -> identity.personId() == selection.personId());
+        if (principal.isEmpty()) {
+            try {
+                session.invalidate();
+            } catch (IllegalStateException expired) {
+                // Otra peticion ya invalido la sesion.
+            }
+            return;
+        }
+
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                principal.get(), null,
+                List.of(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_CONTEXT.name()))));
+        SecurityContextHolder.setContext(context);
+    }
+
+    private static boolean hasLocalHost(HttpServletRequest request) {
+        String host = request.getServerName();
+        return "localhost".equalsIgnoreCase(host) || "[::1]".equals(host) || AuthModeGuard.isLoopbackAddress(host);
     }
 }
