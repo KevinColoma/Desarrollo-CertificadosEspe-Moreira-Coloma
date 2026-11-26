@@ -1,0 +1,369 @@
+
+Project SistemaCertificadosESPE {
+  database_type: 'Oracle'
+  Note: 'Modelo relacional v2 del modulo de certificados de investigacion de la ESPE. Oracle es el motor real; el SQL incremental es la referencia de implementacion fisica.'
+}
+
+// ==========================================
+// ESTADOS
+// ==========================================
+
+Enum estado_proyecto {
+  CREADO
+  EN_EJECUCION
+  EN_CIERRE
+  LIQUIDADO
+  CERRADO
+  EN_PROCESO_DE_BAJA
+  DADO_DE_BAJA
+  OTRO
+}
+
+Enum estado_participacion {
+  REGISTRADA
+  COMPLETADA
+  ABANDONADA
+  ANULADA
+}
+
+Enum estado_caso {
+  RECIBIDO
+  ASIGNADO
+  EN_REVISION
+  CERRADO
+}
+
+Enum estado_solicitud {
+  REGISTRADA
+  EN_REVISION
+  OBSERVADA
+  APROBADA
+  DENEGADA
+  EMITIDA
+  CERRADA_SIN_EMISION
+}
+
+Enum tipo_resolucion {
+  EMITIR
+  NO_EMITIR
+  OBSERVAR
+}
+
+// ==========================================
+// PERSONAS Y ROLES
+// ==========================================
+
+Table persona {
+  id_persona int [pk, increment]
+  cedula varchar(20) [not null, unique]
+  id_docente varchar(50) [unique]
+  nombres varchar(150) [not null]
+  apellidos varchar(150) [not null]
+  correo varchar(255)
+  departamento varchar(150)
+}
+
+Table rol {
+  id_rol int [pk, increment]
+  nombre varchar(50) [not null, unique]
+  descripcion varchar(255)
+}
+
+Table persona_rol {
+  id_persona int [not null]
+  id_rol int [not null]
+
+  indexes {
+    (id_persona, id_rol) [pk]
+  }
+}
+
+// ==========================================
+// PROYECTOS Y ACTIVIDADES
+// ==========================================
+
+Table proyecto_investigacion {
+  id_proyecto int [pk, increment]
+  codigo varchar(100) [unique]
+  nombre varchar(255) [not null]
+  fecha_inicio date
+  fecha_fin date
+  estado estado_proyecto [not null]
+  fecha_liquidacion date
+  observacion_estado varchar(500)
+}
+
+Table actividad_certificable {
+  id_actividad int [pk, increment]
+  categoria varchar(30) [not null, note: 'LIBRO, PUBLICACION, GRUPO o RED.']
+  nombre varchar(255) [not null]
+  descripcion text
+
+  Note: 'Una actividad puede existir sin proyecto o estar asociada a varios proyectos.'
+}
+
+Table actividad_proyecto {
+  id_actividad int [not null]
+  id_proyecto int [not null]
+  observacion varchar(500)
+
+  indexes {
+    (id_actividad, id_proyecto) [pk]
+  }
+}
+
+// ==========================================
+// LIBROS
+// ==========================================
+
+Table libro {
+  id_libro int [pk, increment]
+  id_actividad int [not null, unique]
+
+  isbn varchar(30)
+  editorial varchar(150)
+  edicion varchar(100)
+  idioma varchar(80)
+  fecha_publicacion date
+
+  Note: 'id_libro identifica el libro e id_actividad lo relaciona con sus datos generales.'
+}
+
+// ==========================================
+// PUBLICACIONES
+// ==========================================
+
+Table publicacion {
+  id_publicacion int [pk, increment]
+  id_actividad int [not null, unique]
+
+  doi varchar(255)
+  revista varchar(255)
+  fecha_publicacion date
+
+  sjr decimal(10,4)
+  cuartil varchar(2)
+  h_index int
+  issn varchar(9)
+
+  Note: 'Los indicadores bibliometricos son opcionales. Se refieren principalmente a la revista cientifica.'
+}
+
+// ==========================================
+// GRUPOS Y REDES
+// ==========================================
+
+Table grupo_investigacion {
+  id_grupo int [pk, increment]
+  id_actividad int [not null, unique]
+
+  codigo varchar(100)
+  estado_institucional varchar(100)
+
+  Note: 'El nombre del grupo se obtiene de actividad_certificable.nombre.'
+}
+
+Table red_investigacion {
+  id_red int [pk, increment]
+  id_actividad int [not null, unique]
+
+  alcance varchar(100)
+  estado_institucional varchar(100)
+
+  Note: 'El nombre de la red se obtiene de actividad_certificable.nombre.'
+}
+
+// ==========================================
+// PARTICIPACIONES
+// ==========================================
+
+Table participacion {
+  id_participacion int [pk, increment]
+  id_persona int [not null]
+
+  id_proyecto int
+  id_actividad int
+
+  estado estado_participacion [not null]
+  observacion varchar(500)
+
+  fecha_inicio_participacion date
+  fecha_fin_participacion date
+
+  Note: 'XOR implementado en Oracle. Fechas opcionales. Unicidad por persona, destino e inicio; se permiten inicios distintos. Los solapamientos y los registros sin fecha requieren validacion adicional.'
+
+  checks {
+    `(id_proyecto IS NOT NULL AND id_actividad IS NULL) OR (id_proyecto IS NULL AND id_actividad IS NOT NULL)` [name: 'ck_part_xor']
+    `fecha_inicio_participacion IS NULL OR fecha_fin_participacion IS NULL OR fecha_fin_participacion >= fecha_inicio_participacion` [name: 'ck_part_fechas']
+  }
+
+  indexes {
+    (id_participacion, id_persona) [unique]
+    (id_persona, id_proyecto, id_actividad, fecha_inicio_participacion) [unique, name: 'uq_part_persona_dest_inicio']
+  }
+}
+
+Table participacion_funcion {
+  id_participacion int [not null]
+  funcion varchar(100) [not null]
+
+  descripcion varchar(255)
+
+  indexes {
+    (id_participacion, funcion) [pk]
+  }
+}
+
+// ==========================================
+// CASOS ADMINISTRATIVOS
+// ==========================================
+
+Table caso_administrativo {
+  id_caso int [pk, increment]
+
+  id_persona_solicitante int [not null]
+  id_analista int
+  id_asignador int
+
+  fecha_recepcion datetime [not null]
+  fecha_asignacion datetime
+
+  fecha_inicio_atencion datetime
+  fecha_cierre datetime
+
+  estado estado_caso [not null]
+  asunto varchar(255)
+  observacion varchar(1000)
+
+  Note: 'Un caso externo puede contener varias solicitudes del mismo solicitante. Las fechas permiten medir tiempos de atencion.'
+
+  indexes {
+    (id_caso, id_persona_solicitante) [unique, name: 'uq_caso_id_persona']
+  }
+}
+
+// ==========================================
+// SOLICITUDES INDIVIDUALES
+// ==========================================
+
+Table solicitud_certificado {
+  id_solicitud int [pk, increment]
+
+  id_persona int [not null]
+  id_participacion int [not null]
+  id_caso int
+
+  fecha_solicitud datetime [not null]
+  estado estado_solicitud [not null]
+  observacion varchar(1000)
+
+  Note: 'Cada solicitud corresponde a una participacion especifica. id_caso NULL representa la via interna; si tiene caso, debe pertenecer al mismo solicitante.'
+
+  indexes {
+    (id_solicitud, id_persona) [unique]
+    (id_persona, id_participacion) [unique]
+  }
+}
+
+// ==========================================
+// REVISION ADMINISTRATIVA
+// ==========================================
+
+Table revision_administrativa {
+  id_revision int [pk, increment]
+  id_solicitud int [not null]
+  id_analista int [not null]
+
+  fecha_revision datetime [not null]
+  resolucion tipo_resolucion [not null]
+  motivo varchar(1000)
+
+  Note: 'El analista resuelve la solicitud sin una segunda aprobacion de la directora.'
+}
+
+// ==========================================
+// DIRECTORES FIRMANTES Y CERTIFICADOS
+// ==========================================
+
+Table director_firmante {
+  id_director_firmante int [pk, increment]
+  id_persona int [not null]
+  cargo varchar(150) [not null]
+  firma_imagen blob [not null]
+  tipo_archivo varchar(50) [not null]
+  fecha_inicio_vigencia date [not null]
+  fecha_fin_vigencia date
+  fecha_registro timestamp [not null, default: `LOCALTIMESTAMP`]
+  estado varchar(20) [not null]
+
+  checks {
+    `tipo_archivo IN ('image/png', 'image/jpeg')` [name: 'ck_dir_tipo_archivo']
+    `estado IN ('ACTIVO', 'INACTIVO')` [name: 'ck_dir_estado']
+    `fecha_fin_vigencia IS NULL OR fecha_fin_vigencia > fecha_inicio_vigencia` [name: 'ck_dir_fechas']
+    `(estado = 'ACTIVO' AND fecha_fin_vigencia IS NULL) OR (estado = 'INACTIVO' AND fecha_fin_vigencia IS NOT NULL)` [name: 'ck_dir_vig_estado']
+  }
+
+  indexes {
+    (`CASE WHEN estado = 'ACTIVO' THEN 1 ELSE NULL END`) [unique, name: 'ux_dir_unico_activo']
+  }
+
+  Note: 'Cada registro identifica una version historica de la firma. Como maximo un ACTIVO mediante indice unico condicional de Oracle. El flujo de emision valida vigencia y contenido de la imagen; las versiones utilizadas no deben sobrescribirse.'
+}
+
+Table certificado {
+  id_certificado int [pk, increment]
+  id_solicitud int [not null, unique]
+  id_director_firmante int [not null]
+
+  identificador varchar(100) [not null, unique]
+  fecha_emision datetime [not null]
+
+  indexes {
+    id_director_firmante [name: 'ix_cert_director']
+  }
+
+  Note: 'El PDF se genera y descarga localmente. No se almacena ruta ni PDF. Se referencia la version exacta de la firma empleada.'
+}
+
+// ==========================================
+// RELACIONES
+// ==========================================
+
+// Personas y roles
+Ref: persona_rol.id_persona > persona.id_persona
+Ref: persona_rol.id_rol > rol.id_rol
+
+// Actividades y proyectos
+Ref: actividad_proyecto.id_actividad > actividad_certificable.id_actividad
+Ref: actividad_proyecto.id_proyecto > proyecto_investigacion.id_proyecto
+
+// Detalles especificos: relacion uno a uno
+Ref: libro.id_actividad - actividad_certificable.id_actividad
+Ref: publicacion.id_actividad - actividad_certificable.id_actividad
+Ref: grupo_investigacion.id_actividad - actividad_certificable.id_actividad
+Ref: red_investigacion.id_actividad - actividad_certificable.id_actividad
+
+// Participaciones
+Ref: participacion.id_persona > persona.id_persona
+Ref: participacion.id_proyecto > proyecto_investigacion.id_proyecto
+Ref: participacion.id_actividad > actividad_certificable.id_actividad
+Ref: participacion_funcion.id_participacion > participacion.id_participacion
+
+// Gestion de casos externos
+Ref: caso_administrativo.id_persona_solicitante > persona.id_persona
+Ref: caso_administrativo.id_analista > persona.id_persona
+Ref: caso_administrativo.id_asignador > persona.id_persona
+
+// Solicitudes
+Ref: solicitud_certificado.(id_participacion, id_persona) > participacion.(id_participacion, id_persona)
+Ref: solicitud_certificado.(id_caso, id_persona) > caso_administrativo.(id_caso, id_persona_solicitante)
+
+// Revisiones
+Ref: revision_administrativa.id_solicitud > solicitud_certificado.id_solicitud
+Ref: revision_administrativa.id_analista > persona.id_persona
+
+// Firmantes y certificados
+Ref: director_firmante.id_persona > persona.id_persona
+Ref: certificado.id_solicitud > solicitud_certificado.id_solicitud
+Ref: certificado.id_director_firmante > director_firmante.id_director_firmante
+
