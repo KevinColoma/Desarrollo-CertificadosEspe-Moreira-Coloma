@@ -6,8 +6,14 @@
 package ec.edu.espe.sigi.certificates;
 
 import ec.edu.espe.sigi.certificates.core.controller.certificates.CertificateController;
+import ec.edu.espe.sigi.certificates.core.model.identity.PersonRole;
+import ec.edu.espe.sigi.certificates.core.model.identity.PersonRoleId;
 import ec.edu.espe.sigi.certificates.core.repository.certificates.CertificateRepository;
+import ec.edu.espe.sigi.certificates.core.repository.identity.PersonRepository;
+import ec.edu.espe.sigi.certificates.core.repository.identity.PersonRoleRepository;
+import ec.edu.espe.sigi.certificates.core.repository.identity.RoleRepository;
 import ec.edu.espe.sigi.certificates.core.service.certificates.CertificateService;
+import ec.edu.espe.sigi.certificates.core.service.identity.IdentityQueryService;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -31,21 +37,9 @@ class OracleConfigurationTest {
     @ValueSource(strings = {"mock", "wso2"})
     void shouldDisableSchemaInitializersAndLegacyCrud(String profile) throws SQLException {
         DataSource dataSource = mock(DataSource.class);
-        new WebApplicationContextRunner()
-                .withInitializer(context -> {
-                    var sources = context.getEnvironment().getPropertySources();
-                    sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
-                    sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
-                    new ConfigDataApplicationContextInitializer().initialize(context);
-                })
-                .withUserConfiguration(CertificatesApplication.class)
+        contextRunner()
                 .withBean(DataSource.class, () -> dataSource)
-                .withPropertyValues(
-                        "spring.profiles.active=" + profile,
-                        "TESIS_ORACLE_JDBC_URL=jdbc:oracle:thin:@//example.invalid:1521/test",
-                        "TESIS_ORACLE_USERNAME=test_reader",
-                        "TESIS_ORACLE_PASSWORD=test_placeholder"
-                )
+                .withPropertyValues("spring.profiles.active=" + profile)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var environment = context.getEnvironment();
@@ -64,12 +58,53 @@ class OracleConfigurationTest {
                             .isFalse();
                     assertThat(context).doesNotHaveBean("flyway")
                             .doesNotHaveBean("dataSourceScriptDatabaseInitializer")
-                            .doesNotHaveBean(EntityManagerFactory.class)
                             .doesNotHaveBean(CertificateRepository.class)
                             .doesNotHaveBean(CertificateService.class)
                             .doesNotHaveBean(CertificateController.class);
+                    assertThat(context).hasSingleBean(EntityManagerFactory.class)
+                            .hasSingleBean(PersonRepository.class)
+                            .hasSingleBean(RoleRepository.class)
+                            .hasSingleBean(PersonRoleRepository.class)
+                            .hasSingleBean(IdentityQueryService.class);
+                    var metamodel = context.getBean(EntityManagerFactory.class).getMetamodel();
+                    assertThat(metamodel.getEntities()).extracting(entity -> entity.getName())
+                            .containsExactlyInAnyOrder("Person", "Role", "PersonRole");
+                    assertThat(metamodel.entity(PersonRole.class).getIdType().getJavaType())
+                            .isEqualTo(PersonRoleId.class);
                     verify(dataSource, never()).getConnection();
                     verify(dataSource, never()).getConnection(any(), any());
                 });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "TESIS_ORACLE_USERNAME=TESIS_ESPE",
+            "spring.datasource.hikari.username=tesis_espe",
+            "spring.datasource.hikari.data-source-properties.user=TESIS_ESPE"
+    })
+    void shouldRejectSchemaOwnerBeforeOpeningConnections(String ownerSetting) {
+        contextRunner()
+                .withPropertyValues(ownerSetting)
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasRootCauseMessage("Oracle requires a dedicated non-owner account.");
+                });
+    }
+
+    private WebApplicationContextRunner contextRunner() {
+        return new WebApplicationContextRunner()
+                .withInitializer(context -> {
+                    var sources = context.getEnvironment().getPropertySources();
+                    sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+                    sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+                    new ConfigDataApplicationContextInitializer().initialize(context);
+                })
+                .withUserConfiguration(CertificatesApplication.class)
+                .withPropertyValues(
+                        "TESIS_ORACLE_JDBC_URL=jdbc:oracle:thin:@//example.invalid:1521/test",
+                        "TESIS_ORACLE_USERNAME=test_reader",
+                        "TESIS_ORACLE_PASSWORD=test_placeholder"
+                );
     }
 }

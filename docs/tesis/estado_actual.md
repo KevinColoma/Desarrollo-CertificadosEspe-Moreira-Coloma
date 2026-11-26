@@ -17,11 +17,20 @@ ni modificarse automáticamente.
 
 - Configuración común del datasource mediante variables de entorno, sin valores de conexión por defecto.
 - Flyway e inicialización SQL deshabilitados. El CRUD del esquema de ejemplo queda inactivo.
-- JPA y sus repositorios están desactivados temporalmente, solo para la fase 1. Al incorporar las entidades y los repositorios reales de `TESIS_ESPE`, se retirarán las exclusiones de `HibernateJpaAutoConfiguration` y `JpaRepositoriesAutoConfiguration`. Se mantendrán `spring.jpa.hibernate.ddl-auto=none`, `spring.flyway.enabled=false` y `spring.sql.init.mode=never`, sin modificaciones automáticas en Oracle.
+- Las exclusiones de `HibernateJpaAutoConfiguration` y `JpaRepositoriesAutoConfiguration` fueron temporales, solo para la fase 1.
 - Verificación local repetida para el cierre: `bash ./gradlew --offline --no-daemon --rerun-tasks test`, cuatro pruebas aprobadas, incluida la comprobación de `mock` y `wso2` con un datasource simulado. Esta ejecución no se conectó a Oracle.
 - **Prueba JDBC real aprobada:** `bash ./gradlew oracleReadOnlyTest` terminó con `BUILD SUCCESSFUL` en Oracle XE 21c en Docker, con la cuenta de lectura `TESIS_APP_RO`, el servicio `xepdb1` y la PDB `XEPDB1`. Se verificaron la visibilidad de las 17 tablas de `TESIS_ESPE` y el permiso de consulta sobre `PERSONA` sin recuperar filas.
 - Instrucciones de verificación en el [README del backend](../../backend/README.md).
 - Evidencia y condiciones de cierre en el [informe de la fase 1](../../cierre_fase_1.md).
+
+## Avance del backend — Fase 2A
+
+- JPA reactivado solo para las entidades y repositorios de `TESIS_ESPE.PERSONA`, `ROL` y `PERSONA_ROL`. La entidad y el repositorio `CERTIFICADOS` de la plantilla siguen fuera de JPA.
+- Servicio interno de consulta de personas y sus roles registrados, con DTO y transacción de solo lectura. No se añadieron endpoints ni se conectó el servicio al login.
+- Se mantienen `spring.jpa.hibernate.ddl-auto=none`, `spring.flyway.enabled=false` y `spring.sql.init.mode=never`, sin modificaciones automáticas en Oracle.
+- Compilación y suite local sin Oracle: 11 pruebas aprobadas. Los perfiles `mock` y `wso2` inicializaron los tres repositorios JPA con un datasource simulado, sin cargar el modelo de la plantilla.
+- La verificación JPA contra Oracle queda pendiente de autorización expresa para `TESIS_APP_RO`, mediante `oracleIdentityReadOnlyTest`. La prueba JDBC de la fase 1 no validaba los mapeos JPA.
+- Detalles en el [informe de la fase 2A](cierre_fase_2a.md).
 
 ## Funcionalidades verificadas en Oracle
 

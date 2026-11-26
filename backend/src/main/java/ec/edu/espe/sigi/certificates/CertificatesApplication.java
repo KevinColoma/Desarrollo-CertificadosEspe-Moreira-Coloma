@@ -8,17 +8,10 @@ package ec.edu.espe.sigi.certificates;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
 import org.springframework.boot.autoconfigure.sql.init.SqlInitializationAutoConfiguration;
 
 
-// Fase 1: la unica entidad JPA aun pertenece a la demo; Oracle se verifica por JDBC.
-@SpringBootApplication(exclude = {
-        HibernateJpaAutoConfiguration.class,
-        JpaRepositoriesAutoConfiguration.class,
-        SqlInitializationAutoConfiguration.class
-})
+@SpringBootApplication(exclude = SqlInitializationAutoConfiguration.class)
 public class CertificatesApplication {
 
     public static void main(String[] args) {

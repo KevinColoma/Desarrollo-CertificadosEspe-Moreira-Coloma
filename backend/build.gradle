@@ -50,7 +50,20 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform {
-        excludeTags 'oracle-read-only'
+        excludeTags 'oracle-read-only', 'oracle-identity-read-only'
+    }
+}
+
+tasks.register('oracleIdentityReadOnlyTest', Test) {
+    group = 'verification'
+    description = 'Checks the identity JPA mappings against Oracle using the authorized read-only account.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    systemProperty 'tesis.oracle.identity-read-only-test', 'true'
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    useJUnitPlatform {
+        includeTags 'oracle-identity-read-only'
     }
 }
 
