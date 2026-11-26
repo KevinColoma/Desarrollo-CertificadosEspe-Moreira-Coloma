@@ -12,6 +12,7 @@ import ec.edu.espe.sigi.certificates.core.service.certificates.CertificateServic
 import ec.edu.espe.sigi.certificates.utils.ApiConstants;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -27,6 +28,7 @@ import java.util.List;
 
 
 @RestController
+@Profile("template-demo")
 @RequestMapping(ApiConstants.API_V1 + ApiConstants.PRIVATE + "/certificates")
 @RequiredArgsConstructor
 public class CertificateController {

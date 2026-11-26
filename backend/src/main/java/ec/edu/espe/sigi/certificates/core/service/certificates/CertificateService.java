@@ -17,6 +17,7 @@ import ec.edu.espe.sigi.certificates.core.model.certificates.Certificate;
 import ec.edu.espe.sigi.certificates.core.repository.certificates.CertificateRepository;
 import ec.edu.espe.sigi.certificates.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ import java.util.List;
 
 
 @Service
+@Profile("template-demo")
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class CertificateService {

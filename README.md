@@ -8,54 +8,23 @@ can be merged into SIGI later.
 
 - `frontend/`: Angular 17 host + `modules/certificados` feature module.
 - `backend/`: Spring Boot 3 host + `core` packages for certificados.
-- `docker-compose.yml`: local Oracle XE 21 database.
+- `docker-compose.yml`: legacy Oracle XE 21 database for the template demo.
 - `convenciones.md`: project conventions.
 
 ## Requirements
 
 - Java 17
 - Node.js 20
-- Docker Desktop
-- Oracle XE image `gvenzl/oracle-xe:21-slim`
 
-## 1. Start Oracle
+## Thesis backend: Phase 1
 
-```bash
-docker compose up -d
-docker compose ps
-```
+The backend targets the existing Oracle `TESIS_ESPE` V2 schema. See the
+[backend README](backend/README.md) for the offline tests and the separately
+authorized read-only JDBC test. The Phase 1 workflow does not start the backend
+server, provision Oracle through Compose, or run migrations. The template CRUD
+is inactive.
 
-The database is ready when the container reports `healthy`.
-
-Local credentials:
-
-- Service: `XEPDB1`
-- User: `CERTIFICADOS`
-- Password: `CERTIFICADOS`
-
-## 2. Start backend
-
-```bash
-cd backend
-./gradlew bootRun
-```
-
-The backend uses the `mock` profile by default:
-
-- Mock authentication with `X-Mock-User` and `X-Mock-Role` headers.
-- Oracle connection from `backend/.env`.
-- Flyway creates `CERTIFICADOS.CERTIFICATE` and inserts one sample row.
-
-Useful endpoints:
-
-- `GET http://localhost:8080/actuator/health`
-- `GET http://localhost:8080/api/v1.0/private/me`
-- `GET http://localhost:8080/api/v1.0/private/certificates`
-- `POST http://localhost:8080/api/v1.0/private/certificates`
-- `PUT http://localhost:8080/api/v1.0/private/certificates/{id}`
-- `DELETE http://localhost:8080/api/v1.0/private/certificates/{id}`
-
-## 3. Start frontend
+## Start the frontend shell
 
 ```bash
 cd frontend
@@ -72,15 +41,12 @@ The login screen is simulated. Available roles:
 - Solicitante externo (`EXTERNAL_REQUESTER`)
 
 The selected role is stored in the browser and sent to the backend as `X-Mock-Role`.
-The certificate screen performs a real CRUD against the backend and Oracle.
+The certificate screen is still the template screen; its demo API is inactive.
 
 ## WSO2 mode
 
-The real WSO2 integration from the acuerdos project is preserved as a switchable path:
-
-1. Set `environment.authMode = 'wso2'` in the frontend environment.
-2. Run the backend with `--spring.profiles.active=wso2`.
-3. Configure the WSO2 variables in `backend/.env`.
+The WSO2 adapter from the acuerdos project is preserved for future SIGI integration.
+Activating it is outside Phase 1 and requires separate authorization.
 
 The frontend then uses `angular-oauth2-oidc`; the backend uses opaque token
 introspection. When SIGI provides identity and roles, only the adapter configuration
@@ -113,7 +79,7 @@ The production frontend build uses `environment.prod.ts`, which is configured wi
 - Set `APP_ENV=production` in the backend environment.
 - Run the backend with `--spring.profiles.active=wso2`.
 - Set real WSO2 introspection and userinfo values. Do not use `change-me`.
-- Set `CERTIFICADOS_DB_*` with the institutional database values.
+- Review datasource credentials and privileges with the database administrator.
 - Set `APP_CORS_ALLOWED_ORIGINS` to the real SIGI frontend origin.
 - Build the frontend with `ng build --configuration production`.
 - Keep `.env` outside the repository.
@@ -121,12 +87,9 @@ The production frontend build uses `environment.prod.ts`, which is configured wi
 
 ## Database
 
-- Schema: `CERTIFICADOS`
-- Sample table: `CERTIFICADOS.CERTIFICATE`
-- Sequence: `CERTIFICADOS.SEQ_CERTIFICATE`
-
-The sample CRUD exists only to prove the database connection and the full stack flow.
-It can be extended or replaced by the real certificate model.
+The thesis uses the existing 17 tables in `TESIS_ESPE`. The SQL under
+`database/referencia/` documents that model. `CERTIFICADOS.CERTIFICATE` and
+`CERTIFICADOS.SEQ_CERTIFICATE` belong to the historical template.
 
 ## Integration boundary
 

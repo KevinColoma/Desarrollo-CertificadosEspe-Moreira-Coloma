@@ -1,3 +1,5 @@
+// Archivo: build.gradle. Modulo: certificados.
+// Configura el build y separa la prueba Oracle optativa de las pruebas locales.
 plugins {
     id 'java'
     id 'org.springframework.boot' version '3.3.4'
@@ -29,7 +31,6 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'org.flywaydb:flyway-core'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'
     implementation 'org.mapstruct:mapstruct:1.6.2'
 
@@ -37,7 +38,6 @@ dependencies {
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
 
     runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
-    runtimeOnly 'org.flywaydb:flyway-database-oracle'
     runtimeOnly 'com.nimbusds:oauth2-oidc-sdk:11.10.1'
 
     annotationProcessor 'org.projectlombok:lombok'
@@ -49,18 +49,21 @@ dependencies {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'oracle-read-only'
+    }
 }
 
-tasks.named('bootRun') {
-    def envFile = file('.env')
-    if (envFile.exists()) {
-        envFile.readLines().each { line ->
-            line = line.trim()
-            if (line && !line.startsWith('#') && line.contains('=')) {
-                def (key, value) = line.split('=', 2)
-                environment(key.trim(), value.trim())
-            }
-        }
+tasks.register('oracleReadOnlyTest', Test) {
+    group = 'verification'
+    description = 'Checks the authorized Oracle connection without starting the application.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    systemProperty 'tesis.oracle.read-only-test', 'true'
+    // La conexion debe verificarse en cada ejecucion, aunque no haya cambios en el codigo.
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    useJUnitPlatform {
+        includeTags 'oracle-read-only'
     }
 }
