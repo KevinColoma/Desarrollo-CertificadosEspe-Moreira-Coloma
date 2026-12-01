@@ -35,7 +35,7 @@ ni modificarse automáticamente.
 ## Avance del backend — Fase 2B validada
 
 - Autenticación simulada local mediante sesión HTTP y catálogo cerrado de alias. El catálogo versionado permanece vacío; los alias autorizados se configuran externamente. Se eliminaron la identidad predeterminada y las cabeceras como fuente de autenticación.
-- El contexto propio consulta los roles vigentes en Oracle mediante el servicio de identidad. El único permiso activo es `VIEW_OWN_CONTEXT`; no hay permisos de negocio ni registro externo habilitados.
+- El contexto propio consulta los roles vigentes en Oracle mediante el servicio de identidad. Al cierre de la fase 2B, el único permiso activo era `VIEW_OWN_CONTEXT`; todavía no había permisos de negocio ni registro externo habilitados.
 - Las mutaciones de sesión requieren CSRF. El perfil `mock` exige configuración local explícita y escucha en loopback.
 - Validación local: 39 pruebas aprobadas con servicios simulados. Angular no se modificó.
 - **Validación funcional contra Oracle XE 21c aprobada:** acceso sin sesión `401`, obtención del token CSRF e inicio con `docente-carlos` (`204`). `/api/v1.0/private/me` devolvió a Carlos Andrade Demo con los roles `DOCENTE` y `SOLICITANTE`. El cierre devolvió `204` y la sesión anterior dejó de autorizar el acceso.
@@ -48,6 +48,16 @@ ni modificarse automáticamente.
 - Validación automatizada: compilaciones `local` y `wso2` correctas, 19 pruebas aprobadas y recorrido en navegador mediante el proxy con API simulada.
 - **Validación manual con la integración real:** el equipo probó Angular, Spring Boot en modo mock y Oracle XE 21c en el navegador. Confirmó que la interfaz del login ESPE se visualiza correctamente, conserva el diseño de SIGI y que el inicio de sesión integrado funciona satisfactoriamente.
 - Alcance, pruebas y procedimiento de verificación manual en el [informe de la fase 2C](cierre_fase_2c.md).
+
+## Avance del backend — Fase 3A validada
+
+- Portafolio de solo lectura: listado paginado y detalle de participaciones propias en `/api/v1.0/private/me/participations`. Incluye proyectos directos, libros, publicaciones, grupos y redes, con los estados registrados y sin reglas de elegibilidad.
+- Solo el perfil local `mock` publica las rutas. Según la política provisional aprobada, `DOCENTE` concede `VIEW_OWN_PARTICIPATIONS`; el backend resuelve el titular desde la sesión y lo exige en cada consulta.
+- JPA escanea las tres entidades de identidad y las nueve de investigación. El CRUD antiguo sigue inactivo. Se conservan `TESIS_APP_RO`, Flyway deshabilitado, `ddl-auto=none` y SQL init `never`.
+- **Pruebas automatizadas locales:** 75 aprobadas. A las 73 pruebas previas con H2 y mocks se añadieron dos regresiones del `403`, con MockMvc y HTTP contra Tomcat embebido. Ninguna se conectó a Oracle.
+- **Integración manual en Oracle XE 21c:** tras la corrección, el equipo confirmó con Angular, Spring Boot, `TESIS_ESPE` y `TESIS_APP_RO`: `200` para el listado y el detalle propios del docente, `404` para una participación ajena, `200` en `/private/me` y `403` en el portafolio para la misma sesión de Paula Analista, y `401` sin sesión. Oracle 19c no se validó.
+- **Corrección HTTP:** Tomcat volvía a despachar a `/error` tras `sendError(403)` y Spring Security reemplazaba el estado por `401` en ese segundo despacho anónimo. El backend ahora responde directamente `403` al denegar el portafolio. El `503` simulado, el `404` indistinguible para un ID inexistente y la cobertura de las cinco categorías por separado se verificaron en la suite automatizada.
+- Véanse el [plan aprobado](plan_fase_3a.md) y el [informe de cierre](cierre_fase_3a.md), que incluye cómo verificar los endpoints con Oracle.
 
 ## Funcionalidades verificadas en Oracle
 

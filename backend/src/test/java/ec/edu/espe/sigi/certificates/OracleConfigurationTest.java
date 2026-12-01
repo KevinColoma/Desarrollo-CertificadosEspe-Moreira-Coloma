@@ -6,15 +6,22 @@
 package ec.edu.espe.sigi.certificates;
 
 import ec.edu.espe.sigi.certificates.core.controller.certificates.CertificateController;
+import ec.edu.espe.sigi.certificates.core.controller.research.ParticipationController;
 import ec.edu.espe.sigi.certificates.core.model.identity.PersonRole;
 import ec.edu.espe.sigi.certificates.core.model.identity.PersonRoleId;
+import ec.edu.espe.sigi.certificates.core.model.research.ActivityProject;
+import ec.edu.espe.sigi.certificates.core.model.research.ActivityProjectId;
+import ec.edu.espe.sigi.certificates.core.model.research.ParticipationFunction;
+import ec.edu.espe.sigi.certificates.core.model.research.ParticipationFunctionId;
 import ec.edu.espe.sigi.certificates.core.repository.certificates.CertificateRepository;
 import ec.edu.espe.sigi.certificates.core.repository.identity.PersonRepository;
 import ec.edu.espe.sigi.certificates.core.repository.identity.PersonRoleRepository;
 import ec.edu.espe.sigi.certificates.core.repository.identity.RoleRepository;
+import ec.edu.espe.sigi.certificates.core.repository.research.ParticipationQueryRepository;
 import ec.edu.espe.sigi.certificates.core.service.certificates.CertificateService;
 import ec.edu.espe.sigi.certificates.core.service.identity.IdentityQueryService;
 import ec.edu.espe.sigi.certificates.security.MockSessionController;
+import ec.edu.espe.sigi.certificates.utils.ApiConstants;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,6 +30,7 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.util.ClassUtils;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
@@ -44,8 +52,17 @@ class OracleConfigurationTest {
                 .withPropertyValues("spring.profiles.active=" + profile)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
+                    var mappings = context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class)
+                            .getHandlerMethods().keySet().stream()
+                            .flatMap(mapping -> mapping.getPatternValues().stream()).toList();
                     if ("wso2".equals(profile)) {
-                        assertThat(context).doesNotHaveBean(MockSessionController.class);
+                        assertThat(context).doesNotHaveBean(MockSessionController.class)
+                                .doesNotHaveBean(ParticipationController.class);
+                        assertThat(mappings).noneMatch(path -> path.startsWith(ApiConstants.OWN_PARTICIPATIONS));
+                    } else {
+                        assertThat(context).hasSingleBean(ParticipationController.class);
+                        assertThat(mappings).contains(ApiConstants.OWN_PARTICIPATIONS,
+                                ApiConstants.OWN_PARTICIPATIONS + ApiConstants.PARTICIPATION_DETAIL);
                     }
                     var environment = context.getEnvironment();
                     assertThat(environment.getProperty("spring.datasource.url"))
@@ -68,14 +85,21 @@ class OracleConfigurationTest {
                             .doesNotHaveBean(CertificateController.class);
                     assertThat(context).hasSingleBean(EntityManagerFactory.class)
                             .hasSingleBean(PersonRepository.class)
-                            .hasSingleBean(RoleRepository.class)
-                            .hasSingleBean(PersonRoleRepository.class)
+                             .hasSingleBean(RoleRepository.class)
+                             .hasSingleBean(PersonRoleRepository.class)
+                             .hasSingleBean(ParticipationQueryRepository.class)
                             .hasSingleBean(IdentityQueryService.class);
                     var metamodel = context.getBean(EntityManagerFactory.class).getMetamodel();
-                    assertThat(metamodel.getEntities()).extracting(entity -> entity.getName())
-                            .containsExactlyInAnyOrder("Person", "Role", "PersonRole");
+                     assertThat(metamodel.getEntities()).extracting(entity -> entity.getName())
+                             .containsExactlyInAnyOrder("Person", "Role", "PersonRole",
+                                     "Participation", "ParticipationFunction", "ResearchProject", "ResearchActivity",
+                                     "ActivityProject", "Book", "Publication", "ResearchGroup", "ResearchNetwork");
                     assertThat(metamodel.entity(PersonRole.class).getIdType().getJavaType())
-                            .isEqualTo(PersonRoleId.class);
+                             .isEqualTo(PersonRoleId.class);
+                     assertThat(metamodel.entity(ParticipationFunction.class).getIdType().getJavaType())
+                             .isEqualTo(ParticipationFunctionId.class);
+                     assertThat(metamodel.entity(ActivityProject.class).getIdType().getJavaType())
+                             .isEqualTo(ActivityProjectId.class);
                     verify(dataSource, never()).getConnection();
                     verify(dataSource, never()).getConnection(any(), any());
                 });

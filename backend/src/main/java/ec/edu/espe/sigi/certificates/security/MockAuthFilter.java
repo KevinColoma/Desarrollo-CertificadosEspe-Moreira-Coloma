@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -22,6 +23,7 @@ import org.springframework.transaction.TransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 
@@ -83,11 +85,21 @@ public class MockAuthFilter extends OncePerRequestFilter {
             return;
         }
 
+        MockPrincipal actor = principal.get();
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                principal.get(), null,
-                List.of(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_CONTEXT.name()))));
+                actor, null, authorities(actor)));
         SecurityContextHolder.setContext(context);
+    }
+
+    private static List<GrantedAuthority> authorities(MockPrincipal actor) {
+        List<GrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_CONTEXT.name()));
+        // Politica provisional del prototipo: solo DOCENTE puede leer su portafolio.
+        if (actor.roles().contains("DOCENTE")) {
+            authorities.add(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_PARTICIPATIONS.name()));
+        }
+        return authorities;
     }
 
     private static boolean hasLocalHost(HttpServletRequest request) {

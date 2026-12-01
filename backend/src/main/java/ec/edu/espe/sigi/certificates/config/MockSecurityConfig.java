@@ -23,12 +23,15 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.servlet.util.matcher.MvcRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
 
 
@@ -48,6 +51,8 @@ public class MockSecurityConfig {
             @Value("${server.servlet.session.cookie.name}") String sessionCookieName
     ) throws Exception {
         var routes = new MvcRequestMatcher.Builder(introspector);
+        var portfolio = new OrRequestMatcher(routes.pattern(HttpMethod.GET, ApiConstants.OWN_PARTICIPATIONS),
+                routes.pattern(HttpMethod.GET, ApiConstants.OWN_PARTICIPATIONS + ApiConstants.PARTICIPATION_DETAIL));
         HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
         csrfTokens.setHeaderName(CSRF_HEADER);
 
@@ -57,7 +62,12 @@ public class MockSecurityConfig {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
-                .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        // sendError dispararia otro despacho a /error y podria sustituir el 403 por 401.
+                        .defaultAccessDeniedHandlerFor(
+                                (request, response, denied) -> response.setStatus(HttpStatus.FORBIDDEN.value()), portfolio)
+                        .defaultAccessDeniedHandlerFor(new AccessDeniedHandlerImpl(), AnyRequestMatcher.INSTANCE))
                 .logout(logout -> logout
                         .logoutRequestMatcher(routes.pattern(HttpMethod.DELETE, MockSessionController.SESSION_PATH))
                         .deleteCookies(sessionCookieName)
@@ -67,6 +77,8 @@ public class MockSecurityConfig {
                         .requestMatchers(HttpMethod.POST, MockSessionController.SESSION_PATH).permitAll()
                         .requestMatchers(HttpMethod.GET, ApiConstants.API_V1 + ApiConstants.PRIVATE + "/me")
                         .hasAuthority(IdentityPermission.VIEW_OWN_CONTEXT.name())
+                        .requestMatchers(portfolio)
+                        .hasAuthority(IdentityPermission.VIEW_OWN_PARTICIPATIONS.name())
                         .anyRequest().denyAll()
                 )
                 .addFilterBefore(new MockAuthFilter(identities,

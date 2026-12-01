@@ -6,28 +6,48 @@ package ec.edu.espe.sigi.certificates.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ec.edu.espe.sigi.certificates.core.dto.identity.PersonIdentityDTO;
+import ec.edu.espe.sigi.certificates.core.dto.research.ParticipationDetailResponseDTO.Activity;
+import ec.edu.espe.sigi.certificates.core.dto.research.ParticipationDetailResponseDTO.BookDetails;
+import ec.edu.espe.sigi.certificates.core.model.research.ParticipationCategory;
+import ec.edu.espe.sigi.certificates.core.model.research.ParticipationSearch;
+import ec.edu.espe.sigi.certificates.core.model.research.ParticipationStatus;
+import ec.edu.espe.sigi.certificates.core.repository.research.ParticipationQueryRepository;
+import ec.edu.espe.sigi.certificates.core.repository.research.ParticipationRows;
 import ec.edu.espe.sigi.certificates.core.service.identity.IdentityQueryService;
+import ec.edu.espe.sigi.certificates.utils.ApiConstants;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static ec.edu.espe.sigi.certificates.security.MockSessionController.CSRF_PATH;
 import static ec.edu.espe.sigi.certificates.security.MockSessionController.SESSION_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -39,8 +59,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "APP_ENV=local",
+        "app.auth.mock.aliases.analista-paula=202",
         "app.auth.mock.aliases.fixture-one=101",
         "app.auth.mock.aliases.fixture-two=202",
         "app.cors.allowed-origins=http://localhost:4200"
@@ -50,6 +71,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MockSessionSecurityTest {
 
     private static final String ME = "/api/v1.0/private/me";
+    private static final String PARTICIPATIONS = ApiConstants.OWN_PARTICIPATIONS;
+    private static final String PORTFOLIO_PAGE = PARTICIPATIONS + "?page=0&size=5";
+    private static final ParticipationSearch DEFAULT_SEARCH = new ParticipationSearch(null, null, 0, 20,
+            ParticipationSearch.SortField.START_DATE, ParticipationSearch.Direction.DESC);
     private static final String CSRF_HEADER = "X-XSRF-TOKEN";
     private static final String SESSION_COOKIE = "SIGI_MOCK_SESSION";
 
@@ -59,11 +84,20 @@ class MockSessionSecurityTest {
     @Autowired
     private ObjectMapper json;
 
+    @LocalServerPort
+    private int port;
+
     @MockBean
     private DataSource dataSource;
 
     @MockBean
     private IdentityQueryService identities;
+
+    @MockBean
+    private ParticipationQueryRepository participations;
+
+    @MockBean
+    private PlatformTransactionManager transactionManager;
 
     @Test
     void shouldRequireSessionForPrivateRequests() throws Exception {
@@ -104,8 +138,9 @@ class MockSessionSecurityTest {
                 .andExpect(jsonPath("$.roles[0]").value("DOCENTE"))
                 .andExpect(jsonPath("$.roles[1]").value("SOLICITANTE"))
                 .andExpect(jsonPath("$.roles[2]").value("ROL_DESCONOCIDO"))
-                .andExpect(jsonPath("$.permissions.length()").value(1))
+                .andExpect(jsonPath("$.permissions.length()").value(2))
                 .andExpect(jsonPath("$.permissions[0]").value("VIEW_OWN_CONTEXT"))
+                .andExpect(jsonPath("$.permissions[1]").value("VIEW_OWN_PARTICIPATIONS"))
                 .andExpect(jsonPath("$.personId").doesNotExist())
                 .andExpect(jsonPath("$.identification").doesNotExist())
                 .andExpect(jsonPath("$.email").doesNotExist());
@@ -225,6 +260,199 @@ class MockSessionSecurityTest {
         })).andExpect(status().isForbidden());
         mvc.perform(get(CSRF_PATH).header("Origin", "http://example.invalid")).andExpect(status().isForbidden());
         verifyNoInteractions(identities);
+    }
+
+    @Test
+    void shouldRequireASessionForListAndDetail() throws Exception {
+        mvc.perform(get(PARTICIPATIONS)).andExpect(status().isUnauthorized());
+        mvc.perform(get(PARTICIPATIONS + "/42")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(identities, participations);
+    }
+
+    @Test
+    void shouldReturnForbiddenForAnAnalystWhoseSessionCanReadOwnContext() throws Exception {
+        stubPerson(202, "Paula", List.of("ANALISTA"));
+        var session = signIn(csrf(null), "analista-paula");
+
+        mvc.perform(get(ME).session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("analista-paula"))
+                .andExpect(jsonPath("$.roles[0]").value("ANALISTA"))
+                .andExpect(jsonPath("$.permissions.length()").value(1))
+                .andExpect(jsonPath("$.permissions[0]").value("VIEW_OWN_CONTEXT"));
+        mvc.perform(get(PORTFOLIO_PAGE).session(session)).andExpect(status().isForbidden())
+                .andExpect(content().string(""))
+                .andExpect(result -> assertThat(result.getResponse().getErrorMessage()).isNull());
+        verifyNoInteractions(participations);
+    }
+
+    @Test
+    void shouldPreserveForbiddenStatusThroughTheServletContainer() throws Exception {
+        stubPerson(202, "Paula", List.of("ANALISTA"));
+        URI server = URI.create("http://127.0.0.1:" + port);
+        var client = HttpClient.newBuilder().cookieHandler(new CookieManager())
+                .connectTimeout(Duration.ofSeconds(5)).version(HttpClient.Version.HTTP_1_1).build();
+
+        var csrfResponse = client.send(HttpRequest.newBuilder(server.resolve(CSRF_PATH)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(csrfResponse.statusCode()).isEqualTo(200);
+        String token = json.readTree(csrfResponse.body()).path("token").asText();
+        var loginResponse = client.send(HttpRequest.newBuilder(server.resolve(SESSION_PATH))
+                        .header(CSRF_HEADER, token).header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"alias\":\"analista-paula\"}")).build(),
+                HttpResponse.BodyHandlers.discarding());
+        assertThat(loginResponse.statusCode()).isEqualTo(204);
+
+        var contextResponse = client.send(HttpRequest.newBuilder(server.resolve(ME)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(contextResponse.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(contextResponse.body()).path("permissions").toString())
+                .isEqualTo("[\"VIEW_OWN_CONTEXT\"]");
+
+        var forbidden = client.send(HttpRequest.newBuilder(server.resolve(PORTFOLIO_PAGE)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(forbidden.statusCode()).isEqualTo(403);
+        assertThat(forbidden.body()).isEmpty();
+        verifyNoInteractions(participations);
+    }
+
+    @Test
+    void shouldDenyAnAnalystOrDirectorWithoutTheTeacherRoleEvenIfARecordedRoleMatchesThePermission() throws Exception {
+        stubPerson(202, "Segunda", List.of("ANALISTA", "DIRECTOR_INVESTIGACION", "VIEW_OWN_PARTICIPATIONS"));
+        var session = signIn(csrf(null), "fixture-two");
+        mvc.perform(get(PARTICIPATIONS).session(session)).andExpect(status().isForbidden());
+        mvc.perform(get(PARTICIPATIONS + "/42").session(session)).andExpect(status().isForbidden());
+        verifyNoInteractions(participations);
+    }
+
+    @Test
+    void shouldListTeacherRowsWithAcceptedFiltersAndReturnAStablePageContract() throws Exception {
+        var session = teacherSession();
+        var search = new ParticipationSearch(ParticipationCategory.PROYECTO, ParticipationStatus.ANULADA, 1, 1,
+                ParticipationSearch.SortField.NAME, ParticipationSearch.Direction.ASC);
+        var row = new ParticipationRows.Summary(42L, "PROYECTO", "Proyecto",
+                "ANULADA", LocalDateTime.of(2025, 4, 1, 9, 52, 17), null, "DADO_DE_BAJA");
+        when(participations.findPage(101L, search)).thenReturn(List.of(row));
+        when(participations.count(101L, search)).thenReturn(2L);
+        when(participations.findFunctions(101L, List.of(42L))).thenReturn(List.of(
+                new ParticipationRows.Function(42, "Autor", null),
+                new ParticipationRows.Function(42, "Editor", "Descripción")));
+
+        mvc.perform(get(PARTICIPATIONS).session(session).param("category", "PROYECTO")
+                        .param("participationStatus", "ANULADA").param("page", "1").param("size", "1")
+                        .param("sort", "name,asc"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].participationId").value(42))
+                .andExpect(jsonPath("$.items[0].personId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.items[0].participationStatus").value("ANULADA"))
+                .andExpect(jsonPath("$.items[0].directProjectStatus").value("DADO_DE_BAJA"))
+                .andExpect(jsonPath("$.items[0].startDate").value("2025-04-01T09:52:17"))
+                .andExpect(jsonPath("$.items[0].endDate").hasJsonPath())
+                .andExpect(jsonPath("$.items[0].functions.length()").value(2));
+        verify(participations).findPage(101L, search);
+        verify(participations).count(101L, search);
+        verify(participations).findFunctions(101L, List.of(42L));
+        verifyNoMoreInteractions(participations);
+    }
+
+    @Test
+    void shouldReturnEmptyPageWithoutReadingFunctions() throws Exception {
+        mvc.perform(get(PARTICIPATIONS).session(teacherSession()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0));
+        verify(participations).findPage(101L, DEFAULT_SEARCH);
+        verify(participations).count(101L, DEFAULT_SEARCH);
+        verifyNoMoreInteractions(participations);
+    }
+
+    @Test
+    void shouldReturnTheSameNotFoundForAnotherTeachersParticipationAndAnUnknownId() throws Exception {
+        stubPerson(202, "Segunda", List.of("DOCENTE"));
+        var owner = signIn(csrf(null), "fixture-two");
+        var otherTeacher = teacherSession();
+        var row = new ParticipationRows.Summary(42L, "LIBRO", "Libro", "REGISTRADA", null, null, null);
+        when(participations.findDetail(202L, 42L)).thenReturn(Optional.of(
+                new ParticipationRows.Detail(row, null, null, new Activity(61L, "Libro", null,
+                        new BookDetails(71L, null, null, null, null, null)))));
+        mvc.perform(get(PARTICIPATIONS + "/42").session(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("LIBRO"))
+                .andExpect(jsonPath("$.activity.categoryDetails.bookId").value(71))
+                .andExpect(jsonPath("$.activity.categoryDetails.isbn").hasJsonPath())
+                .andExpect(jsonPath("$.activity.categoryDetails.isbn").doesNotExist())
+                .andExpect(jsonPath("$.relatedProjects").isEmpty());
+
+        String foreign = mvc.perform(get(PARTICIPATIONS + "/42").session(otherTeacher))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        mvc.perform(get(PARTICIPATIONS + "/43").session(otherTeacher))
+                .andExpect(status().isNotFound()).andExpect(content().string(foreign));
+        verify(participations).findDetail(202L, 42L);
+        verify(participations).findFunctions(202L, List.of(42L));
+        verify(participations).findRelatedProjects(202L, 42L);
+        verify(participations).findDetail(101L, 42L);
+        verify(participations).findDetail(101L, 43L);
+        verifyNoMoreInteractions(participations);
+    }
+
+    @Test
+    void shouldApplyRoleChangesOnTheNextRequestWithoutReissuingTheSession() throws Exception {
+        var session = teacherSession();
+        mvc.perform(get(PARTICIPATIONS).session(session)).andExpect(status().isOk());
+        stubPerson(101, "Primera", List.of("SOLICITANTE"));
+        mvc.perform(get(PARTICIPATIONS).session(session)).andExpect(status().isForbidden());
+        mvc.perform(get(ME).session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions.length()").value(1));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "category,PROYECTOS", "category,libro", "participationStatus,ACTIVA", "size,101", "size,0",
+            "page,-1", "page,2147483648", "sort,'startDate,asc,desc'", "sort,'name,up'",
+            "sort,'personId,asc'", "sort,''", "personId,202", "ID_PERSONA,202", "alias,fixture-two", "role,DOCENTE"
+    })
+    void shouldRejectInvalidListParameters(String parameter, String value) throws Exception {
+        mvc.perform(get(PARTICIPATIONS).session(teacherSession()).param(parameter, value))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(participations);
+    }
+
+    @Test
+    void shouldRejectDuplicateParametersAndAnyDetailQueryParameter() throws Exception {
+        var session = teacherSession();
+        mvc.perform(get(PARTICIPATIONS).session(session).param("category", "LIBRO", "LIBRO"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(PARTICIPATIONS + "/42").session(session).param("personId", "202"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(participations);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "+2", "1.2", "99999999999999", "x"})
+    void shouldRejectInvalidParticipationIds(String id) throws Exception {
+        mvc.perform(get(PARTICIPATIONS + "/" + id).session(teacherSession())).andExpect(status().isBadRequest());
+        verifyNoInteractions(participations);
+    }
+
+    @Test
+    void shouldReportUnavailableDataWithoutReturningAnEmptyPageOrSqlDetails() throws Exception {
+        var session = teacherSession();
+        when(participations.findPage(101L, DEFAULT_SEARCH))
+                .thenThrow(new DataAccessResourceFailureException("Fixture SQL failure"));
+        mvc.perform(get(PARTICIPATIONS).session(session)).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("No se pudo consultar el portafolio."));
+    }
+
+    private MockHttpSession teacherSession() throws Exception {
+        stubPerson(101, "Primera", List.of("DOCENTE", "SOLICITANTE"));
+        return signIn(csrf(null), "fixture-one");
     }
 
     private Form csrf(MockHttpSession session) throws Exception {
