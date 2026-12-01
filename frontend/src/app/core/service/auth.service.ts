@@ -8,11 +8,11 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { OAuthService } from 'angular-oauth2-oidc';
-import { BehaviorSubject, EMPTY, Observable, catchError, defer, finalize, firstValueFrom, map, of, tap, throwError } from 'rxjs';
+import { BehaviorSubject, EMPTY, Observable, catchError, defer, filter, finalize, firstValueFrom, map, of, tap, throwError } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { authConfig } from '../oauth.config';
 import { TokenClaim } from '../token-claim.types';
-import { MeResponse, MockMeResponse, UserProfile } from '../auth/auth.types';
+import { MeResponse, MockMeResponse, SessionPermissions, UserProfile } from '../auth/auth.types';
 import { MockSessionClient } from '../auth/mock-session.client';
 
 
@@ -22,6 +22,7 @@ export class AuthService {
   private readonly globalUserSubject = new BehaviorSubject<UserProfile | null>(null);
   private readonly rolesSubject = new BehaviorSubject<string[]>([]);
   private readonly authenticatedSubject = new BehaviorSubject<boolean>(false);
+  private readonly sessionPermissionsSubject = new BehaviorSubject<SessionPermissions | null>(null);
   private authReady: Promise<boolean> = Promise.resolve(false);
   private mockCheck?: { revision: number; result: Promise<boolean> };
   private mockRevision = 0;
@@ -31,6 +32,8 @@ export class AuthService {
   readonly globalUser$ = this.globalUserSubject.asObservable();
   readonly roles$ = this.rolesSubject.asObservable();
   readonly isAuthenticated$ = this.authenticatedSubject.asObservable();
+  readonly sessionPermissions$ = this.sessionPermissionsSubject.asObservable();
+  readonly permissions$ = this.sessionPermissions$.pipe(map(context => context?.permissions ?? []));
   readonly sessionError$ = this.sessionErrorSubject.asObservable();
   readonly logoutPending$ = this.logoutPendingSubject.asObservable();
 
@@ -105,6 +108,32 @@ export class AuthService {
     return this.rolesSubject.value.includes(role);
   }
 
+  hasPermission(permission: string): boolean {
+    return this.sessionPermissionsSubject.value?.permissions.includes(permission) ?? false;
+  }
+
+  expireMockSession(revision: number): void {
+    if (!this.isCurrentMockSession(revision)) {
+      return;
+    }
+    this.mockRevision++;
+    this.clearUser();
+    this.sessionErrorSubject.next('La sesión ha caducado. Vuelve a iniciar sesión.');
+    void this.router.navigate(['/login']);
+  }
+
+  revokeMockPermission(revision: number, permission: string): void {
+    if (!this.isCurrentMockSession(revision)) {
+      return;
+    }
+    const permissions = this.sessionPermissionsSubject.value?.permissions ?? [];
+    // Una comprobacion de /me iniciada antes del 403 no debe restablecer el acceso.
+    this.sessionPermissionsSubject.next({
+      revision: ++this.mockRevision,
+      permissions: permissions.filter(value => value !== permission),
+    });
+  }
+
   login(): void {
     if (this.isMockMode()) {
       this.router.navigate(['/login']);
@@ -117,13 +146,15 @@ export class AuthService {
 
   loginMock(alias: string): Observable<void> {
     return defer(() => {
-      this.mockRevision++;
+      const revision = ++this.mockRevision;
       this.sessionErrorSubject.next('');
       this.clearUser();
       return this.mockSession.open(alias).pipe(
+        filter(() => revision === this.mockRevision),
         tap((me) => this.applyMockContext(me)),
         map(() => void 0),
-        catchError((error: unknown) => throwError(() => new Error(this.mockErrorMessage(error, true)))),
+        catchError((error: unknown) => revision === this.mockRevision
+          ? throwError(() => new Error(this.mockErrorMessage(error, true))) : EMPTY),
       );
     });
   }
@@ -131,16 +162,27 @@ export class AuthService {
   logout(): void {
     if (this.isMockMode()) {
       if (!this.logoutPendingSubject.value) {
-        this.mockRevision++;
+        const revision = ++this.mockRevision;
+        const previousPermissions = this.sessionPermissionsSubject.value;
         this.sessionErrorSubject.next('');
         this.logoutPendingSubject.next(true);
+        this.sessionPermissionsSubject.next(null);
         this.mockSession.close().pipe(
-          tap(() => this.finishMockLogout()),
-          catchError((error: unknown) => {
-            if (error instanceof HttpErrorResponse && error.status === 401) {
+          tap(() => {
+            if (revision === this.mockRevision) {
               this.finishMockLogout();
-            } else {
-              this.sessionErrorSubject.next(`No se confirmó el cierre de sesión. ${this.mockErrorMessage(error)}`);
+            }
+          }),
+          catchError((error: unknown) => {
+            if (revision === this.mockRevision) {
+              if (error instanceof HttpErrorResponse && error.status === 401) {
+                this.finishMockLogout();
+              } else {
+                if (previousPermissions) {
+                  this.sessionPermissionsSubject.next({ ...previousPermissions, revision });
+                }
+                this.sessionErrorSubject.next(`No se confirmó el cierre de sesión. ${this.mockErrorMessage(error)}`);
+              }
             }
             return EMPTY;
           }),
@@ -194,6 +236,11 @@ export class AuthService {
     return environment.authMode === 'wso2';
   }
 
+  private isCurrentMockSession(revision: number): boolean {
+    return this.isMockMode() && revision === this.mockRevision
+      && this.sessionPermissionsSubject.value?.revision === revision;
+  }
+
   private checkMockSession(): Promise<boolean> {
     if (this.logoutPendingSubject.value) {
       return Promise.resolve(false);
@@ -230,6 +277,10 @@ export class AuthService {
   }
 
   private applyMockContext(me: MockMeResponse): void {
+    const previousUser = this.globalUserSubject.value;
+    if (previousUser && previousUser.username !== me.username) {
+      this.mockRevision++;
+    }
     this.globalUserSubject.next({
       username: me.username,
       nombres: me.displayName || me.username,
@@ -239,9 +290,14 @@ export class AuthService {
     this.rolesSubject.next(me.roles ?? []);
     this.sessionErrorSubject.next('');
     this.authenticatedSubject.next(true);
+    this.sessionPermissionsSubject.next({
+      revision: this.mockRevision,
+      permissions: [...(me.permissions ?? [])],
+    });
   }
 
   private clearUser(): void {
+    this.sessionPermissionsSubject.next(null);
     this.globalUserSubject.next(null);
     this.rolesSubject.next([]);
     this.authenticatedSubject.next(false);

@@ -8,7 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { firstValueFrom, take } from 'rxjs';
-import { MockMeResponse } from '../auth/auth.types';
+import { MockMeResponse, VIEW_OWN_PARTICIPATIONS } from '../auth/auth.types';
 import { ApiInterceptorService } from '../interceptor/api-interceptor.service';
 import { AuthService } from './auth.service';
 
@@ -20,7 +20,7 @@ describe('AuthService (mock)', () => {
     username: 'docente-carlos',
     displayName: 'Carlos Andrade Demo',
     roles: ['DOCENTE', 'SOLICITANTE'],
-    permissions: ['VIEW_OWN_CONTEXT'],
+    permissions: ['VIEW_OWN_CONTEXT', VIEW_OWN_PARTICIPATIONS],
   };
 
   let auth: AuthService;
@@ -76,6 +76,8 @@ describe('AuthService (mock)', () => {
     expect(await ready).toBeTrue();
     expect(auth.globalUser?.nombres).toBe('Carlos Andrade Demo');
     expect(await firstValueFrom(auth.roles$)).toEqual(identity.roles);
+    expect(await firstValueFrom(auth.permissions$)).toEqual(identity.permissions);
+    expect(auth.hasPermission(VIEW_OWN_PARTICIPATIONS)).toBeTrue();
     expect(localStorage.removeItem).toHaveBeenCalledWith('sigi-certificados-mock-session');
     expect(localStorage.getItem).not.toHaveBeenCalled();
     expect(localStorage.setItem).not.toHaveBeenCalled();
@@ -114,10 +116,12 @@ describe('AuthService (mock)', () => {
     const logout = request('DELETE', sessionUrl);
     expect(logout.request.headers.get('X-XSRF-TOKEN')).toBe('cierre');
     expect(auth.isLoggedIn()).toBeTrue();
+    expect(auth.hasPermission(VIEW_OWN_PARTICIPATIONS)).toBeFalse();
     logout.flush(null, { status: 204, statusText: 'No Content' });
     expect(auth.isLoggedIn()).toBeFalse();
     expect(auth.globalUser).toBeNull();
     expect(await firstValueFrom(auth.roles$)).toEqual([]);
+    expect(await firstValueFrom(auth.permissions$)).toEqual([]);
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 
@@ -171,7 +175,51 @@ describe('AuthService (mock)', () => {
     csrf('cierre');
     request('DELETE', sessionUrl).flush(null, { status: 403, statusText: 'Forbidden' });
     expect(auth.isLoggedIn()).toBeTrue();
+    expect(auth.hasPermission(VIEW_OWN_PARTICIPATIONS)).toBeTrue();
     expect(await firstValueFrom(auth.sessionError$.pipe(take(1)))).toContain('No se confirmó el cierre');
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('ignores authorization failures from a replaced identity', async () => {
+    await restoreSession();
+    const previous = (await firstValueFrom(auth.sessionPermissions$))!;
+    const checking = auth.whenAuthReady();
+    request('GET', meUrl).flush({ ...identity, username: 'docente-lucia' });
+    expect(await checking).toBeTrue();
+
+    auth.expireMockSession(previous.revision);
+    auth.revokeMockPermission(previous.revision, VIEW_OWN_PARTICIPATIONS);
+
+    expect(auth.username).toBe('docente-lucia');
+    expect(auth.hasPermission(VIEW_OWN_PARTICIPATIONS)).toBeTrue();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('preserves the session on 403 without reinstating a permission from a pending context check', async () => {
+    await restoreSession();
+    const previous = (await firstValueFrom(auth.sessionPermissions$))!;
+    const checking = auth.whenAuthReady();
+    const pendingContext = request('GET', meUrl);
+
+    auth.revokeMockPermission(previous.revision, VIEW_OWN_PARTICIPATIONS);
+    pendingContext.flush(identity);
+    expect(await checking).toBeTrue();
+    expect(auth.username).toBe(identity.username);
+    expect(await firstValueFrom(auth.permissions$)).toEqual(['VIEW_OWN_CONTEXT']);
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(localStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('expires only the current local session on 401, without calling the logout API', async () => {
+    await restoreSession();
+    const current = (await firstValueFrom(auth.sessionPermissions$))!;
+    auth.expireMockSession(current.revision);
+
+    expect(auth.isLoggedIn()).toBeFalse();
+    expect(auth.globalUser).toBeNull();
+    expect(await firstValueFrom(auth.permissions$)).toEqual([]);
+    expect(await firstValueFrom(auth.sessionError$)).toContain('caducado');
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/login']);
+    http.expectNone(sessionUrl);
   });
 });

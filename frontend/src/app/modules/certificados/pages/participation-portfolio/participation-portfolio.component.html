@@ -1,0 +1,102 @@
+<!-- Archivo: participation-portfolio.component.html. Modulo: certificados. Muestra filtros y resultados del portafolio. -->
+<section class="card" aria-labelledby="portfolio-title">
+  <h1 id="portfolio-title">Mis participaciones de investigación</h1>
+  <p>Consulta tus participaciones registradas y los detalles de cada una.</p>
+
+  <form class="portfolio-filters" [formGroup]="filters" aria-label="Filtros del portafolio">
+    <div>
+      <label for="portfolio-category">Categoría</label>
+      <p-dropdown inputId="portfolio-category" formControlName="category" [options]="categoryOptions"
+        placeholder="Todas las categorías" styleClass="w-full" />
+    </div>
+    <div>
+      <label for="portfolio-status">Estado de participación</label>
+      <p-dropdown inputId="portfolio-status" formControlName="participationStatus" [options]="statusOptions"
+        placeholder="Todos los estados" styleClass="w-full" />
+    </div>
+    <button pButton type="button" label="Limpiar filtros" class="p-button-outlined"
+      [disabled]="!hasFilters" (click)="clearFilters()"></button>
+  </form>
+
+  @if (state$ | async; as state) {
+    @switch (state.kind) {
+      @case ('loading') {
+        <p role="status">Cargando participaciones…</p>
+      }
+      @case ('error') {
+        <div class="portfolio-feedback" role="alert">
+          <p-message severity="error" [text]="state.message" />
+          <button pButton type="button" label="Reintentar" (click)="retry()"></button>
+          <button pButton type="button" label="Restablecer consulta" class="p-button-text" (click)="resetQuery()"></button>
+        </div>
+      }
+      @case ('ready') {
+        <p role="status">Participaciones encontradas: {{ state.result.totalElements }}</p>
+      }
+    }
+
+    <div class="portfolio-table" role="region" aria-label="Tabla de participaciones" tabindex="0"
+      [attr.aria-busy]="state.kind === 'loading'">
+      <p-table
+        [value]="state.kind === 'ready' ? state.result.items : []"
+        dataKey="participationId" [rowTrackBy]="trackParticipation"
+        [lazy]="true" [lazyLoadOnInit]="false" (onLazyLoad)="onLazyLoad($event)"
+        [paginator]="true" [first]="query.page * query.size" [rows]="query.size"
+        [totalRecords]="totalRecords" [rowsPerPageOptions]="pageSizes" paginatorDropdownAppendTo="body"
+        sortMode="single" [sortField]="query.sortField" [sortOrder]="query.direction === 'asc' ? 1 : -1">
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col" pSortableColumn="name">Nombre <p-sortIcon field="name" /></th>
+            <th scope="col">Categoría</th>
+            <th scope="col">Estado de participación</th>
+            <th scope="col" pSortableColumn="startDate">Período <p-sortIcon field="startDate" /></th>
+            <th scope="col">Funciones</th>
+            <th scope="col">Detalle</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-row>
+          <tr>
+            <td>{{ row.name }}</td>
+            <td>{{ categoryLabel(row.category) }}</td>
+            <td><p-tag [value]="statusLabel(row.participationStatus)" /></td>
+            <td>
+              <span>{{ row.startDate === null ? 'Inicio no registrado' : 'Inicio: ' + formatDate(row.startDate, false) }}</span>
+              <span class="period-end">{{ row.endDate === null ? 'Fin no registrado' : 'Fin: ' + formatDate(row.endDate, false) }}</span>
+            </td>
+            <td>
+              <div class="function-tags">
+                @for (name of row.functions; track $index) {
+                  <span class="p-tag function-tag">{{ name }}</span>
+                } @empty {
+                  <span>Sin funciones registradas</span>
+                }
+              </div>
+            </td>
+            <td>
+              <button #detailButton pButton type="button" label="Ver detalle" class="p-button-text"
+                [attr.aria-label]="'Ver detalle de ' + row.name"
+                (click)="openDetail(row.participationId, detailButton)"></button>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          @if (state.kind === 'ready') {
+            <tr>
+              <td colspan="6">
+                @if (hasFilters) {
+                  <p>No hay participaciones que coincidan con los filtros.</p>
+                  <button pButton type="button" label="Limpiar filtros" class="p-button-text" (click)="clearFilters()"></button>
+                } @else {
+                  <p>No tienes participaciones registradas.</p>
+                }
+              </td>
+            </tr>
+          }
+        </ng-template>
+      </p-table>
+    </div>
+  }
+</section>
+
+<app-participation-detail [participationId]="selectedId" (closed)="closeDetail()" (hidden)="restoreFocus()"
+  (accessFailure)="accessFailure.emit($event)" />

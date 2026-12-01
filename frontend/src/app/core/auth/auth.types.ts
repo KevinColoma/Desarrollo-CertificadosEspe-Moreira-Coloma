@@ -43,3 +43,10 @@ export interface MockMeResponse {
   roles: string[];
   permissions: string[];
 }
+
+export const VIEW_OWN_PARTICIPATIONS = 'VIEW_OWN_PARTICIPATIONS';
+
+export interface SessionPermissions {
+  readonly revision: number;
+  readonly permissions: readonly string[];
+}

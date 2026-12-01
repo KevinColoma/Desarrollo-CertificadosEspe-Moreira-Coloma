@@ -4,8 +4,9 @@
  * Que hace: construye el menu lateral del host de desarrollo.
  * Descripcion: solo expone la entrada del modulo de certificados.
  */
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Component } from '@angular/core';
+import { map, of } from 'rxjs';
+import { VIEW_OWN_PARTICIPATIONS } from '../core/auth/auth.types';
 import { AuthService } from '../core/service/auth.service';
 import { AppMenuItem } from './models/app-menu-items.model';
 
@@ -14,36 +15,22 @@ import { AppMenuItem } from './models/app-menu-items.model';
     selector: 'app-menu',
     templateUrl: './app.menu.component.html',
 })
-export class AppMenuComponent implements OnInit, OnDestroy {
+export class AppMenuComponent {
 
-    appMenuItems: AppMenuItem[] = [];
-    private subscription?: Subscription;
+    private readonly portfolioItems: AppMenuItem[] = [{
+        label: 'Certificados',
+        icon: { type: 'prime', value: 'pi pi-fw pi-verified' },
+        items: [{
+            label: 'Mi portafolio',
+            icon: { type: 'prime', value: 'pi pi-fw pi-file' },
+            routerLink: '/certificados',
+        }],
+    }];
 
-    constructor(public authService: AuthService) {
-    }
+    readonly appMenuItems$ = this.authService.isMockMode()
+        ? this.authService.permissions$.pipe(map(permissions =>
+            permissions.includes(VIEW_OWN_PARTICIPATIONS) ? this.portfolioItems : []))
+        : of([]);
 
-    ngOnDestroy(): void {
-        this.subscription?.unsubscribe();
-    }
-
-    ngOnInit(): void {
-        this.buildMenu();
-        this.subscription = this.authService.roles$.subscribe(() => this.buildMenu());
-    }
-
-    private buildMenu(): void {
-        this.appMenuItems = [
-            {
-                label: 'Certificados',
-                icon: { type: 'prime', value: 'pi pi-fw pi-verified' },
-                items: [
-                    {
-                        label: 'Gestión de certificados',
-                        icon: { type: 'prime', value: 'pi pi-fw pi-file' },
-                        routerLink: 'certificados',
-                    },
-                ],
-            },
-        ];
-    }
+    constructor(private readonly authService: AuthService) {}
 }

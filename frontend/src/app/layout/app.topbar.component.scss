@@ -1,0 +1,43 @@
+/* Archivo: app.topbar.component.scss. Modulo: certificados. Ajusta el contraste del perfil en la barra ESPE. */
+.topbar-profile {
+    font-size: 0.875rem;
+    color: var(--text-color);
+}
+
+.topbar-profile-roles {
+    font-size: 0.75rem;
+    color: var(--text-color-secondary);
+}
+
+.topbar-profile-toggle {
+    display: none;
+}
+
+.topbar-espe-light {
+    .topbar-profile,
+    .topbar-profile-roles,
+    .topbar-profile-toggle,
+    .topbar-logout {
+        color: var(--topbar-item-text-color);
+    }
+
+    .topbar-profile-toggle:focus-visible,
+    .topbar-logout:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+    }
+}
+
+@media screen and (max-width: 991px) {
+    .topbar-espe-light .topbar-profile-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 2.5rem;
+        height: 2.5rem;
+
+        .pi {
+            font-size: 1.25rem;
+        }
+    }
+}

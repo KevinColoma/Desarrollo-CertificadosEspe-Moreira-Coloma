@@ -10,7 +10,8 @@ import { AuthService } from '../core/service/auth.service';
 
 @Component({
     selector: 'app-topbar',
-    templateUrl: './app.topbar.component.html'
+    templateUrl: './app.topbar.component.html',
+    styleUrls: ['./app.topbar.component.scss'],
 })
 export class AppTopbarComponent {
 
@@ -25,7 +26,15 @@ export class AppTopbarComponent {
 
     activeItem!: number;
 
+    get usesLightGreenTopbar(): boolean {
+        const { colorScheme, topbarTheme } = this.layoutService.config();
+        return colorScheme === 'light' && topbarTheme === 'green';
+    }
+
     toggleTheme() {
+        if (this.usesLightGreenTopbar && this.mobileTopbarActive) {
+            this.onMobileTopbarMenuButtonClick();
+        }
         this.layoutService.toggleColorScheme();
     }
 
