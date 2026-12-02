@@ -53,6 +53,8 @@ public class MockSecurityConfig {
         var routes = new MvcRequestMatcher.Builder(introspector);
         var portfolio = new OrRequestMatcher(routes.pattern(HttpMethod.GET, ApiConstants.OWN_PARTICIPATIONS),
                 routes.pattern(HttpMethod.GET, ApiConstants.OWN_PARTICIPATIONS + ApiConstants.PARTICIPATION_DETAIL));
+        var internalRequests = new OrRequestMatcher(routes.pattern(HttpMethod.GET, ApiConstants.OWN_CERTIFICATE_REQUESTS),
+                routes.pattern(HttpMethod.GET, ApiConstants.OWN_CERTIFICATE_REQUESTS + ApiConstants.CERTIFICATE_REQUEST_DETAIL));
         HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
         csrfTokens.setHeaderName(CSRF_HEADER);
 
@@ -66,7 +68,8 @@ public class MockSecurityConfig {
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
                         // sendError dispararia otro despacho a /error y podria sustituir el 403 por 401.
                         .defaultAccessDeniedHandlerFor(
-                                (request, response, denied) -> response.setStatus(HttpStatus.FORBIDDEN.value()), portfolio)
+                                (request, response, denied) -> response.setStatus(HttpStatus.FORBIDDEN.value()),
+                                new OrRequestMatcher(portfolio, internalRequests))
                         .defaultAccessDeniedHandlerFor(new AccessDeniedHandlerImpl(), AnyRequestMatcher.INSTANCE))
                 .logout(logout -> logout
                         .logoutRequestMatcher(routes.pattern(HttpMethod.DELETE, MockSessionController.SESSION_PATH))
@@ -79,6 +82,8 @@ public class MockSecurityConfig {
                         .hasAuthority(IdentityPermission.VIEW_OWN_CONTEXT.name())
                         .requestMatchers(portfolio)
                         .hasAuthority(IdentityPermission.VIEW_OWN_PARTICIPATIONS.name())
+                        .requestMatchers(internalRequests)
+                        .hasAuthority(IdentityPermission.VIEW_OWN_INTERNAL_REQUESTS.name())
                         .anyRequest().denyAll()
                 )
                 .addFilterBefore(new MockAuthFilter(identities,

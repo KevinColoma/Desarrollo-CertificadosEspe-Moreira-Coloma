@@ -13,7 +13,7 @@ import ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException;
 import ec.edu.espe.sigi.certificates.core.model.research.ParticipationSearch;
 import ec.edu.espe.sigi.certificates.core.repository.research.ParticipationQueryRepository;
 import ec.edu.espe.sigi.certificates.core.repository.research.ParticipationRows;
-import ec.edu.espe.sigi.certificates.security.ParticipationAccess;
+import ec.edu.espe.sigi.certificates.security.OwnResourceAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,16 +22,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static ec.edu.espe.sigi.certificates.core.model.identity.IdentityPermission.VIEW_OWN_PARTICIPATIONS;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ParticipationQueryService {
 
     private final ParticipationQueryRepository repository;
-    private final ParticipationAccess access;
+    private final OwnResourceAccess access;
 
     public ParticipationPageResponseDTO list(ParticipationSearch search) {
-        long ownerId = access.requireOwnerId();
+        long ownerId = access.requireOwnerId(VIEW_OWN_PARTICIPATIONS);
         var rows = repository.findPage(ownerId, search);
         long total = repository.count(ownerId, search);
         long totalPages = total / search.size() + (total % search.size() == 0 ? 0 : 1);
@@ -49,7 +51,7 @@ public class ParticipationQueryService {
     }
 
     public ParticipationDetailResponseDTO detail(long participationId) {
-        long ownerId = access.requireOwnerId();
+        long ownerId = access.requireOwnerId(VIEW_OWN_PARTICIPATIONS);
         var detail = repository.findDetail(ownerId, participationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Participación no encontrada."));
         var row = detail.summary();

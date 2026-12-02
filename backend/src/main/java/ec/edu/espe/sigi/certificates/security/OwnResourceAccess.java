@@ -1,6 +1,6 @@
 /**
- * Archivo: ParticipationAccess.java. Modulo: certificados.
- * Obtiene el titular autorizado desde el contexto de seguridad del servidor.
+ * Archivo: OwnResourceAccess.java. Modulo: certificados.
+ * Obtiene el titular desde el contexto de seguridad tras verificar la capacidad requerida.
  */
 package ec.edu.espe.sigi.certificates.security;
 
@@ -10,15 +10,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 @Component
-public class ParticipationAccess {
+public class OwnResourceAccess {
 
-    public long requireOwnerId() {
+    public long requireOwnerId(IdentityPermission permission) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof MockPrincipal actor)
                 || authentication.getAuthorities().stream().noneMatch(authority ->
-                        IdentityPermission.VIEW_OWN_PARTICIPATIONS.name().equals(authority.getAuthority()))) {
-            throw new AccessDeniedException("Own participation access requires an authorized person.");
+                        permission.name().equals(authority.getAuthority()))) {
+            throw new AccessDeniedException("Own resource access requires an authorized person.");
         }
         return actor.personId();
     }

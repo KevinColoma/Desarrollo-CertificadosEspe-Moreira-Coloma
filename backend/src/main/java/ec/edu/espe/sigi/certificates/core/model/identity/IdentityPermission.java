@@ -6,5 +6,6 @@ package ec.edu.espe.sigi.certificates.core.model.identity;
 
 public enum IdentityPermission {
     VIEW_OWN_CONTEXT,
-    VIEW_OWN_PARTICIPATIONS
+    VIEW_OWN_PARTICIPATIONS,
+    VIEW_OWN_INTERNAL_REQUESTS
 }

@@ -16,7 +16,7 @@ import ec.edu.espe.sigi.certificates.core.model.research.ParticipationSearch.Sor
 import ec.edu.espe.sigi.certificates.core.model.research.ParticipationStatus;
 import ec.edu.espe.sigi.certificates.core.service.research.ParticipationQueryService;
 import ec.edu.espe.sigi.certificates.security.MockPrincipal;
-import ec.edu.espe.sigi.certificates.security.ParticipationAccess;
+import ec.edu.espe.sigi.certificates.security.OwnResourceAccess;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -230,7 +230,7 @@ class ParticipationQueryRepositoryTest {
     @TestConfiguration(proxyBeanMethods = false)
     @Profile("research-query-test")
     @ImportAutoConfiguration({HibernateJpaAutoConfiguration.class, TransactionAutoConfiguration.class})
-    @Import({IdentityPersistenceConfig.class, ParticipationRowMapper.class, ParticipationAccess.class,
+    @Import({IdentityPersistenceConfig.class, ParticipationRowMapper.class, OwnResourceAccess.class,
             ParticipationQueryService.class})
     static class JpaTestConfig {
 

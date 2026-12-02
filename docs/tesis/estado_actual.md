@@ -59,6 +59,22 @@ ni modificarse automáticamente.
 - **Corrección HTTP:** Tomcat volvía a despachar a `/error` tras `sendError(403)` y Spring Security reemplazaba el estado por `401` en ese segundo despacho anónimo. El backend ahora responde directamente `403` al denegar el portafolio. El `503` simulado, el `404` indistinguible para un ID inexistente y la cobertura de las cinco categorías por separado se verificaron en la suite automatizada.
 - Véanse el [plan aprobado](plan_fase_3a.md) y el [informe de cierre](cierre_fase_3a.md), que incluye cómo verificar los endpoints con Oracle.
 
+## Avance del frontend — Fase 3B implementada y verificada localmente
+
+- `/certificados` muestra el portafolio propio con filtros, paginación y orden en el servidor. El detalle por categoría se abre en un diálogo y conserva la consulta del listado al cerrarlo.
+- El frontend conserva en memoria `VIEW_OWN_PARTICIPATIONS` desde `/private/me`. Una identidad sin permiso mantiene su sesión y ve acceso no autorizado dentro de SIGI; el backend sigue siendo responsable de la autorización y la titularidad.
+- El equipo comprobó el funcionamiento general con Angular, Spring Boot y Oracle XE 21c. La revisión detectó el recorte del selector de tamaño y las etiquetas turquesa de funciones.
+- Ajustes verificados localmente: el panel del paginador ahora se monta en `body`, fuera del contenedor que lo recortaba, y mantiene las opciones `10`, `20` y `50`; las etiquetas usan la paleta neutra de SIGI sin modificar los textos. Pasaron **47 pruebas Angular**. El resultado visual queda para revisión en el entorno integrado. Véanse el [plan de 3B](plan_fase_3b.md) y el [informe de cierre](cierre_fase_3b.md).
+
+## Avance del backend — Fase 4A implementada y validada
+
+- Seguimiento de solo lectura en `GET /api/v1.0/private/me/certificate-requests` y su detalle `/{requestId}`: listado paginado, filtro opcional por participación, estados históricos y resumen de certificado cuando existe.
+- El perfil local `mock` concede provisionalmente `VIEW_OWN_INTERNAL_REQUESTS` a `DOCENTE`, de forma independiente del permiso del portafolio. El backend obtiene al titular de la sesión y limita cada consulta a `ID_CASO IS NULL`. Los recursos ajenos, externos e inexistentes comparten el mismo `404`.
+- Las proyecciones leen `SOLICITUD_CERTIFICADO` y los metadatos de `CERTIFICADO`. Se mantiene la cuenta `TESIS_APP_RO`, la configuración de solo lectura y la exclusión del CRUD de plantilla.
+- **Pruebas automatizadas locales:** 99 pruebas de backend aprobadas con H2 y mocks, incluida la regresión del `403` en Tomcat embebido y las pruebas del portafolio. Esta suite no se conectó a Oracle.
+- **Validación manual en Oracle XE 21c:** con Angular, Spring Boot y `TESIS_APP_RO`, Carlos Andrade Demo obtuvo `200` en `/private/me` con los tres permisos de consulta y `200` en el listado y el detalle. Se consultó una solicitud interna existente (`1`, participación `8`, `EMITIDA`), en una sola página, con el certificado asociado `DEMO-INT-1` y fecha de solicitud con offset `-05:00`. Las demás comprobaciones manuales de acceso realizadas dieron los resultados esperados. Oracle 19c no se probó.
+- La fase sigue siendo exclusivamente de lectura: no se habilitaron la creación de solicitudes, la emisión de certificados ni la descarga PDF. Véase el [informe de cierre de 4A](cierre_fase_4a.md).
+
 ## Funcionalidades verificadas en Oracle
 
 - Consultas de docentes y proyectos.

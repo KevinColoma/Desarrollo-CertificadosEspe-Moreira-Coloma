@@ -14,6 +14,8 @@ public final class ApiConstants {
     public static final String PUBLIC = "/public";
     public static final String OWN_PARTICIPATIONS = API_V1 + PRIVATE + "/me/participations";
     public static final String PARTICIPATION_DETAIL = "/{participationId}";
+    public static final String OWN_CERTIFICATE_REQUESTS = API_V1 + PRIVATE + "/me/certificate-requests";
+    public static final String CERTIFICATE_REQUEST_DETAIL = "/{requestId}";
 
     private ApiConstants() {
     }

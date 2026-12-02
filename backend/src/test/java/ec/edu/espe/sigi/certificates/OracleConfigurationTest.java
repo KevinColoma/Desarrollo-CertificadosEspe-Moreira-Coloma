@@ -6,6 +6,7 @@
 package ec.edu.espe.sigi.certificates;
 
 import ec.edu.espe.sigi.certificates.core.controller.certificates.CertificateController;
+import ec.edu.espe.sigi.certificates.core.controller.requests.InternalRequestQueryController;
 import ec.edu.espe.sigi.certificates.core.controller.research.ParticipationController;
 import ec.edu.espe.sigi.certificates.core.model.identity.PersonRole;
 import ec.edu.espe.sigi.certificates.core.model.identity.PersonRoleId;
@@ -31,6 +32,7 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.util.ClassUtils;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
@@ -53,16 +55,27 @@ class OracleConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var mappings = context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class)
-                            .getHandlerMethods().keySet().stream()
-                            .flatMap(mapping -> mapping.getPatternValues().stream()).toList();
+                             .getHandlerMethods().keySet();
+                    var paths = mappings.stream().flatMap(mapping -> mapping.getPatternValues().stream()).toList();
+                    var requestMappings = mappings.stream()
+                            .filter(mapping -> mapping.getPatternValues().stream()
+                                    .anyMatch(path -> path.startsWith(ApiConstants.OWN_CERTIFICATE_REQUESTS))).toList();
                     if ("wso2".equals(profile)) {
                         assertThat(context).doesNotHaveBean(MockSessionController.class)
-                                .doesNotHaveBean(ParticipationController.class);
-                        assertThat(mappings).noneMatch(path -> path.startsWith(ApiConstants.OWN_PARTICIPATIONS));
+                                 .doesNotHaveBean(ParticipationController.class)
+                                 .doesNotHaveBean(InternalRequestQueryController.class);
+                         assertThat(paths).noneMatch(path -> path.startsWith(ApiConstants.OWN_PARTICIPATIONS));
+                         assertThat(requestMappings).isEmpty();
                     } else {
-                        assertThat(context).hasSingleBean(ParticipationController.class);
-                        assertThat(mappings).contains(ApiConstants.OWN_PARTICIPATIONS,
-                                ApiConstants.OWN_PARTICIPATIONS + ApiConstants.PARTICIPATION_DETAIL);
+                         assertThat(context).hasSingleBean(ParticipationController.class)
+                                 .hasSingleBean(InternalRequestQueryController.class);
+                         assertThat(paths).contains(ApiConstants.OWN_PARTICIPATIONS,
+                                 ApiConstants.OWN_PARTICIPATIONS + ApiConstants.PARTICIPATION_DETAIL);
+                         assertThat(requestMappings).hasSize(2).allSatisfy(mapping ->
+                                 assertThat(mapping.getMethodsCondition().getMethods()).containsExactly(RequestMethod.GET));
+                         assertThat(requestMappings.stream().flatMap(mapping -> mapping.getPatternValues().stream()))
+                                 .containsExactlyInAnyOrder(ApiConstants.OWN_CERTIFICATE_REQUESTS,
+                                         ApiConstants.OWN_CERTIFICATE_REQUESTS + ApiConstants.CERTIFICATE_REQUEST_DETAIL);
                     }
                     var environment = context.getEnvironment();
                     assertThat(environment.getProperty("spring.datasource.url"))

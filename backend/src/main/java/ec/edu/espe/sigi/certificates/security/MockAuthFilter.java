@@ -95,9 +95,10 @@ public class MockAuthFilter extends OncePerRequestFilter {
     private static List<GrantedAuthority> authorities(MockPrincipal actor) {
         List<GrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_CONTEXT.name()));
-        // Politica provisional del prototipo: solo DOCENTE puede leer su portafolio.
+        // Politica provisional del piloto para las consultas propias del docente.
         if (actor.roles().contains("DOCENTE")) {
             authorities.add(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_PARTICIPATIONS.name()));
+            authorities.add(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_INTERNAL_REQUESTS.name()));
         }
         return authorities;
     }

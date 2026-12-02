@@ -8,11 +8,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ec.edu.espe.sigi.certificates.core.dto.identity.PersonIdentityDTO;
 import ec.edu.espe.sigi.certificates.core.dto.research.ParticipationDetailResponseDTO.Activity;
 import ec.edu.espe.sigi.certificates.core.dto.research.ParticipationDetailResponseDTO.BookDetails;
+import ec.edu.espe.sigi.certificates.core.model.requests.InternalRequestSearch;
 import ec.edu.espe.sigi.certificates.core.model.research.ParticipationCategory;
 import ec.edu.espe.sigi.certificates.core.model.research.ParticipationSearch;
 import ec.edu.espe.sigi.certificates.core.model.research.ParticipationStatus;
 import ec.edu.espe.sigi.certificates.core.repository.research.ParticipationQueryRepository;
 import ec.edu.espe.sigi.certificates.core.repository.research.ParticipationRows;
+import ec.edu.espe.sigi.certificates.core.repository.requests.InternalRequestQueryRepository;
+import ec.edu.espe.sigi.certificates.core.repository.requests.InternalRequestRow;
 import ec.edu.espe.sigi.certificates.core.service.identity.IdentityQueryService;
 import ec.edu.espe.sigi.certificates.utils.ApiConstants;
 import jakarta.servlet.http.Cookie;
@@ -72,6 +75,7 @@ class MockSessionSecurityTest {
 
     private static final String ME = "/api/v1.0/private/me";
     private static final String PARTICIPATIONS = ApiConstants.OWN_PARTICIPATIONS;
+    private static final String INTERNAL_REQUESTS = ApiConstants.OWN_CERTIFICATE_REQUESTS;
     private static final String PORTFOLIO_PAGE = PARTICIPATIONS + "?page=0&size=5";
     private static final ParticipationSearch DEFAULT_SEARCH = new ParticipationSearch(null, null, 0, 20,
             ParticipationSearch.SortField.START_DATE, ParticipationSearch.Direction.DESC);
@@ -95,6 +99,9 @@ class MockSessionSecurityTest {
 
     @MockBean
     private ParticipationQueryRepository participations;
+
+    @MockBean
+    private InternalRequestQueryRepository internalRequests;
 
     @MockBean
     private PlatformTransactionManager transactionManager;
@@ -138,9 +145,10 @@ class MockSessionSecurityTest {
                 .andExpect(jsonPath("$.roles[0]").value("DOCENTE"))
                 .andExpect(jsonPath("$.roles[1]").value("SOLICITANTE"))
                 .andExpect(jsonPath("$.roles[2]").value("ROL_DESCONOCIDO"))
-                .andExpect(jsonPath("$.permissions.length()").value(2))
+                .andExpect(jsonPath("$.permissions.length()").value(3))
                 .andExpect(jsonPath("$.permissions[0]").value("VIEW_OWN_CONTEXT"))
                 .andExpect(jsonPath("$.permissions[1]").value("VIEW_OWN_PARTICIPATIONS"))
+                .andExpect(jsonPath("$.permissions[2]").value("VIEW_OWN_INTERNAL_REQUESTS"))
                 .andExpect(jsonPath("$.personId").doesNotExist())
                 .andExpect(jsonPath("$.identification").doesNotExist())
                 .andExpect(jsonPath("$.email").doesNotExist());
@@ -308,11 +316,13 @@ class MockSessionSecurityTest {
         assertThat(json.readTree(contextResponse.body()).path("permissions").toString())
                 .isEqualTo("[\"VIEW_OWN_CONTEXT\"]");
 
-        var forbidden = client.send(HttpRequest.newBuilder(server.resolve(PORTFOLIO_PAGE)).build(),
-                HttpResponse.BodyHandlers.ofString());
-        assertThat(forbidden.statusCode()).isEqualTo(403);
-        assertThat(forbidden.body()).isEmpty();
-        verifyNoInteractions(participations);
+        for (String path : List.of(PORTFOLIO_PAGE, INTERNAL_REQUESTS, INTERNAL_REQUESTS + "/81")) {
+            var forbidden = client.send(HttpRequest.newBuilder(server.resolve(path)).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(forbidden.statusCode()).as(path).isEqualTo(403);
+            assertThat(forbidden.body()).isEmpty();
+        }
+        verifyNoInteractions(participations, internalRequests);
     }
 
     @Test
@@ -448,6 +458,140 @@ class MockSessionSecurityTest {
                 .thenThrow(new DataAccessResourceFailureException("Fixture SQL failure"));
         mvc.perform(get(PARTICIPATIONS).session(session)).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.message").value("No se pudo consultar el portafolio."));
+    }
+
+    @Test
+    void shouldRequireSessionForInternalRequestListAndDetail() throws Exception {
+        mvc.perform(get(INTERNAL_REQUESTS)).andExpect(status().isUnauthorized());
+        mvc.perform(get(INTERNAL_REQUESTS + "/81")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(identities, internalRequests);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ANALISTA", "DIRECTOR_INVESTIGACION", "VIEW_OWN_INTERNAL_REQUESTS"})
+    void shouldDenyInternalRequestsWithoutTheTeacherRole(String role) throws Exception {
+        stubPerson(101, "Primera", List.of(role));
+        var session = signIn(csrf(null), "fixture-one");
+        mvc.perform(get(INTERNAL_REQUESTS).session(session)).andExpect(status().isForbidden());
+        mvc.perform(get(INTERNAL_REQUESTS + "/81").session(session)).andExpect(status().isForbidden());
+        verifyNoInteractions(internalRequests);
+    }
+
+    @Test
+    void shouldRemoveInternalRequestPermissionWhenTeacherRoleIsRevoked() throws Exception {
+        var session = teacherSession();
+        mvc.perform(get(INTERNAL_REQUESTS).session(session)).andExpect(status().isOk());
+        stubPerson(101, "Primera", List.of("SOLICITANTE"));
+        mvc.perform(get(INTERNAL_REQUESTS).session(session)).andExpect(status().isForbidden());
+        mvc.perform(get(INTERNAL_REQUESTS + "/81").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get(ME).session(session)).andExpect(status().isOk())
+                .andExpect(content().json("{\"permissions\":[\"VIEW_OWN_CONTEXT\"]}"));
+    }
+
+    @Test
+    void shouldListFilteredInternalRequestsAndExposeOnlyCertificateMetadata() throws Exception {
+        var session = teacherSession();
+        var search = new InternalRequestSearch(42L, 0, 1);
+        var requestedAt = LocalDateTime.parse("2025-02-10T12:34:56.123456");
+        var issuedAt = requestedAt.plusDays(1);
+        var row = new InternalRequestRow(81, 42, "EMITIDA", requestedAt,
+                new InternalRequestRow.CertificateSummary(91, "SYNTHETIC-91", issuedAt));
+        when(internalRequests.findPage(101, search)).thenReturn(List.of(row));
+        when(internalRequests.count(101, search)).thenReturn(1L);
+        when(internalRequests.findDetail(101, 81)).thenReturn(Optional.of(row));
+
+        String item = """
+                {"requestId":81,"participationId":42,"status":"EMITIDA","requestedAt":"2025-02-10T12:34:56.123456-05:00",
+                 "certificate":{"certificateId":91,"identifier":"SYNTHETIC-91","issuedAt":"2025-02-11T12:34:56.123456-05:00"}}
+                """;
+        mvc.perform(get(INTERNAL_REQUESTS).session(session).param("participationId", "42").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("""
+                        {"items":[%s],"page":0,"size":1,"totalElements":1,"totalPages":1}
+                        """.formatted(item), true));
+        mvc.perform(get(INTERNAL_REQUESTS + "/81").session(session))
+                .andExpect(status().isOk()).andExpect(content().json(item, true));
+        verify(internalRequests).findPage(101, search);
+        verify(internalRequests).count(101, search);
+        verify(internalRequests).findDetail(101, 81);
+        verifyNoMoreInteractions(internalRequests);
+    }
+
+    @Test
+    void shouldReturnAnEmptyPageAndPreserveTheNullCertificateInDetail() throws Exception {
+        var session = teacherSession();
+        var requestedAt = LocalDateTime.parse("2025-02-10T12:34:56");
+        when(internalRequests.findDetail(101, 82))
+                .thenReturn(Optional.of(new InternalRequestRow(82, 43, "OBSERVADA", requestedAt, null)));
+
+        mvc.perform(get(INTERNAL_REQUESTS).session(session)).andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"items":[],"page":0,"size":20,"totalElements":0,"totalPages":0}
+                        """, true));
+        mvc.perform(get(INTERNAL_REQUESTS + "/82").session(session)).andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"requestId":82,"participationId":43,"status":"OBSERVADA",
+                         "requestedAt":"2025-02-10T12:34:56-05:00","certificate":null}
+                        """, true));
+    }
+
+    @Test
+    void shouldReturnTheSameInternalRequestNotFoundForAnyInaccessibleId() throws Exception {
+        var session = teacherSession();
+        String notFound = mvc.perform(get(INTERNAL_REQUESTS + "/83").session(session))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        for (long requestId : List.of(84L, 85L)) {
+            mvc.perform(get(INTERNAL_REQUESTS + "/" + requestId).session(session))
+                    .andExpect(status().isNotFound()).andExpect(content().string(notFound));
+        }
+        for (long requestId : List.of(83L, 84L, 85L)) {
+            verify(internalRequests).findDetail(101, requestId);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"participationId,0", "participationId,10000000000", "participationId,1.2",
+            "size,101", "page,-1", "page,2147483648", "personId,202", "idCaso,1", "sort,'requestedAt,asc'"})
+    void shouldRejectInvalidInternalRequestListParameters(String parameter, String value) throws Exception {
+        mvc.perform(get(INTERNAL_REQUESTS).session(teacherSession()).param(parameter, value))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(internalRequests);
+    }
+
+    @Test
+    void shouldRejectRepeatedFiltersAndInvalidDetailParameters() throws Exception {
+        var session = teacherSession();
+        mvc.perform(get(INTERNAL_REQUESTS).session(session).param("participationId", "42", "43"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(INTERNAL_REQUESTS + "/81").session(session).param("personId", "202"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(INTERNAL_REQUESTS + "/10000000000").session(session))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(internalRequests);
+    }
+
+    @Test
+    void shouldRejectPostEvenWithTheCurrentCsrfToken() throws Exception {
+        var session = teacherSession();
+        var form = csrf(session);
+        mvc.perform(post(INTERNAL_REQUESTS).session(session).header(CSRF_HEADER, form.token())
+                        .contentType("application/json").content("{\"participationId\":42}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(internalRequests);
+    }
+
+    @Test
+    void shouldReportUnavailableIdentityOrRequestData() throws Exception {
+        var session = teacherSession();
+        when(internalRequests.findPage(101, new InternalRequestSearch(null, 0, 20)))
+                .thenThrow(new DataAccessResourceFailureException("Fixture SQL failure"));
+        mvc.perform(get(INTERNAL_REQUESTS).session(session)).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("No se pudieron consultar las solicitudes."));
+
+        when(identities.findById(101L)).thenThrow(new DataAccessResourceFailureException("Fixture unavailable"));
+        mvc.perform(get(INTERNAL_REQUESTS + "/81").session(session))
+                .andExpect(status().isServiceUnavailable()).andExpect(content().string(""));
     }
 
     private MockHttpSession teacherSession() throws Exception {
