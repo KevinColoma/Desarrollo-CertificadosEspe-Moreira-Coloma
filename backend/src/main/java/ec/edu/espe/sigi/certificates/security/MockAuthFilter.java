@@ -32,6 +32,7 @@ public class MockAuthFilter extends OncePerRequestFilter {
 
     private final MockIdentityService identities;
     private final RequestMatcher privateApi;
+    private final boolean registrationAvailable;
 
     @Override
     protected void doFilterInternal(
@@ -92,13 +93,16 @@ public class MockAuthFilter extends OncePerRequestFilter {
         SecurityContextHolder.setContext(context);
     }
 
-    private static List<GrantedAuthority> authorities(MockPrincipal actor) {
+    private List<GrantedAuthority> authorities(MockPrincipal actor) {
         List<GrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_CONTEXT.name()));
         // Politica provisional del piloto para las consultas propias del docente.
         if (actor.roles().contains("DOCENTE")) {
             authorities.add(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_PARTICIPATIONS.name()));
             authorities.add(new SimpleGrantedAuthority(IdentityPermission.VIEW_OWN_INTERNAL_REQUESTS.name()));
+            if (registrationAvailable) {
+                authorities.add(new SimpleGrantedAuthority(IdentityPermission.CREATE_OWN_INTERNAL_REQUEST.name()));
+            }
         }
         return authorities;
     }

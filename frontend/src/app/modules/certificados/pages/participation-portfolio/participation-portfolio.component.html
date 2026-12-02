@@ -98,5 +98,5 @@
   }
 </section>
 
-<app-participation-detail [participationId]="selectedId" (closed)="closeDetail()" (hidden)="restoreFocus()"
+<app-participation-detail [participationId]="selectedId" [session]="session" (closed)="closeDetail()" (hidden)="restoreFocus()"
   (accessFailure)="accessFailure.emit($event)" />

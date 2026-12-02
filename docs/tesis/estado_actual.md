@@ -75,6 +75,14 @@ ni modificarse automáticamente.
 - **Validación manual en Oracle XE 21c:** con Angular, Spring Boot y `TESIS_APP_RO`, Carlos Andrade Demo obtuvo `200` en `/private/me` con los tres permisos de consulta y `200` en el listado y el detalle. Se consultó una solicitud interna existente (`1`, participación `8`, `EMITIDA`), en una sola página, con el certificado asociado `DEMO-INT-1` y fecha de solicitud con offset `-05:00`. Las demás comprobaciones manuales de acceso realizadas dieron los resultados esperados. Oracle 19c no se probó.
 - La fase sigue siendo exclusivamente de lectura: no se habilitaron la creación de solicitudes, la emisión de certificados ni la descarga PDF. Véase el [informe de cierre de 4A](cierre_fase_4a.md).
 
+## Avance del módulo — Fase 4B implementada y validada en entorno aislado
+
+- `POST /api/v1.0/private/me/certificate-requests` registra una solicitud propia `REGISTRADA` únicamente en H2 en memoria, sin caso, revisión ni emisión. El mismo par devuelve la solicitud interna existente; si es externa, responde `409`. La restricción única resuelve carreras y la segunda petición recupera el resultado después del rollback en una nueva transacción.
+- `CREATE_OWN_INTERNAL_REQUEST` solo se concede al docente en el entorno explícito de pruebas. El mock habitual usa `TESIS_APP_RO`, conserva el portafolio y el seguimiento de lectura y no publica el `POST`; la ruta tampoco se publica en WSO2.
+- Angular permite consultar solicitudes existentes y muestra si la recepción no está habilitada. En pruebas ofrece confirmación, protección contra doble envío y reintento para la misma participación.
+- **Pruebas automatizadas locales:** 124 pruebas de backend, 61 de Angular y compilaciones `local` y `wso2` aprobadas. El recorrido automatizado en Brave confirmó `409` para la vía externa, `201` al registrar y `200` al repetir, con recuperación de la misma solicitud tras recargar.
+- **Validación manual:** el usuario confirmó el arranque del sandbox Angular + Spring Boot + H2. Carlos Andrade ingresó al portafolio sintético, registró la participación `42` con estado `REGISTRADA` y recuperó la misma solicitud al recargar y repetir el registro, sin duplicarla. La participación `44` mostró el conflicto por otra vía y Paula Analista no pudo registrar. Las escrituras se limitaron a H2; no se utilizó el Oracle histórico `TESIS_ESPE` para escribir. Véase el [informe de cierre](cierre_fase_4b.md).
+
 ## Funcionalidades verificadas en Oracle
 
 - Consultas de docentes y proyectos.

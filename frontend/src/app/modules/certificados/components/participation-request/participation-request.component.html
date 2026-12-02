@@ -1,0 +1,39 @@
+<!-- Archivo: participation-request.component.html. Modulo: certificados. Presenta el seguimiento y la confirmacion de alta. -->
+<section aria-label="Solicitud de certificado" class="mt-4">
+  <h3>Solicitud de certificado</h3>
+  @if (!canRegister) {
+    <p>La recepción de nuevas solicitudes aún no está habilitada.</p>
+  }
+  @if (request(); as item) {
+    @if (notice()) { <p role="status">{{ notice() }}</p> }
+    <p>Solicitud N.º {{ item.requestId }} · {{ labels[item.status] }}</p>
+    @if (item.certificate; as certificate) {
+      <p>Certificado: {{ certificate.identifier }}</p>
+    }
+  } @else if (loading()) {
+    <p role="status">Consultando solicitud…</p>
+  } @else if (queryError()) {
+    <p-message severity="error" [text]="queryError()" />
+    <button pButton type="button" label="Reintentar consulta" (click)="load()"></button>
+  } @else {
+    @if (!error() && !sending()) {
+      <p>No hay una solicitud interna registrada para esta participación.</p>
+    }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    @if (canRegister) {
+      @if (confirming()) {
+        <p>¿Confirmas el registro de una solicitud para esta participación? La emisión no está habilitada.</p>
+        <div class="flex flex-wrap gap-2">
+          <button pButton type="button" label="Confirmar solicitud" (click)="register()"></button>
+          <button pButton type="button" class="p-button-text" label="Cancelar" (click)="confirming.set(false)"></button>
+        </div>
+      } @else {
+        <button pButton type="button" label="Solicitar certificado" [disabled]="sending()"
+          (click)="beginConfirmation()"></button>
+      }
+      @if (sending()) { <p role="status">Enviando solicitud…</p> }
+    }
+  }
+</section>

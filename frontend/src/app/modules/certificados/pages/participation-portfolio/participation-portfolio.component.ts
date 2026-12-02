@@ -2,11 +2,12 @@
  * Archivo: participation-portfolio.component.ts. Modulo: certificados.
  * Mantiene la consulta remota y la seleccion de detalle en la vista autorizada.
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup } from '@angular/forms';
 import { TableLazyLoadEvent } from 'primeng/table';
 import { Observable, Subject, asapScheduler, auditTime, catchError, map, of, startWith, switchMap } from 'rxjs';
+import { SessionPermissions } from 'src/app/core/auth/auth.types';
 import {
   ParticipationCategory,
   ParticipationPageResponseDTO,
@@ -34,6 +35,7 @@ type PageState =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParticipationPortfolioComponent {
+  @Input() session: SessionPermissions | null = null;
   @Output() readonly accessFailure = new EventEmitter<AccessFailure>();
 
   readonly filters = new FormGroup({

@@ -25,8 +25,7 @@ export class MockSessionClient {
   }
 
   open(alias: string): Observable<MockMeResponse> {
-    return this.csrf().pipe(
-      switchMap((csrf) => this.http.post<void>(`${this.mockUrl}/session`, { alias }, this.withCsrf(csrf))),
+    return this.withFreshCsrf(options => this.http.post<void>(`${this.mockUrl}/session`, { alias }, options)).pipe(
       // La sesion renovada invalida el token anterior.
       switchMap(() => this.csrf()),
       switchMap(() => this.context()),
@@ -34,9 +33,11 @@ export class MockSessionClient {
   }
 
   close(): Observable<void> {
-    return this.csrf().pipe(
-      switchMap((csrf) => this.http.delete<void>(`${this.mockUrl}/session`, this.withCsrf(csrf))),
-    );
+    return this.withFreshCsrf(options => this.http.delete<void>(`${this.mockUrl}/session`, options));
+  }
+
+  withFreshCsrf<T>(send: (options: { withCredentials: boolean; headers: HttpHeaders }) => Observable<T>): Observable<T> {
+    return this.csrf().pipe(switchMap(csrf => send(this.withCsrf(csrf))));
   }
 
   private csrf(): Observable<CsrfResponse> {

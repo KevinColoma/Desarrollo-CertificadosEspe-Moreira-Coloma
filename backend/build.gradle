@@ -55,6 +55,14 @@ tasks.named('test') {
     }
 }
 
+tasks.register('internalRequestSandbox', JavaExec) {
+    group = 'verification'
+    description = 'Runs the isolated internal request demo with test-only H2 in memory.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ec.edu.espe.sigi.requestsandbox.InternalRequestSandbox'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
 tasks.register('oracleIdentityReadOnlyTest', Test) {
     group = 'verification'
     description = 'Checks the identity JPA mappings against Oracle using the authorized read-only account.'

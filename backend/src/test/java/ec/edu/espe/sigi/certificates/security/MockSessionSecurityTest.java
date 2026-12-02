@@ -576,8 +576,11 @@ class MockSessionSecurityTest {
         var session = teacherSession();
         var form = csrf(session);
         mvc.perform(post(INTERNAL_REQUESTS).session(session).header(CSRF_HEADER, form.token())
+                        .header("X-Internal-Request-Sandbox", "true")
                         .contentType("application/json").content("{\"participationId\":42}"))
                 .andExpect(status().isForbidden());
+        mvc.perform(get(ME).session(session).header("X-Internal-Request-Sandbox", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.permissions.length()").value(3));
         verifyNoInteractions(internalRequests);
     }
 

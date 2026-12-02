@@ -14,7 +14,9 @@ import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { CertificadosRoutingModule } from './certificados-routing.module';
+import { InternalRequestListComponent } from './components/internal-request-list/internal-request-list.component';
 import { ParticipationDetailComponent } from './components/participation-detail/participation-detail.component';
+import { ParticipationRequestComponent } from './components/participation-request/participation-request.component';
 import { ParticipationPortfolioComponent } from './pages/participation-portfolio/participation-portfolio.component';
 import { PortfolioEntryComponent } from './pages/portfolio-entry/portfolio-entry.component';
 
@@ -24,6 +26,8 @@ import { PortfolioEntryComponent } from './pages/portfolio-entry/portfolio-entry
     PortfolioEntryComponent,
     ParticipationPortfolioComponent,
     ParticipationDetailComponent,
+    ParticipationRequestComponent,
+    InternalRequestListComponent,
   ],
   imports: [
     CertificadosRoutingModule,

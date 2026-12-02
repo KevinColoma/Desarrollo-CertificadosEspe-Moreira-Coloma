@@ -45,6 +45,8 @@ export interface MockMeResponse {
 }
 
 export const VIEW_OWN_PARTICIPATIONS = 'VIEW_OWN_PARTICIPATIONS';
+export const VIEW_OWN_INTERNAL_REQUESTS = 'VIEW_OWN_INTERNAL_REQUESTS';
+export const CREATE_OWN_INTERNAL_REQUEST = 'CREATE_OWN_INTERNAL_REQUEST';
 
 export interface SessionPermissions {
   readonly revision: number;

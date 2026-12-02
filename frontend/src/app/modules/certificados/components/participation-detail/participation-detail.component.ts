@@ -4,6 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { BehaviorSubject, Observable, Subject, catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
+import { SessionPermissions, VIEW_OWN_INTERNAL_REQUESTS } from 'src/app/core/auth/auth.types';
 import { ParticipationDetailResponseDTO } from '../../interfaces/participation-api.interface';
 import { CATEGORY_LABELS, STATUS_LABELS, formatLocalDate } from '../../models/participation-display';
 import { AccessFailure, httpStatus, participationError } from '../../models/participation-error';
@@ -26,6 +27,7 @@ type DetailState =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParticipationDetailComponent {
+  @Input() session: SessionPermissions | null = null;
   @Output() readonly accessFailure = new EventEmitter<AccessFailure>();
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly hidden = new EventEmitter<void>();
@@ -34,6 +36,7 @@ export class ParticipationDetailComponent {
   readonly statusLabels = STATUS_LABELS;
   readonly formatDate = formatLocalDate;
   readonly dialogStyle = { width: '44rem', maxWidth: '95vw' };
+  readonly requestViewPermission = VIEW_OWN_INTERNAL_REQUESTS;
 
   private readonly selection = new BehaviorSubject<number | null>(null);
   private readonly attempts = new Subject<void>();

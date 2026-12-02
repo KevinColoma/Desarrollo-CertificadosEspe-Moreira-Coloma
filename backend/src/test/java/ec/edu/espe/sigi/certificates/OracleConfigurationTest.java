@@ -6,6 +6,7 @@
 package ec.edu.espe.sigi.certificates;
 
 import ec.edu.espe.sigi.certificates.core.controller.certificates.CertificateController;
+import ec.edu.espe.sigi.certificates.core.controller.requests.InternalRequestCommandController;
 import ec.edu.espe.sigi.certificates.core.controller.requests.InternalRequestQueryController;
 import ec.edu.espe.sigi.certificates.core.controller.research.ParticipationController;
 import ec.edu.espe.sigi.certificates.core.model.identity.PersonRole;
@@ -19,8 +20,10 @@ import ec.edu.espe.sigi.certificates.core.repository.identity.PersonRepository;
 import ec.edu.espe.sigi.certificates.core.repository.identity.PersonRoleRepository;
 import ec.edu.espe.sigi.certificates.core.repository.identity.RoleRepository;
 import ec.edu.espe.sigi.certificates.core.repository.research.ParticipationQueryRepository;
+import ec.edu.espe.sigi.certificates.core.repository.requests.InternalRequestCommandRepository;
 import ec.edu.espe.sigi.certificates.core.service.certificates.CertificateService;
 import ec.edu.espe.sigi.certificates.core.service.identity.IdentityQueryService;
+import ec.edu.espe.sigi.certificates.core.service.requests.InternalRequestCommandService;
 import ec.edu.espe.sigi.certificates.security.MockSessionController;
 import ec.edu.espe.sigi.certificates.utils.ApiConstants;
 import jakarta.persistence.EntityManagerFactory;
@@ -93,9 +96,12 @@ class OracleConfigurationTest {
                             .isFalse();
                     assertThat(context).doesNotHaveBean("flyway")
                             .doesNotHaveBean("dataSourceScriptDatabaseInitializer")
-                            .doesNotHaveBean(CertificateRepository.class)
-                            .doesNotHaveBean(CertificateService.class)
-                            .doesNotHaveBean(CertificateController.class);
+                             .doesNotHaveBean(CertificateRepository.class)
+                             .doesNotHaveBean(CertificateService.class)
+                             .doesNotHaveBean(CertificateController.class)
+                             .doesNotHaveBean(InternalRequestCommandController.class)
+                             .doesNotHaveBean(InternalRequestCommandService.class)
+                             .doesNotHaveBean(InternalRequestCommandRepository.class);
                     assertThat(context).hasSingleBean(EntityManagerFactory.class)
                             .hasSingleBean(PersonRepository.class)
                              .hasSingleBean(RoleRepository.class)
@@ -141,6 +147,7 @@ class OracleConfigurationTest {
             "APP_ENV=",
             "spring.profiles.active=mock,wso2",
             "spring.profiles.active=mock,staging",
+            "spring.profiles.active=mock,internal-request-sandbox",
             "server.address=0.0.0.0",
             "management.server.port=8090",
             "server.forward-headers-strategy=framework",
