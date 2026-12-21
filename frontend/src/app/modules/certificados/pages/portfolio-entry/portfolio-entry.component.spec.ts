@@ -16,6 +16,7 @@ import { AppMenuComponent } from 'src/app/layout/app.menu.component';
 import { CertificadosModule } from '../../certificados.module';
 import { InternalRequestResponseDTO } from '../../interfaces/internal-request-api.interface';
 import { PortfolioEntryComponent } from './portfolio-entry.component';
+import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
 
 describe('PortfolioEntryComponent', () => {
   const url = '/api/v1.0/private/me/participations';
@@ -43,18 +44,28 @@ describe('PortfolioEntryComponent', () => {
   let http: HttpTestingController;
   let auth: AuthService;
   let navigate: jasmine.Spy;
+  let demonstration: boolean;
 
   beforeEach(() => {
+    demonstration = false;
     TestBed.configureTestingModule({
       imports: [CertificadosModule, HttpClientTestingModule, NoopAnimationsModule],
-      providers: [provideRouter([]), { provide: OAuthService, useValue: {} }],
+      providers: [provideRouter([]), { provide: OAuthService, useValue: {} },
+        { provide: TECHNICAL_PDF_PREVIEW, useFactory: () => demonstration }],
     });
     auth = TestBed.inject(AuthService);
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(async () => {
+    if (fixture && !fixture.componentRef.hostView.destroyed) {
+      // Finalizar callbacks del dialogo NoopAnimations antes de destruir su inyector.
+      await fixture.whenStable();
+      fixture.destroy();
+    }
+    http.verify();
+  });
 
   function render(): void {
     fixture = TestBed.createComponent(PortfolioEntryComponent);
@@ -140,6 +151,25 @@ describe('PortfolioEntryComponent', () => {
     const menu = new AppMenuComponent(auth);
     expect((await firstValueFrom(menu.appMenuItems$))[0].items?.[0].label).toBe('Mi portafolio');
     http.expectNone(req => req.url.startsWith(url));
+  });
+
+  it('identifies demonstration mode once, without technical banners or new permissions', async () => {
+    demonstration = true;
+    render();
+    await confirmContext(teacher);
+    showPrivateRow();
+    const text = fixture.nativeElement.textContent;
+    expect(text.match(/Modo demostración/g)?.length).toBe(1);
+    expect(text).toContain('Documentos no oficiales');
+    expect(text).not.toMatch(/Laboratorio H2|fixtures|SIMULADA/);
+    expect(button('Solicitar certificado')).toBeUndefined();
+  });
+
+  it('does not label a normal build as the synthetic demonstration', async () => {
+    render();
+    await confirmContext(teacher);
+    showPrivateRow();
+    expect(fixture.nativeElement.textContent).not.toContain('Modo demostración');
   });
 
   it('denies a signed-in analyst without requesting research data or logging out', async () => {
@@ -269,10 +299,10 @@ describe('PortfolioEntryComponent', () => {
     const post = captureRegistration();
     expect(button('Solicitar certificado')?.disabled).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('Enviando solicitud');
-    expect(fixture.nativeElement.textContent).not.toContain('Solicitud registrada en el entorno de prueba');
+    expect(fixture.nativeElement.textContent).not.toContain('Solicitud registrada.');
     post.flush(registered, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Solicitud registrada en el entorno de prueba');
+    expect(fixture.nativeElement.textContent).toContain('Solicitud registrada.');
     expect(fixture.nativeElement.textContent).toContain('Solicitud N.º 81 · Registrada');
     button('Volver al listado')!.click();
     fixture.detectChanges();
@@ -286,7 +316,7 @@ describe('PortfolioEntryComponent', () => {
     captureRegistration().error(new ProgressEvent('error'));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No se recibió la confirmación');
-    expect(fixture.nativeElement.textContent).not.toContain('Solicitud registrada en el entorno de prueba');
+    expect(fixture.nativeElement.textContent).not.toContain('Solicitud registrada.');
     confirm();
     captureRegistration().flush(registered);
     fixture.detectChanges();

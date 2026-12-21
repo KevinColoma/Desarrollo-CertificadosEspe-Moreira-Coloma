@@ -24,7 +24,10 @@ discarded and the module is mounted on the SIGI shell and backend.
 
 Authentication is selected by configuration:
 
-- `mock`: simulated login and `X-Mock-User` / `X-Mock-Role` headers.
+- `mock`: explicit local development on loopback. An approved fictional alias
+  starts a server-side HTTP session; the host resolves the person and recorded
+  roles in Oracle by the catalog's person ID. The legacy `X-Mock-User` and
+  `X-Mock-Role` headers are rejected. Mutations of the session require CSRF.
 - `wso2`: real opaque token introspection, based on the acuerdos implementation.
 
 ## Consequences
@@ -34,3 +37,6 @@ Authentication is selected by configuration:
 - Mock authentication must never be enabled in production.
 - Identity and role contracts are represented by the `/private/me` endpoint and can be
   replaced by SIGI later.
+- The module makes authorization decisions. Recorded Oracle roles do not grant
+  permissions by themselves; Phase 2B enables only the authenticated person's
+  own context. Scope checks for business resources belong to their future endpoints.

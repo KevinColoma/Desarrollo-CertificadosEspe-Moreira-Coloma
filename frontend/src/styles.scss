@@ -14,3 +14,45 @@ $gutter: 1rem; //for primeflex grid system
 @import "assets/demo/styles/flags/flags.css";
 @import "assets/demo/styles/badges.scss";
 @import "assets/demo/styles/code.scss";
+
+/* Solo el cierre del panel de avisos: conserva foco sin interpolar su sombra. */
+.p-overlaypanel.certificate-notifications .p-overlaypanel-close {
+  transition-property: none;
+}
+
+/* Mismo ajuste de los filtros: sin interpolar el selector al cambiar de tema. */
+.p-paginator .p-dropdown {
+  transition-property: none;
+}
+
+/* Mismo patron para las casillas PrimeNG compartidas: conserva colores y foco del tema. */
+.p-checkbox .p-checkbox-box,
+.p-checkbox .p-checkbox-box .p-checkbox-icon {
+  transition-property: none;
+}
+
+/* Modales del modulo: ajuste acotado, sin transiciones en filtros ni cambios del tema. */
+.certificate-dialog {
+  max-height: calc(100dvh - 2rem);
+  .p-dialog-header { padding: 1.5rem 1.5rem 1rem; border-bottom: 1px solid var(--surface-border); }
+  .p-dialog-title { font-size: 1.2rem; line-height: 1.4; }
+  .p-dialog-content { padding: 1.25rem 1.5rem; overflow-wrap: anywhere; }
+  .p-dialog-footer { padding: 1rem 1.5rem; border-top: 1px solid var(--surface-border); display: flex; gap: .75rem; justify-content: flex-end; flex-wrap: wrap; }
+  .p-dialog-footer .p-button { margin: 0; }
+  .dialog-intro { color: var(--text-color-secondary); margin: 0 0 1.25rem; line-height: 1.6; }
+  .dialog-summary { padding: 1rem; margin: 1rem 0; border-radius: 8px; background: var(--surface-50); border: 1px solid var(--surface-border); line-height: 1.7; }
+  fieldset { margin: 1rem 0; padding: 1.25rem; border: 1px solid var(--surface-border); border-radius: 8px; min-width: 0; }
+  legend { padding: 0 .5rem; font-weight: 600; }
+  label { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 1rem; font-weight: 600; }
+  input, textarea, select { width: 100%; min-height: 2.75rem; padding: .75rem; color: var(--text-color); background: var(--surface-0); border: 1px solid var(--surface-border); border-radius: 6px; font: inherit; }
+  textarea { resize: vertical; }
+  label small { color: var(--text-color-secondary); font-weight: 400; line-height: 1.5; }
+  .ng-touched.ng-invalid { border-color: #c03737; }
+  [role="alert"] { color: var(--red-700, #a52222); }
+  @media(max-width: 640px) {
+    max-height: calc(100dvh - 1rem);
+    .p-dialog-header, .p-dialog-content, .p-dialog-footer { padding: 1rem; }
+    .p-dialog-footer .p-button { flex: 1 1 auto; }
+    fieldset { padding: 1rem; }
+  }
+}

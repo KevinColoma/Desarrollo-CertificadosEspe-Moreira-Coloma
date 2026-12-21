@@ -1,0 +1,99 @@
+package ec.edu.espe.sigi.certificates.core.service.administration;
+
+import ec.edu.espe.sigi.certificates.core.dto.administration.ExternalReviewDTO.*;
+import ec.edu.espe.sigi.certificates.core.exception.*;
+import ec.edu.espe.sigi.certificates.core.repository.administration.*;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.*;
+import java.util.Objects;
+
+/** Decision inicial o segunda revision tras aclaracion; misma emision atomica, sin generar PDF. */
+public class ExternalReviewService {
+    private final ExternalReviewRepository repository;
+    private final AdministrativeCaseRepository cases;
+    private final ExternalReviewAccess access;
+    private final TransactionTemplate write;
+    private final TransactionTemplate read;
+    private final Clock clock;
+    private final boolean signatureRequired;
+    public static class Conflict extends RuntimeException {
+        public Conflict() { super("La solicitud ya fue resuelta o el caso no está en revisión. Actualiza el detalle."); }
+    }
+    public ExternalReviewService(ExternalReviewRepository repository,AdministrativeCaseRepository cases,
+                                 ExternalReviewAccess access,PlatformTransactionManager manager,Clock clock) {
+        this(repository,cases,access,manager,clock,false);
+    }
+    public ExternalReviewService(ExternalReviewRepository repository,AdministrativeCaseRepository cases,
+                                 ExternalReviewAccess access,PlatformTransactionManager manager,Clock clock,boolean signatureRequired) {
+        this.repository=repository; this.cases=cases; this.access=access; this.clock=clock;
+        this.signatureRequired=signatureRequired;
+        write=new TransactionTemplate(manager); read=new TransactionTemplate(manager);
+        read.setReadOnly(true); read.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+    }
+    public History history(long caseId,long requestId) {
+        long actor=access.requireReviewer();
+        return read.execute(status -> current(caseId,requestId,actor));
+    }
+    public History decide(long caseId,long requestId,Decision decision) {
+        long actor=access.requireReviewer();
+        if(decision==null || decision.resolution()==null || (decision.reason()!=null && decision.reason().length()>1000)
+                || (decision.expectedReviewId()!=null && decision.expectedReviewId()<0))
+            throw new BusinessException("Selecciona una resolución y un motivo de hasta 1000 caracteres.");
+        String reason=decision.reason()==null ? "" : decision.reason().trim();
+        if(decision.resolution()!=Resolution.EMITIR && reason.isEmpty())
+            throw new BusinessException("Indica un motivo para observar o no emitir.");
+        return write.execute(status -> {
+            var locked=cases.lock(new AdministrativeCaseAccess.Scope(actor,false),caseId);
+            if(locked==null) throw notFound();
+            if(!"EN_REVISION".equals(locked.state())) throw new Conflict();
+            var request=repository.request(caseId,requestId,actor,true);
+            if(request==null) throw notFound();
+            var before=current(caseId,requestId,actor);
+            long version=decision.expectedReviewId()==null ? 0 : decision.expectedReviewId();
+            var clarification=before.clarification();
+            boolean second=version>0;
+            if(second && (clarification==null || clarification.observedReviewId()!=version
+                    || before.reviews().isEmpty() || before.reviews().get(0).reviewId()!=version
+                    || before.reviews().get(0).resolution()!=Resolution.OBSERVAR)) throw new Conflict();
+            String finalState=switch(decision.resolution()) {
+                case EMITIR -> signatureRequired ? "APROBADA" : "EMITIDA";
+                case OBSERVAR -> "OBSERVADA"; case NO_EMITIR -> "DENEGADA";
+            };
+            int index=second ? 1 : 0;
+            if(before.reviews().size()>index) {
+                var previous=before.reviews().get(index);
+                if(previous.analystId()==actor && previous.resolution()==decision.resolution()
+                        && Objects.toString(previous.reason(),"").equals(reason)
+                        && ((!second && clarification!=null)
+                         || (finalState.equals(before.state()) && (before.certificate()!=null)==(decision.resolution()==Resolution.EMITIR && !signatureRequired))
+                         || (signatureRequired && decision.resolution()==Resolution.EMITIR && "EMITIDA".equals(before.state()) && before.certificate()!=null)))
+                    return before; // Un replay viejo nunca se convierte en la segunda decision.
+                throw new Conflict();
+            }
+            String initial=second ? "EN_REVISION" : "REGISTRADA";
+            if(before.reviews().size()!=index || !initial.equals(request.state()) || before.certificate()!=null) throw new Conflict();
+            var now=LocalDateTime.ofInstant(clock.instant(),ZoneId.of("America/Guayaquil"));
+            repository.insertReview(requestId,actor,now,decision.resolution(),reason);
+            if(decision.resolution()==Resolution.EMITIR) {
+                transition(caseId,requestId,actor,initial,"APROBADA");
+                if (!signatureRequired) {
+                    repository.insertCertificate(requestId,"SYNTHETIC-EXT-LAB-"+requestId,now);
+                    transition(caseId,requestId,actor,"APROBADA","EMITIDA");
+                }
+            } else transition(caseId,requestId,actor,initial,finalState);
+            return current(caseId,requestId,actor);
+        });
+    }
+    private void transition(long caseId,long requestId,long actor,String previous,String next) {
+        if(repository.transition(caseId,requestId,actor,previous,next)!=1) throw new Conflict();
+    }
+    private History current(long caseId,long requestId,long actor) {
+        var request=repository.request(caseId,requestId,actor,false); if(request==null) throw notFound();
+        return new History(caseId,requestId,request.state(),repository.certificate(caseId,requestId,actor),
+                repository.history(caseId,requestId,actor),repository.clarification(caseId,requestId,actor),
+                repository.signature(caseId,requestId,actor));
+    }
+    private ResourceNotFoundException notFound() { return new ResourceNotFoundException("No se encontró la solicitud asignada en este caso."); }
+}

@@ -9,7 +9,7 @@ import ec.edu.espe.sigi.certificates.core.mapper.research.ParticipationRowMapper
 import ec.edu.espe.sigi.certificates.core.model.research.ParticipationSearch;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.hibernate.Session;
 import org.hibernate.query.NativeQuery;
 import org.hibernate.type.StandardBasicTypes;
@@ -18,8 +18,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 
-@RequiredArgsConstructor
 public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
 
     private static final String CATEGORY = "CASE WHEN p.id_proyecto IS NOT NULL THEN 'PROYECTO' ELSE a.categoria END";
@@ -84,12 +84,25 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
 
     private final EntityManager entityManager;
     private final ParticipationRowMapper mapper;
+    private final ParticipationReadSchema schema;
+
+    @Autowired
+    public ParticipationReadQueriesImpl(EntityManager entityManager, ParticipationRowMapper mapper) {
+        this(entityManager, mapper, ParticipationReadSchema.HISTORICAL);
+    }
+
+    public ParticipationReadQueriesImpl(EntityManager entityManager, ParticipationRowMapper mapper,
+                                        ParticipationReadSchema schema) {
+        this.entityManager = Objects.requireNonNull(entityManager, "entityManager");
+        this.mapper = Objects.requireNonNull(mapper, "mapper");
+        this.schema = Objects.requireNonNull(schema, "schema");
+    }
 
     @Override
     public List<ParticipationRows.Summary> findPage(long ownerId, ParticipationSearch search) {
         String sql = "SELECT " + SUMMARY_COLUMNS + PARTICIPATION + DIRECT_PROJECT_JOIN + ACTIVITY_JOIN
                 + filters(search) + orderBy(search) + " OFFSET :rowOffset ROWS FETCH NEXT :pageSize ROWS ONLY";
-        var query = session().createNativeQuery(sql, Tuple.class);
+        var query = session().createNativeQuery(schema.qualify(sql), Tuple.class);
         addSummaryScalars(query);
         bindFilters(query, ownerId, search);
         query.setParameter("rowOffset", search.offset());
@@ -100,7 +113,7 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
     @Override
     public long count(long ownerId, ParticipationSearch search) {
         String sql = "SELECT COUNT(*) AS total_count" + PARTICIPATION + ACTIVITY_JOIN + filters(search);
-        var query = session().createNativeQuery(sql, Tuple.class);
+        var query = session().createNativeQuery(schema.qualify(sql), Tuple.class);
         query.addScalar("total_count", Long.class);
         bindFilters(query, ownerId, search);
         return query.getSingleResult().get("total_count", Long.class);
@@ -108,7 +121,7 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
 
     @Override
     public Optional<ParticipationRows.Detail> findDetail(long ownerId, long participationId) {
-        var query = session().createNativeQuery(DETAIL, Tuple.class);
+        var query = session().createNativeQuery(schema.qualify(DETAIL), Tuple.class);
         addSummaryScalars(query);
         addScalars(query, Long.class, "project_id", "activity_id", "category_detail_id", "h_index");
         addScalars(query, LocalDateTime.class, "project_start", "project_end", "settlement_date",
@@ -127,7 +140,7 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
         if (participationIds.isEmpty()) {
             return List.of();
         }
-        var query = session().createNativeQuery(FUNCTIONS, Tuple.class);
+        var query = session().createNativeQuery(schema.qualify(FUNCTIONS), Tuple.class);
         query.addScalar("participation_id", Long.class);
         addScalars(query, String.class, "function_name", "function_description");
         query.setParameter("ownerId", ownerId);
@@ -137,7 +150,7 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
 
     @Override
     public List<RelatedProject> findRelatedProjects(long ownerId, long participationId) {
-        var query = session().createNativeQuery(RELATED_PROJECTS, Tuple.class);
+        var query = session().createNativeQuery(schema.qualify(RELATED_PROJECTS), Tuple.class);
         query.addScalar("project_id", Long.class);
         addScalars(query, String.class, "project_code", "project_name", "project_status", "link_observation");
         bindDetail(query, ownerId, participationId);

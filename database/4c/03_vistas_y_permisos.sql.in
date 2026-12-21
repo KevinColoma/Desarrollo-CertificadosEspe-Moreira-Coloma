@@ -1,0 +1,70 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+BEGIN
+  verify_destination;
+  SELECT COUNT(*) INTO l_count FROM USER_OBJECTS
+    WHERE object_name IN ('V_RO_SOLICITUD_INTERNA', 'V_REG_PARTICIPACION', 'V_REG_SOLICITUD_PREVIA',
+                          'REGISTRAR_INTERNA');
+  require(l_count = 0, 'An interface already exists: inspect before rerunning');
+
+  EXECUTE IMMEDIATE q'~CREATE VIEW SIGI4C_OWNER.V_RO_SOLICITUD_INTERNA AS
+    SELECT s.id_persona, s.id_participacion, s.id_solicitud, s.estado, s.fecha_solicitud,
+           c.id_certificado, c.identificador, c.fecha_emision
+    FROM SIGI4C_OWNER.SOLICITUD_CERTIFICADO s
+    LEFT JOIN SIGI4C_OWNER.CERTIFICADO c ON c.id_solicitud = s.id_solicitud
+    WHERE s.id_caso IS NULL
+    WITH READ ONLY~';
+
+  EXECUTE IMMEDIATE q'~CREATE VIEW SIGI4C_OWNER.V_REG_PARTICIPACION AS
+    SELECT id_persona, id_participacion FROM SIGI4C_OWNER.PARTICIPACION
+    WITH READ ONLY~';
+
+  EXECUTE IMMEDIATE q'~CREATE VIEW SIGI4C_OWNER.V_REG_SOLICITUD_PREVIA AS
+    SELECT s.id_persona, s.id_participacion,
+           CASE WHEN s.id_caso IS NULL THEN 1 ELSE 0 END AS es_interna,
+           CASE WHEN s.id_caso IS NULL THEN s.id_solicitud END AS id_solicitud,
+           CASE WHEN s.id_caso IS NULL THEN s.estado END AS estado,
+           CASE WHEN s.id_caso IS NULL THEN s.fecha_solicitud END AS fecha_solicitud,
+           c.id_certificado, c.identificador, c.fecha_emision
+    FROM SIGI4C_OWNER.SOLICITUD_CERTIFICADO s
+    LEFT JOIN SIGI4C_OWNER.CERTIFICADO c ON c.id_solicitud = s.id_solicitud AND s.id_caso IS NULL
+    WITH READ ONLY~';
+
+  EXECUTE IMMEDIATE q'~CREATE PROCEDURE SIGI4C_OWNER.REGISTRAR_INTERNA (
+    p_persona IN NUMBER,
+    p_participacion IN NUMBER
+  ) AUTHID DEFINER AS
+    l_matches NUMBER;
+  BEGIN
+    IF p_persona IS NULL OR p_persona NOT BETWEEN 1 AND 9999999999
+      OR p_persona <> TRUNC(p_persona)
+      OR p_participacion IS NULL OR p_participacion NOT BETWEEN 1 AND 9999999999
+      OR p_participacion <> TRUNC(p_participacion) THEN
+      RAISE_APPLICATION_ERROR(-20401, 'Expected positive integer IDs within NUMBER(10,0)');
+    END IF;
+
+    SELECT COUNT(*) INTO l_matches
+    FROM SIGI4C_OWNER.PARTICIPACION p
+    WHERE p.id_participacion = p_participacion AND p.id_persona = p_persona;
+    IF l_matches <> 1 THEN
+      RAISE_APPLICATION_ERROR(-20402, 'Participation not found for the supplied person');
+    END IF;
+
+    INSERT INTO SIGI4C_OWNER.SOLICITUD_CERTIFICADO
+      (ID_PERSONA, ID_PARTICIPACION, FECHA_SOLICITUD, ESTADO)
+      VALUES (p_persona, p_participacion,
+              CAST(SYSTIMESTAMP AT TIME ZONE 'America/Guayaquil' AS TIMESTAMP(6)), 'REGISTRADA');
+  END;~';
+
+  SELECT COUNT(*) INTO l_count FROM USER_OBJECTS
+    WHERE status = 'VALID'
+      AND ((object_type = 'VIEW'
+            AND object_name IN ('V_RO_SOLICITUD_INTERNA', 'V_REG_PARTICIPACION', 'V_REG_SOLICITUD_PREVIA'))
+           OR (object_type = 'PROCEDURE' AND object_name = 'REGISTRAR_INTERNA'));
+  require(l_count = 4, 'Invalid interface: inspect USER_ERRORS, do not continue with grants');
+
+{{BUSINESS_GRANTS}}
+  {{SUCCESS}}
+END;
+/

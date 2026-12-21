@@ -1,0 +1,25 @@
+  PROCEDURE verify_public_access IS
+    l_count NUMBER;
+  BEGIN
+    -- No se excluyen los paquetes estandar de PUBLIC por el hecho de estar concedidos.
+    WITH {{PUBLIC_PRINCIPALS}}
+    SELECT COUNT(*) INTO l_count FROM (
+      SELECT g.grantee FROM SYS.DBA_SYS_PRIVS g JOIN public_principals p ON p.principal = g.grantee
+        WHERE g.privilege <> 'CREATE SESSION' OR g.admin_option <> 'NO'
+      UNION ALL
+      SELECT g.grantee FROM SYS.DBA_ROLE_PRIVS g JOIN public_principals p ON p.principal = g.grantee
+        WHERE g.granted_role IN ('DBA', 'SELECT_CATALOG_ROLE', 'EXECUTE_CATALOG_ROLE')
+          OR g.admin_option <> 'NO' OR g.delegate_option <> 'NO'
+      UNION ALL
+      SELECT g.grantee FROM SYS.DBA_TAB_PRIVS g JOIN public_principals p ON p.principal = g.grantee
+        WHERE g.owner IN ('SIGI4C_OWNER', 'SIGI4C_IDENTITY')
+          OR (g.owner = 'SYS' AND g.table_name IN ('V_$PDBS', 'V$PDBS', 'DBMS_SYS_SQL'))
+          OR (g.type = 'USER' AND g.privilege = 'INHERIT PRIVILEGES'
+            AND g.table_name IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG'))
+      UNION ALL
+      SELECT g.grantee FROM SYS.DBA_COL_PRIVS g JOIN public_principals p ON p.principal = g.grantee
+        WHERE g.owner IN ('SIGI4C_OWNER', 'SIGI4C_IDENTITY')
+          OR (g.owner = 'SYS' AND g.table_name IN ('V_$PDBS', 'V$PDBS'))
+    );
+    require(l_count = 0, 'PUBLIC or an inherited role bypasses the laboratory privilege matrix');
+  END;

@@ -63,6 +63,34 @@ describe('ParticipationPortfolioComponent', () => {
     http.expectNone(req => req.url.startsWith(url));
   }));
 
+  it('disables interpolation only on the two filters without suppressing border or focus', () => {
+    request().flush(page([row]));
+    fixture.detectChanges();
+    const controls = fixture.nativeElement.querySelectorAll('.portfolio-filters .p-dropdown');
+    expect(controls.length).toBe(2);
+    for (const control of controls) {
+      expect((control as HTMLElement).style.transitionProperty).toBe('none');
+      expect((control as HTMLElement).style.boxShadow).toBe('');
+      expect((control as HTMLElement).style.border).toBe('');
+      expect((control as HTMLElement).style.outline).toBe('');
+      expect(control.querySelector('[role="combobox"]').getAttribute('tabindex')).toBe('0');
+    }
+  });
+
+  it('keeps the rendered rows and table height while reloading instead of collapsing the footer', fakeAsync(() => {
+    request().flush(page([row, { ...row, participationId: 12 }]));
+    fixture.detectChanges(); flushMicrotasks(); fixture.detectChanges();
+    const table: HTMLElement = fixture.nativeElement.querySelector('.portfolio-table');
+    const height = table.getBoundingClientRect().height;
+    component.retry(); fixture.detectChanges(); flushMicrotasks(); fixture.detectChanges();
+    expect(component.displayedItems.length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(2);
+    expect(table.getAttribute('aria-busy')).toBe('true');
+    expect(table.getBoundingClientRect().height).toBe(height);
+    request().flush(page([row])); fixture.detectChanges(); flushMicrotasks();
+    expect(component.displayedItems.length).toBe(1);
+  }));
+
   it('uses the remote paginator, filters and single-field sort without equivalent requests', fakeAsync(() => {
     request().flush(page([row], 81));
     fixture.detectChanges();

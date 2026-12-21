@@ -1,0 +1,64 @@
+<section class="review" [attr.aria-label]="'Revisión de solicitud ' + requestId"
+  [appNavigationState]="{busy: busy || !!pending, dirty: expanded && editable && form.dirty}">
+  <div class="heading"><h3>Solicitud {{ requestId }} · Participación {{ participationId }}</h3><p-tag [value]="state" /></div>
+  <div class="actions">
+    @if (canReview) {
+      <button pButton type="button" [label]="state === 'REGISTRADA' ? 'Revisar solicitud / historial' : 'Consultar historial'"
+        class="p-button-outlined" [disabled]="busy || !!pending" (click)="open()"></button>
+    }
+    @if (canDownload && state === 'EMITIDA') {
+      <button pButton type="button" label="Descargar PDF" icon="pi pi-download" [disabled]="busy" (click)="download()"></button>
+    }
+  </div>
+  @if (state === 'APROBADA') { <p-message severity="info" text="Decisión favorable registrada · pendiente de firma simulada del director. Todavía no hay PDF emitido." /> }
+  @if (busy) { <p role="status">Procesando…</p> }
+  @if (message && !expanded) { <div role="status" class="my-3"><p-message [severity]="messageSeverity" [text]="message" /></div> }
+  <p-dialog [header]="'Revisión · Solicitud ' + requestId" styleClass="certificate-dialog"
+    [visible]="expanded" [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
+    [closable]="!busy && !pending" [closeOnEscape]="!busy && !pending"
+    [style]="{width:'46rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
+    (visibleChange)="!$event && closeDialog()" (onHide)="closing = false">
+    <p class="dialog-intro">Participación {{ participationId }} · Caso {{ caseId }} · {{ state === 'APROBADA' ? 'Pendiente de firma' : state }}</p>
+    @if (busy) { <p role="status">Procesando…</p> }
+    @if (message) { <div [attr.role]="messageSeverity === 'warn' || messageSeverity === 'error' ? 'alert' : 'status'" class="my-3">
+      <p-message [severity]="messageSeverity" [text]="message" /></div> }
+    @if (editable || pending) {
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <fieldset [disabled]="busy || !!pending">
+          <legend>Decisión manual</legend>
+          <label>Resolución<select formControlName="resolution" aria-required="true"><option value="">Selecciona una resolución</option>
+            <option value="EMITIR">EMITIR</option><option value="OBSERVAR">OBSERVAR</option><option value="NO_EMITIR">NO_EMITIR</option>
+          </select></label>
+          <label>Motivo o justificación<textarea formControlName="reason" rows="3" maxlength="1000"></textarea>
+            <small>Obligatorio para OBSERVAR y NO_EMITIR. Opcional para EMITIR.</small></label>
+          <p-message severity="info" text="EMITIR registra una decisión favorable y envía la solicitud al director. El certificado estará disponible después de su confirmación de firma simulada." />
+        </fieldset>
+        <button pButton type="submit" [label]="pending ? 'Reintentar la misma decisión' : 'Confirmar decisión'"
+          [loading]="busy" [disabled]="busy"></button>
+      </form>
+    }
+    @if (history) {
+      @if (history.signature; as signature) {
+        <div class="dialog-summary"><strong>Firma simulada confirmada</strong><br />
+          Usuario {{ signature.confirmedBy }} · {{ signature.confirmedAt | date:'dd/MM/yyyy HH:mm:ss' }}<br />
+          {{ signature.identifier }} · Sin validez institucional</div>
+      }
+      @if (history.clarification; as item) {
+        <h4>Aclaración recibida</h4>
+        <article class="history">
+          <strong>{{ item.reference }}</strong> · {{ item.recordedAt | date:'dd/MM/yyyy HH:mm:ss' }} · Registrado por {{ item.recordedBy }}
+          <p>{{ item.summary }}</p>
+        </article>
+      }
+      <h4>Historial de revisiones</h4>
+      @for (review of history.reviews; track review.reviewId) {
+        <article class="history">
+          <strong>{{ review.resolution }}</strong> · Analista {{ review.analystId }} · {{ review.reviewedAt | date:'dd/MM/yyyy HH:mm:ss' }}
+          <p>{{ review.reason || 'Sin justificación adicional' }}</p>
+        </article>
+      } @empty { <p>No hay revisiones registradas.</p> }
+    }
+    <ng-template pTemplate="footer"><button pButton type="button" label="Cerrar" class="p-button-outlined"
+      [disabled]="busy || !!pending" (click)="closeDialog()"></button></ng-template>
+  </p-dialog>
+</section>

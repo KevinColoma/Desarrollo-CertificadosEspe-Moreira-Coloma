@@ -1,0 +1,31 @@
+  PROCEDURE verify_securefiles IS
+    l_count NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO l_count FROM SYS.V_$PARAMETER
+      WHERE name = 'db_securefile' AND UPPER(value) IN ('ALWAYS', 'FORCE', 'PERMITTED', 'PREFERRED');
+    require(l_count = 1, 'Effective DB_SECUREFILE does not permit explicit SecureFiles');
+  END;
+
+  PROCEDURE verify_storage IS
+    l_count NUMBER;
+    l_available NUMBER;
+    l_growth NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO l_count FROM SYS.DBA_TABLESPACES
+      WHERE tablespace_name = 'USERS' AND contents = 'PERMANENT'
+        AND status = 'ONLINE' AND segment_space_management = 'AUTO' AND extent_management = 'LOCAL';
+    require(l_count = 1, 'Local USERS is missing or is not permanent, ONLINE, locally managed and ASSM');
+    verify_securefiles;
+    SELECT COUNT(*) INTO l_count FROM SYS.DBA_DATA_FILES WHERE tablespace_name = 'USERS';
+    require(l_count > 0, 'Local USERS has no datafile');
+    SELECT COUNT(*) INTO l_count FROM SYS.DBA_DATA_FILES
+      WHERE tablespace_name = 'USERS'
+        AND (file_name IS NULL OR INSTR(file_name, '..') > 0
+          OR NOT REGEXP_LIKE(file_name, '^/opt/oracle/oradata/XE/SIGI4C/[a-zA-Z0-9][a-zA-Z0-9_.-]*\.dbf$', 'c')
+          OR NVL(status, '?') <> 'AVAILABLE' OR NVL(online_status, '?') <> 'ONLINE');
+    require(l_count = 0, 'USERS datafiles are not online in the reviewed laboratory directory');
+    SELECT NVL(SUM(bytes), 0) INTO l_available FROM SYS.DBA_FREE_SPACE WHERE tablespace_name = 'USERS';
+    SELECT NVL(SUM(GREATEST(maxbytes - bytes, 0)), 0) INTO l_growth FROM SYS.DBA_DATA_FILES
+      WHERE tablespace_name = 'USERS' AND autoextensible = 'YES';
+    require(l_available + l_growth >= 67108864, 'USERS has less than 64 MiB of free space plus configured growth');
+  END;

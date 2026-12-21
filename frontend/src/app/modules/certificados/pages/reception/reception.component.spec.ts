@@ -1,0 +1,120 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { ReactiveFormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { MessageModule } from 'primeng/message';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { RouterTestingModule } from '@angular/router/testing';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { AuthService } from 'src/app/core/service/auth.service';
+import { REGISTER_EXTERNAL_CASE, SessionPermissions } from 'src/app/core/auth/auth.types';
+import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
+import { ReceptionService } from '../../services/reception.service';
+import { ReceptionComponent } from './reception.component';
+import { ReceptionApplicant, ReceptionDetail } from '../../interfaces/reception.interface';
+import { NavigationStateDirective } from '../../components/module-navigation/navigation-state';
+
+describe('Recepción externa H2', () => {
+  let fixture: ComponentFixture<ReceptionComponent>;
+  let component: ReceptionComponent;
+  let api: jasmine.SpyObj<ReceptionService>;
+  let auth: jasmine.SpyObj<AuthService>;
+  let session: BehaviorSubject<SessionPermissions | null>;
+  const applicant: ReceptionApplicant = { personId: 7701, identification: 'SYNTHETIC-EXT-1', name: 'Exdocente Demo',
+    participations: [8301, 8302, 8303].map(participationId => ({ participationId, category: 'LIBRO', title: 'Actividad' })) };
+  const detail: ReceptionDetail = { caseId: 12000, personId: 7701, applicantName: 'Exdocente Demo', sender: 'external@example.test',
+    subject: 'Pedido', summary: 'Tres certificados', receivedAt: '2026-01-01T09:00:00', state: 'ASIGNADO',
+    requests: [8301, 8302, 8303].map((participationId, index) => ({ requestId: 10000 + index, participationId, state: 'REGISTRADA' })) };
+  beforeEach(() => {
+    session = new BehaviorSubject<SessionPermissions | null>({ revision: 1, permissions: [REGISTER_EXTERNAL_CASE] });
+    api = jasmine.createSpyObj('ReceptionService', ['applicant', 'register', 'detail']);
+    auth = jasmine.createSpyObj('AuthService', ['isMockMode', 'expireMockSession', 'revokeMockPermission'], { sessionPermissions$: session });
+    auth.isMockMode.and.returnValue(true);
+    api.applicant.and.returnValue(of(applicant)); api.register.and.returnValue(of(detail)); api.detail.and.returnValue(of(detail));
+    TestBed.configureTestingModule({
+      imports: [CommonModule, ReactiveFormsModule, ButtonModule, DialogModule, MessageModule, NoopAnimationsModule, RouterTestingModule],
+      declarations: [ReceptionComponent, NavigationStateDirective],
+      providers: [{ provide: ReceptionService, useValue: api }, { provide: AuthService, useValue: auth },
+        { provide: TECHNICAL_PDF_PREVIEW, useValue: true }],
+    });
+    fixture = TestBed.createComponent(ReceptionComponent); component = fixture.componentInstance; fixture.detectChanges();
+  });
+  afterEach(() => { fixture.destroy(); session.complete(); });
+  function fill() {
+    component.search();
+    component.form.setValue({ sender: 'external@example.test', subject: 'Pedido', summary: 'Tres certificados', receivedAt: '2026-01-01T09:00' });
+    [8301, 8302, 8303].forEach(id => component.select(id, true));
+  }
+  it('consulta al exdocente y confirma las tres solicitudes con sus estados', () => {
+    fill(); component.submit(); fixture.detectChanges();
+    expect(api.applicant).toHaveBeenCalledWith('SYNTHETIC-EXT-1');
+    expect(api.register.calls.mostRecent().args[0].participationIds).toEqual([8301, 8302, 8303]);
+    expect(fixture.nativeElement.textContent).toContain('Caso 12000 registrado con 3 solicitudes');
+    expect(fixture.nativeElement.textContent).toContain('ASIGNADO');
+    expect(fixture.nativeElement.textContent).toContain('REGISTRADA');
+  });
+  it('bloquea envíos simultáneos y conserva clave y cuerpo tras una respuesta incierta', () => {
+    const pending = new Subject<ReceptionDetail>(); api.register.and.returnValue(pending);
+    fill(); component.submit(); component.submit();
+    expect(api.register).toHaveBeenCalledTimes(1);
+    const first = api.register.calls.mostRecent().args;
+    pending.error({ status: 0 }); api.register.and.returnValue(of(detail));
+    component.submit();
+    expect(api.register.calls.mostRecent().args).toEqual(first);
+    expect(component.result?.caseId).toBe(12000);
+  });
+  it('no envía formularios incompletos ni sin participaciones', () => {
+    component.submit(); expect(api.register).not.toHaveBeenCalled();
+    expect(component.message).toContain('Completa');
+  });
+  it('muestra conflicto sin confirmación y permite actualizar participaciones', () => {
+    api.register.and.returnValue(throwError(() => ({ status: 409, error: { message: 'Ya existe una solicitud.' } })));
+    fill(); component.submit();
+    expect(component.result).toBeUndefined(); expect(component.message).toContain('Ya existe');
+    expect(component.form.enabled).toBeTrue(); component.search();
+    expect(api.applicant).toHaveBeenCalledTimes(2);
+  });
+  it('consulta la confirmación usando su clave, sin listado general', () => {
+    fill(); component.submit(); const key = api.register.calls.mostRecent().args[1];
+    component.refresh(); expect(api.detail).toHaveBeenCalledWith(12000, key);
+  });
+  it('limpia datos y cancela respuestas pendientes al cambiar de identidad', () => {
+    const pending = new Subject<ReceptionDetail>(); api.register.and.returnValue(pending);
+    fill(); component.submit(); session.next({ revision: 2, permissions: [] });
+    pending.next(detail);
+    expect(component.result).toBeUndefined(); expect(component.applicant).toBeUndefined();
+    expect(component.allowed).toBeFalse(); expect(component.form.getRawValue().sender).toBe('');
+  });
+  it('deniega la pantalla y las operaciones sin permiso', () => {
+    session.next({ revision: 2, permissions: [] }); fixture.detectChanges();
+    component.search(); component.submit();
+    expect(api.applicant).not.toHaveBeenCalled(); expect(api.register).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('No tienes acceso');
+  });
+  it('retira datos sensibles y el permiso local si el backend devuelve 403', () => {
+    api.register.and.returnValue(throwError(() => ({ status: 403 })));
+    fill(); component.submit(); fixture.detectChanges();
+    expect(component.result).toBeUndefined(); expect(component.allowed).toBeFalse();
+    expect(auth.revokeMockPermission).toHaveBeenCalledWith(1, REGISTER_EXTERNAL_CASE);
+    expect(fixture.nativeElement.textContent).toContain('Vuelve a iniciar sesión');
+  });
+  it('no activa recepción en WSO2 aunque se suministre el nombre de la capacidad', () => {
+    auth.isMockMode.and.returnValue(false);
+    session.next({ revision: 2, permissions: [REGISTER_EXTERNAL_CASE] });
+    component.search(); component.submit();
+    expect(component.allowed).toBeFalse(); expect(api.applicant).not.toHaveBeenCalled();
+    expect(api.register).not.toHaveBeenCalled();
+  });
+  it('valida antes de mostrar confirmación y no envía hasta confirmar', () => {
+    component.reviewRegistration(); expect(component.confirmVisible).toBeFalse();
+    fill(); component.reviewRegistration(); fixture.detectChanges();
+    expect(component.confirmVisible).toBeTrue(); expect(api.register).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Confirmar registro');
+    component.submit(); expect(api.register).toHaveBeenCalledTimes(1);
+  });
+  it('cancelar el modal no registra ni reabre durante onHide', () => {
+    fill(); component.reviewRegistration(); component.closeConfirmation(); component.reviewRegistration();
+    expect(component.confirmVisible).toBeFalse(); expect(api.register).not.toHaveBeenCalled();
+  });
+});

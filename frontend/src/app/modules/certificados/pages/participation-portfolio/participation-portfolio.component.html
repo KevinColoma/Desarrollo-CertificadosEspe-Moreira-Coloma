@@ -1,18 +1,40 @@
 <!-- Archivo: participation-portfolio.component.html. Modulo: certificados. Muestra filtros y resultados del portafolio. -->
-<section class="card" aria-labelledby="portfolio-title">
+<section class="card" aria-labelledby="portfolio-title" [appNavigationState]="{busy: generating}">
   <h1 id="portfolio-title">Mis participaciones de investigación</h1>
   <p>Consulta tus participaciones registradas y los detalles de cada una.</p>
+  @if (canGenerate) {
+    <section class="surface-50 border-round p-3 mb-3" aria-label="Selección para certificado">
+      <h2>Seleccionar participaciones</h2>
+      <p>Marca proyectos o actividades para incluirlos en un solo certificado. La selección se conserva al filtrar o cambiar de página (máximo 50).</p>
+      <p role="status">{{ selectedIds.length }} participación(es) seleccionada(s).</p>
+      @if (selectedItems.length) {
+        <ul>
+          @for (item of selectedItems; track item.participationId) {
+            <li>{{ item.name }} · {{ categoryLabel(item.category) }} · N.º {{ item.participationId }}
+              <button pButton type="button" class="p-button-text p-button-sm" label="Quitar"
+                [attr.aria-label]="'Quitar ' + item.name" [disabled]="generating"
+                (click)="toggleSelection(item, false)"></button>
+            </li>
+          }
+        </ul>
+      }
+      <button pButton type="button" label="Limpiar selección" class="p-button-text"
+        [disabled]="generating || !selectedIds.length" (click)="clearSelection()"></button>
+      <app-grouped-certificate [participationIds]="selectedIds" [revision]="session!.revision"
+        (busyChange)="generating = $event" />
+    </section>
+  }
 
   <form class="portfolio-filters" [formGroup]="filters" aria-label="Filtros del portafolio">
     <div>
       <label for="portfolio-category">Categoría</label>
       <p-dropdown inputId="portfolio-category" formControlName="category" [options]="categoryOptions"
-        placeholder="Todas las categorías" styleClass="w-full" />
+        placeholder="Todas las categorías" styleClass="w-full" [style]="filterDropdownStyle" />
     </div>
     <div>
       <label for="portfolio-status">Estado de participación</label>
       <p-dropdown inputId="portfolio-status" formControlName="participationStatus" [options]="statusOptions"
-        placeholder="Todos los estados" styleClass="w-full" />
+        placeholder="Todos los estados" styleClass="w-full" [style]="filterDropdownStyle" />
     </div>
     <button pButton type="button" label="Limpiar filtros" class="p-button-outlined"
       [disabled]="!hasFilters" (click)="clearFilters()"></button>
@@ -38,7 +60,8 @@
     <div class="portfolio-table" role="region" aria-label="Tabla de participaciones" tabindex="0"
       [attr.aria-busy]="state.kind === 'loading'">
       <p-table
-        [value]="state.kind === 'ready' ? state.result.items : []"
+        [value]="state.kind === 'ready' ? state.result.items : state.kind === 'loading' ? displayedItems : []"
+        [loading]="state.kind === 'loading'"
         dataKey="participationId" [rowTrackBy]="trackParticipation"
         [lazy]="true" [lazyLoadOnInit]="false" (onLazyLoad)="onLazyLoad($event)"
         [paginator]="true" [first]="query.page * query.size" [rows]="query.size"
@@ -46,6 +69,7 @@
         sortMode="single" [sortField]="query.sortField" [sortOrder]="query.direction === 'asc' ? 1 : -1">
         <ng-template pTemplate="header">
           <tr>
+            @if (canGenerate) { <th scope="col">Seleccionar</th> }
             <th scope="col" pSortableColumn="name">Nombre <p-sortIcon field="name" /></th>
             <th scope="col">Categoría</th>
             <th scope="col">Estado de participación</th>
@@ -56,9 +80,21 @@
         </ng-template>
         <ng-template pTemplate="body" let-row>
           <tr>
-            <td>{{ row.name }}</td>
+            @if (canGenerate) {
+              <td>
+                <p-checkbox [binary]="true" [ngModel]="isSelected(row.participationId)"
+                  [ngModelOptions]="{standalone: true}" [ariaLabel]="'Seleccionar ' + row.name + ' · ' + row.participationId"
+                  [disabled]="generating || (!isSelected(row.participationId) && selectedIds.length >= 50)"
+                  (onChange)="toggleSelection(row, $event.checked)" />
+              </td>
+            }
+            <td>{{ row.name }}<small class="block text-color-secondary">Participación N.º {{ row.participationId }}</small></td>
             <td>{{ categoryLabel(row.category) }}</td>
-            <td><p-tag [value]="statusLabel(row.participationStatus)" /></td>
+            <td><p-tag [value]="statusLabel(row.participationStatus)" />
+              @if (demonstration && row.directProjectStatus) {
+                <small class="block">Estado del proyecto: {{ row.directProjectStatus }}</small>
+              }
+            </td>
             <td>
               <span>{{ row.startDate === null ? 'Inicio no registrado' : 'Inicio: ' + formatDate(row.startDate, false) }}</span>
               <span class="period-end">{{ row.endDate === null ? 'Fin no registrado' : 'Fin: ' + formatDate(row.endDate, false) }}</span>
@@ -82,7 +118,7 @@
         <ng-template pTemplate="emptymessage">
           @if (state.kind === 'ready') {
             <tr>
-              <td colspan="6">
+              <td [attr.colspan]="canGenerate ? 7 : 6">
                 @if (hasFilters) {
                   <p>No hay participaciones que coincidan con los filtros.</p>
                   <button pButton type="button" label="Limpiar filtros" class="p-button-text" (click)="clearFilters()"></button>

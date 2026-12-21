@@ -37,6 +37,7 @@
                 "
             ></i>
         </a>
+        <app-notification-bell class="mobile-notifications"></app-notification-bell>
         <button
             *ngIf="usesLightGreenTopbar && (authService.globalUser$ | async)"
             type="button"
@@ -76,6 +77,7 @@
                 }}
             </span>
         </a>
+        <app-notification-bell class="desktop-notifications"></app-notification-bell>
 
         <!-- Usuario activo + roles -->
         <div *ngIf="authService.globalUser$ | async as user"

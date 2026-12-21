@@ -1,0 +1,23 @@
+  PROCEDURE require(p_condition BOOLEAN, p_message VARCHAR2) IS
+  BEGIN
+    IF p_condition IS NULL OR NOT p_condition THEN
+      RAISE_APPLICATION_ERROR(-20400, p_message);
+    END IF;
+  END;
+
+  PROCEDURE verify_destination IS
+    l_dbid NUMBER;
+    l_guid VARCHAR2(32);
+    l_mode VARCHAR2(20);
+  BEGIN
+    require(SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME') = 'XE'
+      AND SYS_CONTEXT('USERENV', 'CON_NAME') = 'SIGI4C'
+      AND LOWER(SYS_CONTEXT('USERENV', 'SERVICE_NAME')) = 'sigi4c'
+      AND SYS_CONTEXT('USERENV', 'SESSION_USER') = '{{SESSION_USER}}'
+      AND SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') = '{{SESSION_USER}}'
+      AND SYS_CONTEXT('USERENV', 'PROXY_USER') IS NULL, 'Unexpected session identity');
+
+    {{IDENTITY_QUERY}}
+    require(l_dbid = 1920191437 AND l_guid = '{{PDB_GUID}}'
+      AND l_mode = 'READ WRITE', 'Unexpected PDB identity or open mode');
+  END;

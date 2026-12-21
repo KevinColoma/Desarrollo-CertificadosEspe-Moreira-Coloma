@@ -1,0 +1,11 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+BEGIN
+  verify_destination;
+  SELECT COUNT(*) INTO l_count FROM USER_OBJECTS;
+  require(l_count = 0, 'Owner schema is not empty: inspect the partial installation');
+{{V2_DDL}}
+  {{SUCCESS}}
+END;
+/

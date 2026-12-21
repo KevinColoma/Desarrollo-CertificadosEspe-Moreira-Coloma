@@ -1,0 +1,51 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+{{PUBLIC_CHECKS}}
+BEGIN
+  verify_destination;
+  require(SYS_CONTEXT('USERENV', 'ISDBA') = 'TRUE', 'Repair requires SYSDBA');
+  verify_public_access;
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username = 'SIGI4C_OWNER' AND common = 'NO'
+      AND account_status = 'OPEN' AND authentication_type = 'PASSWORD'
+      AND default_tablespace = 'USERS';
+  require(l_count = 1, 'Expected the local OWNER in OPEN state after owner-open');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username IN ('SIGI4C_RO', 'SIGI4C_REG') AND common = 'NO'
+      AND account_status = 'LOCKED' AND authentication_type = 'NONE';
+  require(l_count = 2, 'Runtime accounts must remain local, unauthenticated and locked');
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_SYS_PRIVS
+    WHERE grantee = 'SIGI4C_OWNER' AND privilege = 'CREATE SEQUENCE';
+  require(l_count = 0, 'CREATE SEQUENCE already present: do not repeat this repair');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_SYS_PRIVS WHERE grantee = 'SIGI4C_OWNER';
+  require(l_count = 4, 'Unexpected OWNER system privilege count before repair');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_SYS_PRIVS
+    WHERE grantee = 'SIGI4C_OWNER' AND admin_option = 'NO' AND common = 'NO' AND inherited = 'NO'
+      AND privilege IN ('CREATE SESSION', 'CREATE TABLE', 'CREATE VIEW', 'CREATE PROCEDURE');
+  require(l_count = 4, 'OWNER system privileges differ from the expected original four');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_ROLE_PRIVS WHERE grantee = 'SIGI4C_OWNER';
+  require(l_count = 0, 'Unexpected role grant on OWNER');
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_OBJECTS WHERE owner = 'SIGI4C_OWNER';
+  require(l_count = 0, 'OWNER already has objects: inspect the partial installation');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_TABLES WHERE owner = 'SIGI4C_OWNER';
+  require(l_count = 0, 'OWNER already has tables');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_SEQUENCES WHERE sequence_owner = 'SIGI4C_OWNER';
+  require(l_count = 0, 'OWNER already has sequences');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_RECYCLEBIN WHERE owner = 'SIGI4C_OWNER';
+  require(l_count = 0, 'OWNER recycle bin is not empty: inspect before continuing');
+
+  EXECUTE IMMEDIATE 'GRANT CREATE SEQUENCE TO SIGI4C_OWNER';
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_SYS_PRIVS WHERE grantee = 'SIGI4C_OWNER';
+  require(l_count = 5, 'Expected exactly five system privileges after repair');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_SYS_PRIVS
+    WHERE grantee = 'SIGI4C_OWNER' AND privilege = 'CREATE SEQUENCE'
+      AND admin_option = 'NO' AND common = 'NO' AND inherited = 'NO';
+  require(l_count = 1, 'Expected one direct local CREATE SEQUENCE grant without delegation');
+  {{SUCCESS}}
+END;
+/

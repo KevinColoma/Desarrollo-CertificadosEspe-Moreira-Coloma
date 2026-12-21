@@ -2,12 +2,12 @@
  * Archivo: participation-portfolio.component.ts. Modulo: certificados.
  * Mantiene la consulta remota y la seleccion de detalle en la vista autorizada.
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Inject, Input, OnChanges, Output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup } from '@angular/forms';
 import { TableLazyLoadEvent } from 'primeng/table';
 import { Observable, Subject, asapScheduler, auditTime, catchError, map, of, startWith, switchMap } from 'rxjs';
-import { SessionPermissions } from 'src/app/core/auth/auth.types';
+import { GENERATE_OWN_GROUPED_CERTIFICATE, SessionPermissions } from 'src/app/core/auth/auth.types';
 import {
   ParticipationCategory,
   ParticipationPageResponseDTO,
@@ -18,6 +18,7 @@ import {
 import { CATEGORY_LABELS, STATUS_LABELS, formatLocalDate } from '../../models/participation-display';
 import { AccessFailure, httpStatus, participationError } from '../../models/participation-error';
 import { ParticipationService } from '../../services/participation.service';
+import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
 
 const DEFAULT_QUERY: ParticipationQuery = {
   category: null, participationStatus: null, page: 0, size: 20, sortField: 'startDate', direction: 'desc',
@@ -34,7 +35,7 @@ type PageState =
   styleUrls: ['./participation-portfolio.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ParticipationPortfolioComponent {
+export class ParticipationPortfolioComponent implements OnChanges {
   @Input() session: SessionPermissions | null = null;
   @Output() readonly accessFailure = new EventEmitter<AccessFailure>();
 
@@ -54,11 +55,18 @@ export class ParticipationPortfolioComponent {
   readonly statusLabel = (status: ParticipationStatus) => STATUS_LABELS[status];
   readonly formatDate = formatLocalDate;
   readonly pageSizes = [10, 20, 50];
+  // Sin interpolar fondo, borde o aro al sustituir el tema. Los estilos de foco
+  // siguen activos e instantaneos; no se suprimen outline/border/box-shadow.
+  readonly filterDropdownStyle = { 'transition-property': 'none' };
   readonly trackParticipation = (_index: number, row: ParticipationSummaryResponseDTO) => row.participationId;
 
   query = DEFAULT_QUERY;
   totalRecords = 0;
   selectedId: number | null = null;
+  selectedItems: ParticipationSummaryResponseDTO[] = [];
+  selectedIds: number[] = [];
+  generating = false;
+  displayedItems: ParticipationSummaryResponseDTO[] = [];
   private detailTrigger?: HTMLButtonElement;
   private readonly requests = new Subject<ParticipationQuery>();
   private readonly tableEvents = new Subject<TableLazyLoadEvent>();
@@ -67,13 +75,35 @@ export class ParticipationPortfolioComponent {
     switchMap(query => this.loadPage(query)),
   );
 
-  constructor(private readonly service: ParticipationService, destroyRef: DestroyRef) {
+  constructor(private readonly service: ParticipationService, destroyRef: DestroyRef,
+              @Inject(TECHNICAL_PDF_PREVIEW) readonly demonstration: boolean) {
     this.filters.valueChanges.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => {
       this.updateQuery({ ...this.query, ...this.filters.getRawValue(), page: 0 });
     });
     // PrimeNG puede emitir por separado al sincronizar sortField y sortOrder.
     this.tableEvents.pipe(auditTime(0, asapScheduler), takeUntilDestroyed(destroyRef))
       .subscribe(event => this.applyTableState(event));
+  }
+
+  get canGenerate(): boolean {
+    return this.demonstration && !!this.session?.permissions.includes(GENERATE_OWN_GROUPED_CERTIFICATE);
+  }
+
+  ngOnChanges(): void { this.clearSelection(); this.displayedItems = []; }
+
+  isSelected(id: number): boolean { return this.selectedIds.includes(id); }
+
+  toggleSelection(row: ParticipationSummaryResponseDTO, checked: boolean): void {
+    if (!this.canGenerate || this.generating) return;
+    const items = this.selectedItems.filter(item => item.participationId !== row.participationId);
+    if (checked && items.length < 50) items.push(row);
+    this.selectedItems = items;
+    this.selectedIds = items.map(item => item.participationId);
+  }
+
+  clearSelection(): void {
+    this.selectedItems = [];
+    this.selectedIds = [];
   }
 
   get hasFilters(): boolean {
@@ -147,12 +177,15 @@ export class ParticipationPortfolioComponent {
       }),
       map((result): PageState => {
         this.totalRecords = result.totalElements;
+        this.displayedItems = result.items;
         return { kind: 'ready', result };
       }),
       catchError((error: unknown): Observable<PageState> => {
         const status = httpStatus(error);
         if (status === 401 || status === 403) {
+          this.displayedItems = [];
           this.closeDetail();
+          this.clearSelection();
           this.accessFailure.emit(status);
           return of({ kind: 'blocked' });
         }

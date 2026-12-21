@@ -9,6 +9,9 @@
     <p>Solicitud N.º {{ item.requestId }} · {{ labels[item.status] }}</p>
     @if (item.certificate; as certificate) {
       <p>Certificado: {{ certificate.identifier }}</p>
+      @if (syntheticEmission && item.status === 'EMITIDA') {
+        <app-technical-pdf-preview [requestId]="item.requestId" [revision]="session.revision" />
+      }
     }
   } @else if (loading()) {
     <p role="status">Consultando solicitud…</p>
@@ -24,7 +27,7 @@
     }
     @if (canRegister) {
       @if (confirming()) {
-        <p>¿Confirmas el registro de una solicitud para esta participación? La emisión no está habilitada.</p>
+        <p>¿Confirmas la solicitud de un certificado para esta participación?</p>
         <div class="flex flex-wrap gap-2">
           <button pButton type="button" label="Confirmar solicitud" (click)="register()"></button>
           <button pButton type="button" class="p-button-text" label="Cancelar" (click)="confirming.set(false)"></button>

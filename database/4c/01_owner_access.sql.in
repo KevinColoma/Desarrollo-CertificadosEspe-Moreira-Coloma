@@ -1,0 +1,15 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+BEGIN
+  verify_destination;
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username IN ('SIGI4C_RO', 'SIGI4C_REG') AND common = 'NO' AND account_status LIKE '%LOCKED%';
+  require(l_count = 2, 'Runtime accounts must remain locked during provisioning');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username = 'SIGI4C_OWNER' AND common = 'NO' AND authentication_type = 'PASSWORD';
+  require(l_count = 1, 'Provision the local owner credential securely first');
+  EXECUTE IMMEDIATE 'ALTER USER SIGI4C_OWNER ACCOUNT {{OWNER_STATE}}';
+  {{SUCCESS}}
+END;
+/

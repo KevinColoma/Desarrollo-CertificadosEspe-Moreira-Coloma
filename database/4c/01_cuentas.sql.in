@@ -1,0 +1,44 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+{{STORAGE_CHECKS}}
+{{PUBLIC_CHECKS}}
+{{REVOKE_DEFAULT_INHERIT}}
+BEGIN
+  verify_destination;
+  verify_storage;
+  verify_public_access;
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username IN ('SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG');
+  require(l_count = 0, 'A laboratory account already exists: do not replay provisioning');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username = 'SIGI4C_ADMIN' AND common = 'NO';
+  require(l_count = 1, 'Existing PDB administrator not found');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username = 'SIGI4C_IDENTITY' AND common = 'NO'
+      AND authentication_type = 'NONE' AND account_status = 'LOCKED';
+  require(l_count = 1, 'Identity owner is not local and locked without authentication');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_OBJECTS
+    WHERE owner = 'SIGI4C_IDENTITY' AND object_name = 'SIGI4C_DESTINATION'
+      AND object_type = 'VIEW' AND status = 'VALID' AND sharing = 'NONE';
+  require(l_count = 1, 'Identity view is not a valid local object');
+
+  -- La autenticacion se provisiona despues por un canal seguro, no en estos archivos.
+  EXECUTE IMMEDIATE 'CREATE USER SIGI4C_OWNER NO AUTHENTICATION DEFAULT TABLESPACE USERS QUOTA 64M ON USERS ACCOUNT LOCK';
+  revoke_default_inherit('SIGI4C_OWNER');
+  EXECUTE IMMEDIATE 'CREATE USER SIGI4C_RO NO AUTHENTICATION DEFAULT TABLESPACE USERS ACCOUNT LOCK';
+  revoke_default_inherit('SIGI4C_RO');
+  EXECUTE IMMEDIATE 'CREATE USER SIGI4C_REG NO AUTHENTICATION DEFAULT TABLESPACE USERS ACCOUNT LOCK';
+  revoke_default_inherit('SIGI4C_REG');
+  EXECUTE IMMEDIATE 'GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE PROCEDURE, CREATE SEQUENCE TO SIGI4C_OWNER';
+  EXECUTE IMMEDIATE 'GRANT CREATE SESSION TO SIGI4C_RO, SIGI4C_REG';
+  EXECUTE IMMEDIATE 'GRANT READ ON SIGI4C_IDENTITY.SIGI4C_DESTINATION TO SIGI4C_OWNER, SIGI4C_RO, SIGI4C_REG';
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username IN ('SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG')
+      AND common = 'NO' AND authentication_type = 'NONE' AND account_status = 'LOCKED';
+  require(l_count = 3, 'Expected three local locked accounts without credentials');
+  verify_public_access;
+  {{SUCCESS}}
+END;
+/

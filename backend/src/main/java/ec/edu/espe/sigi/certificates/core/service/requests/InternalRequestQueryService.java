@@ -9,7 +9,7 @@ import ec.edu.espe.sigi.certificates.core.dto.requests.InternalRequestResponseDT
 import ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException;
 import ec.edu.espe.sigi.certificates.core.mapper.requests.InternalRequestMapper;
 import ec.edu.espe.sigi.certificates.core.model.requests.InternalRequestSearch;
-import ec.edu.espe.sigi.certificates.core.repository.requests.InternalRequestQueryRepository;
+import ec.edu.espe.sigi.certificates.core.repository.requests.InternalRequestReadRepository;
 import ec.edu.espe.sigi.certificates.core.repository.requests.InternalRequestRow;
 import ec.edu.espe.sigi.certificates.security.OwnResourceAccess;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +25,7 @@ import static ec.edu.espe.sigi.certificates.core.model.identity.IdentityPermissi
 @Transactional(readOnly = true)
 public class InternalRequestQueryService {
 
-    private final InternalRequestQueryRepository repository;
+    private final InternalRequestReadRepository repository;
     private final OwnResourceAccess access;
     private final InternalRequestMapper mapper;
 

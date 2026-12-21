@@ -1,0 +1,6 @@
+public_principals AS (
+  SELECT 'PUBLIC' AS principal FROM SYS.DUAL
+  UNION
+  SELECT granted_role FROM SYS.DBA_ROLE_PRIVS
+    START WITH grantee = 'PUBLIC' CONNECT BY NOCYCLE PRIOR granted_role = grantee
+)

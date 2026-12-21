@@ -9,6 +9,10 @@ plugins {
 group = 'ec.edu.espe.sigi'
 version = '0.1.0-SNAPSHOT'
 
+springBoot {
+    mainClass = 'ec.edu.espe.sigi.certificates.CertificatesApplication'
+}
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
@@ -33,6 +37,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'
     implementation 'org.mapstruct:mapstruct:1.6.2'
+    // Dependencia PDF autorizada para el incremento tecnico sintetico (LGPL 2.1+).
+    implementation('io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.2.4') {
+        exclude group: 'commons-logging', module: 'commons-logging' // Spring ya aporta spring-jcl.
+    }
 
     compileOnly 'org.projectlombok:lombok'
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
@@ -55,11 +63,61 @@ tasks.named('test') {
     }
 }
 
+// Una sola fuente de imagenes. Copia de empaquetado a classpath, no duplicados en src.
+tasks.named('processResources') {
+    from('../frontend/src/assets/layout/images') {
+        include 'Espe-logo100.png', 'logo.png', 'fondos-certficados-espe.jpeg'
+        into 'certificates/preview/assets'
+    }
+}
+
 tasks.register('internalRequestSandbox', JavaExec) {
     group = 'verification'
     description = 'Runs the isolated internal request demo with test-only H2 in memory.'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'ec.edu.espe.sigi.requestsandbox.InternalRequestSandbox'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('sigi4cDemo', JavaExec) {
+    group = 'verification'
+    description = 'Runs the opt-in loopback-only 4C demo with synthetic H2, never Oracle.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ec.edu.espe.sigi.certificates.config.sigi4c.Sigi4cDemoHost'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('certificatePreviewFixture', JavaExec) {
+    group = 'verification'
+    description = 'Prints a synthetic, unsigned technical HTML preview; no Oracle or institutional PDF.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ec.edu.espe.sigi.certificates.core.service.certificates.CertificatePreviewFixture'
+    args '--synthetic-only'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('syntheticPdfDemo', JavaExec) {
+    group = 'verification'
+    description = 'Runs the existing H2 host in read-only technical PDF mode, never Oracle.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ec.edu.espe.sigi.certificates.config.sigi4c.Sigi4cDemoHost'
+    args '--synthetic-pdf'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('tutorFeedbackBrowserHost', JavaExec) {
+    group = 'verification'
+    description = 'Runs the same synthetic PDF demo on an ephemeral loopback port for browser checks.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ec.edu.espe.sigi.certificates.config.sigi4c.TutorFeedbackBrowserHost'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('sigi4cOperationalLab', JavaExec) {
+    group = 'verification'
+    description = 'Opt-in accredited Oracle laboratory host; requires independent approvals, never starts by default.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'ec.edu.espe.sigi.certificates.config.sigi4c.Sigi4cOperationalHttpHost'
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 

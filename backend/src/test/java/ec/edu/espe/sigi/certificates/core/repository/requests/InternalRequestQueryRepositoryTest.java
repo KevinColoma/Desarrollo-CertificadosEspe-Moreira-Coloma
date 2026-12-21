@@ -122,6 +122,21 @@ class InternalRequestQueryRepositoryTest {
     }
 
     @Test
+    void shouldFilterIssuedBeforePaginationAndKeepCountOwnerAndParticipationScope() {
+        var issued = service.list(new InternalRequestSearch(null, 0, 1, true));
+        assertThat(issued.items()).extracting(InternalRequestResponseDTO::requestId).containsExactly(81L);
+        assertThat(issued.totalElements()).isEqualTo(1);
+        assertThat(issued.totalPages()).isEqualTo(1);
+        assertThat(statements).hasSize(2).allMatch(sql -> sql.contains("s.estado = 'EMITIDA'"));
+        assertThat(service.list(new InternalRequestSearch(null, 1, 1, true)).items()).isEmpty();
+        assertThat(service.list(new InternalRequestSearch(11L, 0, 1, true)).totalElements()).isEqualTo(1);
+        assertThat(service.list(new InternalRequestSearch(12L, 0, 1, true)).totalElements()).isZero();
+        authenticate(202, INTERNAL_PERMISSION);
+        assertThat(service.list(new InternalRequestSearch(null, 0, 20, true)).items())
+                .extracting(InternalRequestResponseDTO::requestId).containsExactly(89L);
+    }
+
+    @Test
     void shouldReadOnlyOwnInternalDetailAndPreserveOptionalMetadataAndTimestamps() {
         var request = service.detail(81);
         assertThat(request.requestedAt()).isEqualTo(OffsetDateTime.parse("2025-02-11T10:00:00.123456-05:00"));

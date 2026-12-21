@@ -33,6 +33,11 @@ public class MockAuthFilter extends OncePerRequestFilter {
     private final MockIdentityService identities;
     private final RequestMatcher privateApi;
     private final boolean registrationAvailable;
+    private final MockPermissionExtension permissionExtension;
+
+    public MockAuthFilter(MockIdentityService identities, RequestMatcher privateApi, boolean registrationAvailable) {
+        this(identities, privateApi, registrationAvailable, MockPermissionExtension.NONE);
+    }
 
     @Override
     protected void doFilterInternal(
@@ -104,6 +109,8 @@ public class MockAuthFilter extends OncePerRequestFilter {
                 authorities.add(new SimpleGrantedAuthority(IdentityPermission.CREATE_OWN_INTERNAL_REQUEST.name()));
             }
         }
+        permissionExtension.permissionsFor(actor).stream()
+                .map(SimpleGrantedAuthority::new).forEach(authorities::add);
         return authorities;
     }
 

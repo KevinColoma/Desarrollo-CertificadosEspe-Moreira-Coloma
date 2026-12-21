@@ -1,0 +1,35 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+{{STORAGE_CHECKS}}
+{{PUBLIC_CHECKS}}
+BEGIN
+  verify_destination;
+  verify_storage;
+  verify_public_access;
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username = 'SIGI4C_ADMIN' AND common = 'NO';
+  require(l_count = 1, 'Existing PDB administrator not found');
+  {{ACCOUNT_CHECK}}
+  FOR item IN (SELECT name, dbid, RAWTOHEX(guid) AS pdb_guid, open_mode
+               FROM SYS.V_$PDBS WHERE con_id = TO_NUMBER(SYS_CONTEXT('USERENV', 'CON_ID'))) LOOP
+    DBMS_OUTPUT.PUT_LINE(item.name || '|' || item.dbid || '|' || item.pdb_guid || '|' || item.open_mode);
+  END LOOP;
+  FOR item IN (SELECT username, common, account_status, authentication_type FROM SYS.DBA_USERS
+               WHERE username IN ('SIGI4C_ADMIN', 'SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG')
+               ORDER BY username) LOOP
+    DBMS_OUTPUT.PUT_LINE(item.username || '|' || item.common || '|' || item.account_status
+      || '|' || item.authentication_type);
+  END LOOP;
+  FOR item IN (SELECT t.tablespace_name, t.contents, t.segment_space_management,
+                      f.file_name, f.bytes, f.autoextensible, f.maxbytes
+               FROM SYS.DBA_TABLESPACES t JOIN SYS.DBA_DATA_FILES f
+                 ON f.tablespace_name = t.tablespace_name
+               WHERE t.tablespace_name = 'USERS') LOOP
+    DBMS_OUTPUT.PUT_LINE(item.tablespace_name || '|' || item.contents || '|'
+      || item.segment_space_management || '|' || item.file_name || '|' || item.bytes
+      || '|' || item.autoextensible || '|' || item.maxbytes);
+  END LOOP;
+  {{SUCCESS}}
+END;
+/

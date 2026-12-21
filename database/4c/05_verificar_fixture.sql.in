@@ -1,0 +1,9 @@
+DECLARE
+{{GUARD_DECLARATIONS}}
+{{FIXTURE_CHECKS}}
+BEGIN
+  verify_destination;
+  verify_fixture;
+  {{SUCCESS}}
+END;
+/

@@ -1,0 +1,69 @@
+  PROCEDURE verify_fixture IS
+    l_count NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.PERSONA;
+    require(l_count = 3, 'Unexpected fixture person count');
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.PERSONA p
+      JOIN SIGI4C_OWNER.PERSONA_ROL pr ON pr.id_persona = p.id_persona
+      JOIN SIGI4C_OWNER.ROL r ON r.id_rol = pr.id_rol
+      WHERE (p.cedula IN ('LAB4C-DOC-A', 'LAB4C-DOC-B') AND r.nombre = 'DOCENTE')
+         OR (p.cedula = 'LAB4C-ANALISTA' AND r.nombre = 'ANALISTA');
+    require(l_count = 3, 'Fixture persona-role mismatch');
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.PERSONA_ROL;
+    require(l_count = 3, 'Unexpected fixture role assignment');
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.PARTICIPACION;
+    require(l_count = 9, 'Unexpected fixture participation count');
+
+    SELECT COUNT(*) INTO l_count FROM (
+      SELECT a.observacion FROM SIGI4C_OWNER.PARTICIPACION a
+        JOIN SIGI4C_OWNER.PERSONA p ON p.id_persona = a.id_persona
+        WHERE (p.cedula = 'LAB4C-DOC-B' AND a.observacion = 'LAB4C-FOREIGN')
+           OR (p.cedula = 'LAB4C-DOC-A' AND a.observacion IN
+               ('LAB4C-NEW', 'LAB4C-DISTINCT', 'LAB4C-EXISTING', 'LAB4C-EXTERNAL', 'LAB4C-ISSUED',
+                'LAB4C-RACE', 'LAB4C-RACE-ROLLBACK', 'LAB4C-ROLLBACK'))
+        GROUP BY a.observacion HAVING COUNT(*) = 1
+    );
+    require(l_count = 9, 'Fixture scenario or owner mismatch');
+
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.SOLICITUD_CERTIFICADO;
+    require(l_count = 3, 'Unexpected fixture request count');
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.SOLICITUD_CERTIFICADO s
+      JOIN SIGI4C_OWNER.PARTICIPACION p ON p.id_participacion = s.id_participacion
+      WHERE (p.observacion = 'LAB4C-EXISTING' AND s.id_caso IS NULL AND s.estado = 'REGISTRADA'
+             AND s.fecha_solicitud = TIMESTAMP '2025-04-03 10:00:00.123456')
+         OR (p.observacion = 'LAB4C-EXTERNAL' AND s.id_caso IS NOT NULL AND s.estado = 'REGISTRADA')
+         OR (p.observacion = 'LAB4C-ISSUED' AND s.id_caso IS NULL AND s.estado = 'EMITIDA');
+    require(l_count = 3, 'Fixture request scope, state or timestamp mismatch');
+
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.CASO_ADMINISTRATIVO;
+    require(l_count = 1, 'Unexpected fixture case count');
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.REVISION_ADMINISTRATIVA;
+    require(l_count = 0, 'Fixture must not contain reviews');
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.CERTIFICADO;
+    require(l_count = 1, 'Unexpected fixture certificate count');
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.CERTIFICADO c
+      JOIN SIGI4C_OWNER.V_RO_SOLICITUD_INTERNA v ON v.id_certificado = c.id_certificado
+      JOIN SIGI4C_OWNER.PARTICIPACION p ON p.id_participacion = v.id_participacion
+      JOIN SIGI4C_OWNER.DIRECTOR_FIRMANTE d ON d.id_director_firmante = c.id_director_firmante
+      WHERE p.observacion = 'LAB4C-ISSUED' AND c.identificador = 'LAB4C-CERTIFICADO'
+        AND d.estado = 'INACTIVO' AND SYS.DBMS_LOB.GETLENGTH(d.firma_imagen) = 69;
+    require(l_count = 1, 'Fixture issued history or artificial signature mismatch');
+
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.V_REG_SOLICITUD_PREVIA
+      WHERE es_interna = 0 AND id_solicitud IS NULL AND estado IS NULL AND fecha_solicitud IS NULL
+        AND id_certificado IS NULL AND identificador IS NULL AND fecha_emision IS NULL;
+    require(l_count = 1, 'External request projection is missing or leaks metadata');
+    SELECT COUNT(*) INTO l_count FROM SIGI4C_OWNER.V_RO_SOLICITUD_INTERNA;
+    require(l_count = 2, 'Internal-only view does not match fixture');
+
+    FOR item IN (SELECT cedula, id_persona FROM SIGI4C_OWNER.PERSONA ORDER BY cedula) LOOP
+      DBMS_OUTPUT.PUT_LINE(item.cedula || '|person=' || item.id_persona);
+    END LOOP;
+    FOR item IN (SELECT p.observacion, p.id_participacion, s.id_solicitud
+                 FROM SIGI4C_OWNER.PARTICIPACION p
+                 LEFT JOIN SIGI4C_OWNER.SOLICITUD_CERTIFICADO s ON s.id_participacion = p.id_participacion
+                 ORDER BY p.observacion) LOOP
+      DBMS_OUTPUT.PUT_LINE(item.observacion || '|participation=' || item.id_participacion
+        || '|request=' || NVL(TO_CHAR(item.id_solicitud), '-'));
+    END LOOP;
+  END;

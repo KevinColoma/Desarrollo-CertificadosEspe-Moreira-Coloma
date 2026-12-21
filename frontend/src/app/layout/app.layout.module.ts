@@ -37,6 +37,8 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { NotFoundComponent } from './not-found/not-found.component';
+import { SmoothDialogDirective } from '../shared/ui/smooth-dialog.directive';
+import { NotificationBellModule } from '../modules/certificados/components/notification-bell/notification-bell.module';
 
 @NgModule({
     declarations: [
@@ -52,6 +54,8 @@ import { NotFoundComponent } from './not-found/not-found.component';
         NotFoundComponent
     ],
     imports: [
+        NotificationBellModule,
+        SmoothDialogDirective,
         BrowserModule,
         FormsModule,
         HttpClientModule,

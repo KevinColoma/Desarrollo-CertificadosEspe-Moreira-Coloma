@@ -1,0 +1,17 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+BEGIN
+  verify_destination;
+  SELECT COUNT(*) INTO l_count FROM SESSION_ROLES
+    WHERE role IN ('DBA', 'SELECT_CATALOG_ROLE', 'EXECUTE_CATALOG_ROLE');
+  require(l_count = 0, 'Unexpected administrative role');
+  FOR item IN (SELECT role FROM SESSION_ROLES ORDER BY role) LOOP
+    DBMS_OUTPUT.PUT_LINE('SIGI4C_SESSION_ROLE|' || item.role);
+  END LOOP;
+  SELECT COUNT(*) INTO l_count FROM SESSION_PRIVS WHERE privilege <> 'CREATE SESSION';
+  require(l_count = 0, 'Unexpected session privilege');
+{{RUNTIME_CHECKS}}
+  {{SUCCESS}}
+END;
+/

@@ -4,6 +4,45 @@ Base template for the **certificados** module of SIGI. It keeps the visual shell
 acuerdos project for local development, while keeping the business module decoupled so it
 can be merged into SIGI later.
 
+## Estado actual y cómo continuar
+
+Prototipo académico del módulo de certificados de investigación de la ESPE. El flujo
+funcional vigente —portafolio, solicitudes internas y externas, casos administrativos,
+revisión, firma simulada, generación y descarga de PDF, notificaciones, dashboard del
+director y mejoras de UI— está implementado y validado en el laboratorio H2 sintético
+descrito en [docs/GUIA_DEMO_H2.md](docs/GUIA_DEMO_H2.md). El detalle por fases, los
+límites y los pendientes institucionales están en
+[docs/tesis/estado_actual.md](docs/tesis/estado_actual.md).
+
+### Ejecutar el laboratorio sintético (sin Oracle ni credenciales)
+
+Requisitos: JDK 17 y Node 20. Desde la raíz del repositorio:
+
+```bash
+# Terminal 1 — backend H2 en memoria
+cd backend && bash ./gradlew --no-daemon syntheticPdfDemo
+
+# Terminal 2 — Angular
+cd frontend && npm ci && npm start -- --configuration=synthetic-pdf
+```
+
+Abrir `http://127.0.0.1:14206/#/login`. Usa datos sintéticos, H2 temporal y firma
+simulada; no es un despliegue institucional. La guía incluye usuarios, recorridos,
+notificaciones, dashboard 8/4/4 y puertos alternativos.
+
+### Ejecutar contra Oracle / WSO2
+
+El backend normal no trae credenciales ni valores de conexión. Usa
+[backend/.env.example](backend/.env.example) como referencia de las variables
+`TESIS_ORACLE_*` (Oracle `TESIS_ESPE`) y `WSO2_*` (autenticación institucional), y
+selecciona el perfil `mock` (desarrollo local, `APP_ENV=local`) o `wso2` (SSO). Ver
+[backend/README.md](backend/README.md) y
+[docs/tesis/procedimiento_validacion_oracle_4c.md](docs/tesis/procedimiento_validacion_oracle_4c.md).
+
+> Los scripts auxiliares y registros históricos del laboratorio H2 aún citan rutas
+> `/tmp/opencode` de la máquina de desarrollo. Son evidencias; no afectan la ejecución
+> de la aplicación.
+
 ## Structure
 
 - `frontend/`: Angular 17 host + `modules/certificados` feature module.
@@ -41,7 +80,8 @@ The login screen is simulated. Available roles:
 - Solicitante externo (`EXTERNAL_REQUESTER`)
 
 The selected role is stored in the browser and sent to the backend as `X-Mock-Role`.
-The certificate screen is still the template screen; its demo API is inactive.
+El flujo funcional vigente se ejecuta con el laboratorio sintético o con el backend
+Oracle/WSO2 descritos arriba.
 
 ## WSO2 mode
 

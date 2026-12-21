@@ -1,0 +1,107 @@
+@if (demonstration) {
+  <p class="text-sm text-color-secondary px-2" role="note">Modo demostración · Documentos no oficiales</p>
+}
+<section class="card" [appNavigationState]="{busy: !!pending, dirty: analyst.dirty && !pending}">
+  <div class="heading">
+    <div><h1>{{ director ? 'Casos externos' : 'Mis casos asignados' }}</h1>
+      @if (allowed) { <p class="text-color-secondary">{{ director ? 'Consulta los casos y asigna su atención.' : 'Consulta e inicia la atención de los casos a tu cargo.' }}</p> }
+    </div>
+    @if (allowed) { <button pButton type="button" label="Actualizar" icon="pi pi-refresh" [loading]="busy" [disabled]="busy || !!pending" (click)="load()"></button> }
+  </div>
+  @if (!allowed) { <p>No tienes acceso a esta bandeja administrativa.</p> }
+  @if (message) { <p role="status" class="message">{{ message }}</p> }
+  @if (allowed && cases) {
+    <p>{{ cases.totalElements }} caso(s) disponibles</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Caso</th><th>Asunto y solicitante</th><th>Recepción</th><th>Estado</th><th>Analista</th><th>Detalle</th></tr></thead>
+      <tbody>@for (item of cases.content; track item.caseId) {
+        <tr><td>{{ item.caseId }}</td><td><strong>{{ item.subject || 'Sin asunto' }}</strong><br />{{ item.applicantName }}</td>
+          <td>{{ item.receivedAt | date:'dd/MM/yyyy HH:mm' }}</td><td><p-tag [value]="item.state" /></td>
+          <td>{{ item.analystName || 'Sin asignar' }}</td>
+          <td><button pButton type="button" label="Abrir" class="p-button-text" [disabled]="busy || !!pending" (click)="open(item.caseId)"></button></td></tr>
+      } @empty { <tr><td colspan="6">No hay casos disponibles para este usuario.</td></tr> }</tbody>
+    </table></div>
+    <div class="actions">
+      <button pButton type="button" label="Anterior" class="p-button-outlined" [disabled]="busy || !!pending || page === 0" (click)="paginate(-1)"></button>
+      <span>Página {{ page + 1 }}</span>
+      <button pButton type="button" label="Siguiente" class="p-button-outlined" [disabled]="busy || !!pending || (page + 1) * size >= cases.totalElements" (click)="paginate(1)"></button>
+    </div>
+  }
+</section>
+@if (allowed && detail) {
+  <section class="card" aria-labelledby="case-detail">
+    <div class="heading"><h2 id="case-detail">Caso {{ detail.caseInfo.caseId }}</h2><p-tag [value]="detail.caseInfo.state" /></div>
+    <dl class="facts">
+      <div><dt>Solicitante</dt><dd>{{ detail.caseInfo.applicantName }} · {{ detail.caseInfo.personId }}</dd></div>
+      <div><dt>Asunto</dt><dd>{{ detail.caseInfo.subject }}</dd></div>
+      <div><dt>Recepción (Sangolquí)</dt><dd>{{ detail.caseInfo.receivedAt | date:'dd/MM/yyyy HH:mm:ss' }}</dd></div>
+      <div><dt>Analista</dt><dd>{{ detail.caseInfo.analystName || 'Sin asignar' }}</dd></div>
+      <div><dt>Asignación</dt><dd>{{ detail.caseInfo.assignedAt ? (detail.caseInfo.assignedAt | date:'dd/MM/yyyy HH:mm:ss') : 'Pendiente' }}</dd></div>
+      <div><dt>Asignador</dt><dd>{{ detail.caseInfo.assignerId || 'Sin asignar' }}</dd></div>
+      <div><dt>Inicio de atención</dt><dd>{{ detail.caseInfo.startedAt ? (detail.caseInfo.startedAt | date:'dd/MM/yyyy HH:mm:ss') : 'Pendiente' }}</dd></div>
+      <div><dt>Cierre</dt><dd>{{ detail.caseInfo.closedAt ? (detail.caseInfo.closedAt | date:'dd/MM/yyyy HH:mm:ss') : 'Pendiente' }}</dd></div>
+    </dl>
+    <p class="summary">{{ detail.summary }}</p>
+    <h3>Solicitudes individuales</h3>
+    <div class="table-scroll"><table><thead><tr><th>Solicitud</th><th>Participación</th><th>Actividad</th><th>Funciones y período</th><th>Estado</th></tr></thead>
+      <tbody>@for (request of detail.requests; track request.requestId) {
+        <tr><td>{{ request.requestId }}</td><td>{{ request.participationId }}</td><td>{{ request.category }}<br />{{ request.title }}</td>
+          <td>{{ request.functions.join(', ') || 'Sin función registrada' }}<br />
+            {{ request.startDate ? (request.startDate | date:'dd/MM/yyyy') : 'Sin fecha inicial' }} —
+            {{ request.endDate ? (request.endDate | date:'dd/MM/yyyy') : 'Sin fecha final' }}</td>
+          <td><p-tag [value]="request.state" /></td></tr>
+      }</tbody></table></div>
+    @if (canClarify) {
+      @for (request of detail.requests; track request.requestId) {
+        @if (request.state === 'OBSERVADA' || request.clarification) {
+          <app-external-clarification [caseId]="detail.caseInfo.caseId" [requestId]="request.requestId"
+            [participationId]="request.participationId" [requestState]="request.state" [caseState]="detail.caseInfo.state"
+            [existing]="request.clarification" (registered)="load()" />
+        }
+      }
+    }
+    @if (canReview || canDownload) {
+      @for (request of detail.requests; track request.requestId) {
+        <app-external-request-review [caseId]="detail.caseInfo.caseId" [requestId]="request.requestId"
+          [participationId]="request.participationId" [requestState]="request.state" [caseState]="detail.caseInfo.state"
+          [canReview]="canReview" [canDownload]="canDownload" (resolved)="load()" />
+      }
+    }
+    <div class="actions">
+      @if (canAssign && (detail.caseInfo.state === 'RECIBIDO' || pending?.kind === 'assign')) {
+        <label>Analista responsable<select [formControl]="analyst"><option [ngValue]="null">Selecciona un analista</option>
+          @for (item of analysts; track item.personId) { <option [ngValue]="item.personId">{{ item.name }}</option> }
+        </select></label>
+        <button pButton type="button" [label]="pending ? 'Reintentar asignación' : 'Asignar caso'" icon="pi pi-user-plus"
+          [loading]="busy" [disabled]="busy || (!pending && !analyst.value)" (click)="assign()"></button>
+      }
+      @if (canStart && (detail.caseInfo.state === 'ASIGNADO' || pending?.kind === 'start')) {
+        <button pButton type="button" [label]="pending ? 'Reintentar inicio' : 'Iniciar atención'" icon="pi pi-play"
+          [loading]="busy" [disabled]="busy" (click)="start()"></button>
+      }
+      @if (canClose && detail.caseInfo.state === 'EN_REVISION') {
+        <button pButton type="button" [label]="pending?.kind === 'close' ? 'Reintentar cierre' : 'Cerrar caso'" icon="pi pi-check"
+           [loading]="busy" [disabled]="busy || closeClosing || (!pending && !closeReady)" (click)="requestClose()"></button>
+         @if (!closeReady) { <span class="text-color-secondary">Hay solicitudes pendientes de resolver o firmar. Actualiza después de la confirmación del director.</span> }
+      }
+    </div>
+  </section>
+}
+<p-dialog header="Cerrar caso administrativo" styleClass="certificate-dialog" [visible]="closeVisible"
+  [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
+  [closable]="!busy && !pending" [closeOnEscape]="!busy && !pending"
+  [style]="{width:'38rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
+  (visibleChange)="!$event && cancelClose()" (onHide)="closeClosing = false">
+  @if (detail) {
+    <p class="dialog-intro">Caso {{ detail.caseInfo.caseId }} · {{ detail.caseInfo.applicantName }}</p>
+    <div class="dialog-summary"><strong>{{ detail.requests.length }} solicitudes resueltas</strong><br />
+      Se conservarán las revisiones, las aclaraciones y las descargas disponibles.</div>
+    <p>El servidor comprobará otra vez que no haya solicitudes pendientes, incluidas las firmas.</p>
+    @if (message) { <p role="status">{{ message }}</p> }
+  }
+  <ng-template pTemplate="footer">
+    <button pButton label="Cancelar" class="p-button-outlined" [disabled]="busy || !!pending" (click)="cancelClose()"></button>
+    <button pButton [label]="pending ? 'Reintentar cierre' : 'Confirmar cierre'" icon="pi pi-check" [loading]="busy"
+      [disabled]="busy || (!pending && !closeReady)" (click)="close()"></button>
+  </ng-template>
+</p-dialog>

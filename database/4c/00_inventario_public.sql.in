@@ -1,0 +1,31 @@
+DECLARE
+  l_count PLS_INTEGER := 0;
+{{GUARD_DECLARATIONS}}
+BEGIN
+  verify_destination;
+  DBMS_OUTPUT.PUT_LINE('SIGI4C_PUBLIC_PDB|1920191437|{{PDB_GUID}}');
+  FOR item IN (
+    WITH {{PUBLIC_PRINCIPALS}}
+    SELECT 'ROLE|' || JSON_ARRAY(g.grantee, g.granted_role, g.admin_option, g.delegate_option,
+      g.default_role, g.common, g.inherited NULL ON NULL RETURNING VARCHAR2(4000)) AS payload
+      FROM SYS.DBA_ROLE_PRIVS g JOIN public_principals p ON p.principal = g.grantee
+    UNION ALL
+    SELECT 'SYSTEM|' || JSON_ARRAY(g.grantee, g.privilege, g.admin_option,
+      g.common, g.inherited NULL ON NULL RETURNING VARCHAR2(4000))
+      FROM SYS.DBA_SYS_PRIVS g JOIN public_principals p ON p.principal = g.grantee
+    UNION ALL
+    SELECT 'OBJECT|' || JSON_ARRAY(g.grantee, g.owner, g.table_name, g.grantor, g.privilege, g.grantable,
+      g.hierarchy, g.common, g.inherited, g.type NULL ON NULL RETURNING VARCHAR2(4000))
+      FROM SYS.DBA_TAB_PRIVS g JOIN public_principals p ON p.principal = g.grantee
+    UNION ALL
+    SELECT 'COLUMN|' || JSON_ARRAY(g.grantee, g.owner, g.table_name, g.column_name, g.grantor,
+      g.privilege, g.grantable, g.common, g.inherited NULL ON NULL RETURNING VARCHAR2(4000))
+      FROM SYS.DBA_COL_PRIVS g JOIN public_principals p ON p.principal = g.grantee
+  ) LOOP
+    DBMS_OUTPUT.PUT_LINE('SIGI4C_PUBLIC|' || item.payload);
+    l_count := l_count + 1;
+  END LOOP;
+  DBMS_OUTPUT.PUT_LINE('SIGI4C_PUBLIC_COUNT|' || TO_CHAR(l_count, 'FM9999999990'));
+  {{SUCCESS}}
+END;
+/

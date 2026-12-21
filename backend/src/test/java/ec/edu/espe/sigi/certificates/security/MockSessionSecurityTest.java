@@ -114,6 +114,30 @@ class MockSessionSecurityTest {
     }
 
     @Test
+    void shouldNotExposeReceptionOutsideH2(
+            @Autowired org.springframework.context.ApplicationContext context) throws Exception {
+        assertThat(context.getBeansOfType(
+                ec.edu.espe.sigi.certificates.core.service.reception.ReceptionService.class)).isEmpty();
+        assertThat(context.getBeansOfType(
+                ec.edu.espe.sigi.certificates.core.service.administration.AdministrativeCaseService.class)).isEmpty();
+        assertThat(context.getBeansOfType(
+                ec.edu.espe.sigi.certificates.core.service.administration.ExternalReviewService.class)).isEmpty();
+        assertThat(context.getBeansOfType(
+                ec.edu.espe.sigi.certificates.core.service.administration.ExternalCertificatePdfService.class)).isEmpty();
+        assertThat(context.getBeansOfType(
+                ec.edu.espe.sigi.certificates.core.service.administration.AdministrativeFollowupService.class)).isEmpty();
+        var mapping = context.getBean("requestMappingHandlerMapping",
+                org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping.class);
+        assertThat(mapping.getHandlerMethods().keySet().stream()
+                .flatMap(info -> info.getPatternValues().stream()))
+                .noneMatch(path -> path.startsWith("/api/v1.0/private/reception")
+                        || path.startsWith("/api/v1.0/private/administrative-cases"));
+        mvc.perform(get("/api/v1.0/private/reception/applicant")
+                .param("identification", "SYNTHETIC-EXT-1")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1.0/private/administrative-cases")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void shouldRejectUnknownAliasWithoutCreatingAnAuthenticatedSession() throws Exception {
         var form = csrf(null);
         login(form, "{\"alias\":\"unapproved\"}").andExpect(status().isUnauthorized());
@@ -518,6 +542,42 @@ class MockSessionSecurityTest {
         verifyNoMoreInteractions(internalRequests);
     }
 
+    @Test
+    void shouldFilterIssuedRequestsWithoutChangingPermissions() throws Exception {
+        var session = teacherSession();
+        var search = new InternalRequestSearch(null, 0, 1, true);
+        var requestedAt = LocalDateTime.parse("2025-02-10T12:34:56");
+        var row = new InternalRequestRow(81, 42, "EMITIDA", requestedAt,
+                new InternalRequestRow.CertificateSummary(91, "SYNTHETIC-91", requestedAt));
+        when(internalRequests.findPage(101, search)).thenReturn(List.of(row));
+        when(internalRequests.count(101, search)).thenReturn(1L);
+        mvc.perform(get(INTERNAL_REQUESTS).session(session).param("issuedOnly", "true").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("EMITIDA"))
+                .andExpect(jsonPath("$.items[0].certificate.identifier").value("SYNTHETIC-91"));
+        mvc.perform(get(ME).session(session)).andExpect(status().isOk())
+                .andExpect(content().json("{\"permissions\":[\"VIEW_OWN_CONTEXT\",\"VIEW_OWN_PARTICIPATIONS\",\"VIEW_OWN_INTERNAL_REQUESTS\"]}"));
+        verify(internalRequests).findPage(101, search);
+        verify(internalRequests).count(101, search);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"TRUE", "1", "yes", "", "EMITIDA", "false OR 1=1"})
+    void shouldRejectInvalidIssuedOnlyParameters(String value) throws Exception {
+        mvc.perform(get(INTERNAL_REQUESTS).session(teacherSession()).param("issuedOnly", value))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(internalRequests);
+    }
+
+    @Test
+    void shouldRejectDuplicateIssuedOnlyAndKeepDetailParameterFree() throws Exception {
+        var session = teacherSession();
+        mvc.perform(get(INTERNAL_REQUESTS).session(session).param("issuedOnly", "true", "false"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(INTERNAL_REQUESTS + "/81").session(session).param("issuedOnly", "true"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(internalRequests);
+    }
     @Test
     void shouldReturnAnEmptyPageAndPreserveTheNullCertificateInDetail() throws Exception {
         var session = teacherSession();

@@ -61,7 +61,8 @@ public class MeController {
             return null;
         }
         for (String key : keys) {
-            Object value = principal.getAttribute(key);
+            // Identificadores visuales: no acreditan un vinculo con PERSONA.
+            Object value = SecurityUtils.getPresentationAttribute(key);
             if (value != null && !value.toString().isBlank()) {
                 return value.toString().trim();
             }

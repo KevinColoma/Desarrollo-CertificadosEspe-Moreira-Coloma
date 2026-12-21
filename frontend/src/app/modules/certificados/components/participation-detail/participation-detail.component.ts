@@ -2,13 +2,14 @@
  * Archivo: participation-detail.component.ts. Modulo: certificados.
  * Carga una participacion al abrir el dialogo y presenta la ficha de su categoria.
  */
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Inject, Input, Output } from '@angular/core';
 import { BehaviorSubject, Observable, Subject, catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { SessionPermissions, VIEW_OWN_INTERNAL_REQUESTS } from 'src/app/core/auth/auth.types';
 import { ParticipationDetailResponseDTO } from '../../interfaces/participation-api.interface';
 import { CATEGORY_LABELS, STATUS_LABELS, formatLocalDate } from '../../models/participation-display';
 import { AccessFailure, httpStatus, participationError } from '../../models/participation-error';
 import { ParticipationService } from '../../services/participation.service';
+import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
 
 interface DetailField {
   label: string;
@@ -57,7 +58,8 @@ export class ParticipationDetailComponent {
     )),
   );
 
-  constructor(private readonly service: ParticipationService) {}
+  constructor(private readonly service: ParticipationService,
+              @Inject(TECHNICAL_PDF_PREVIEW) readonly demonstration: boolean) {}
 
   retry(): void {
     this.attempts.next();

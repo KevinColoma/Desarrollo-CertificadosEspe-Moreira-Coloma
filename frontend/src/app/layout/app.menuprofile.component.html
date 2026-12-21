@@ -1,5 +1,6 @@
 <!-- Archivo: app.menuprofile.component.html. Modulo: certificados. Que hace: perfil del usuario en el menu. Descripcion: archivo del host de desarrollo del modulo. -->
-<div class="layout-menu-profile">
+<div class="layout-menu-profile"
+    [class.profile-theme-synced]="layoutService.config().menuTheme === layoutService.config().colorScheme">
     <button class="p-link border-noround" (click)="toggleMenu()" pTooltip="Profile"
         [tooltipDisabled]="isTooltipDisabled">
         <img *ngIf="globalUser$ | async as globalUser" [src]="globalUser.urlFoto" alt="avatar"

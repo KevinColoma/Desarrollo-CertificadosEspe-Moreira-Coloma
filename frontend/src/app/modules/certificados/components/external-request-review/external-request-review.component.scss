@@ -1,0 +1,9 @@
+.review { border: 1px solid var(--surface-border); border-radius: .5rem; padding: 1.25rem; margin-top: 1rem; }
+.heading, .actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.heading { justify-content: space-between; } h3 { font-size: 1.1rem; margin: .5rem 0; }
+fieldset { border: 1px solid var(--surface-border); border-radius: .4rem; margin: 1rem 0; }
+label { display: flex; flex-direction: column; gap: .5rem; margin: 1rem 0; }
+select, textarea { font: inherit; padding: .75rem; color: var(--text-color); background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: .4rem; width: 100%; }
+select:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.history { border-left: 3px solid var(--primary-color); padding: .75rem; background: var(--surface-ground); margin: .75rem 0; }
+.history p { white-space: pre-wrap; overflow-wrap: anywhere; } small { color: var(--text-color-secondary); }

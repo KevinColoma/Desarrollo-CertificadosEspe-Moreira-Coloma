@@ -87,6 +87,52 @@
               "sourceMap": true,
               "namedChunks": true
             },
+            "sigi4c-demo": {
+              "buildOptimizer": false,
+              "optimization": false,
+              "vendorChunk": true,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "namedChunks": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/app/core/auth/mock-identities.ts",
+                  "with": "src/app/core/auth/mock-identities.demo.ts"
+                }
+              ]
+            },
+            "synthetic-pdf": {
+              "buildOptimizer": false,
+              "optimization": false,
+              "vendorChunk": true,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "namedChunks": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/app/core/auth/mock-identities.ts",
+                  "with": "src/app/core/auth/mock-identities.demo.ts"
+                },
+                {
+                  "replace": "src/app/modules/certificados/models/technical-pdf-feature.ts",
+                  "with": "src/app/modules/certificados/models/technical-pdf-feature.synthetic.ts"
+                }
+              ]
+            },
+            "sigi4c-oracle": {
+              "buildOptimizer": false,
+              "optimization": false,
+              "vendorChunk": true,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "namedChunks": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/app/core/auth/mock-identities.ts",
+                  "with": "src/app/core/auth/mock-identities.oracle.ts"
+                }
+              ]
+            },
             "wso2": {
               "buildOptimizer": false,
               "optimization": false,
@@ -119,6 +165,24 @@
             },
             "local": {
               "buildTarget": "sigi-certificados-web:build:local"
+            },
+            "sigi4c-demo": {
+              "buildTarget": "sigi-certificados-web:build:sigi4c-demo",
+              "proxyConfig": "proxy.sigi4c-demo.conf.json",
+              "host": "127.0.0.1",
+              "port": 14206
+            },
+            "synthetic-pdf": {
+              "buildTarget": "sigi-certificados-web:build:synthetic-pdf",
+              "proxyConfig": "proxy.sigi4c-demo.conf.json",
+              "host": "127.0.0.1",
+              "port": 14206
+            },
+            "sigi4c-oracle": {
+              "buildTarget": "sigi-certificados-web:build:sigi4c-oracle",
+              "proxyConfig": "proxy.sigi4c-oracle.conf.json",
+              "host": "127.0.0.1",
+              "port": 14207
             },
             "wso2": {
               "buildTarget": "sigi-certificados-web:build:wso2"

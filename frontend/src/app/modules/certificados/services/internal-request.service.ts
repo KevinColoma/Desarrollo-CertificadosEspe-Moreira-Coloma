@@ -2,7 +2,7 @@
  * Archivo: internal-request.service.ts. Modulo: certificados.
  * Consume el seguimiento y envia altas solo dentro de la sesion autorizada.
  */
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { EMPTY, Observable, Subject, defer, filter, map, takeUntil, tap, timeout } from 'rxjs';
 import { CREATE_OWN_INTERNAL_REQUEST } from 'src/app/core/auth/auth.types';
@@ -20,12 +20,25 @@ export class InternalRequestService {
   constructor(private readonly http: HttpClient, private readonly mockSession: MockSessionClient,
               private readonly auth: AuthService) {}
 
-  list(page: number, size: number, participationId?: number): Observable<InternalRequestPageResponseDTO> {
+  list(page: number, size: number, participationId?: number, issuedOnly = false): Observable<InternalRequestPageResponseDTO> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (participationId !== undefined) {
       params = params.set('participationId', participationId);
     }
+    if (issuedOnly) {
+      params = params.set('issuedOnly', true);
+    }
     return this.http.get<InternalRequestPageResponseDTO>(this.url, { params, withCredentials: true });
+  }
+
+  detail(requestId: number): Observable<InternalRequestResponseDTO> {
+    return this.http.get<InternalRequestResponseDTO>(`${this.url}/${requestId}`, { withCredentials: true });
+  }
+
+  technicalPreview(requestId: number): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.url}/${requestId}/technical-preview.pdf`, {
+      withCredentials: true, responseType: 'blob', observe: 'response',
+    }).pipe(timeout(15_000));
   }
 
   register(participationId: number, revision: number): Observable<{ request: InternalRequestResponseDTO; created: boolean }> {

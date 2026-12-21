@@ -1,0 +1,102 @@
+DECLARE
+  l_count NUMBER;
+  l_teacher_a NUMBER;
+  l_teacher_b NUMBER;
+  l_analyst NUMBER;
+  l_teacher_role NUMBER;
+  l_analyst_role NUMBER;
+  l_activity NUMBER;
+  l_project NUMBER;
+  l_new NUMBER;
+  l_distinct NUMBER;
+  l_existing NUMBER;
+  l_conflict NUMBER;
+  l_foreign NUMBER;
+  l_issued NUMBER;
+  l_race NUMBER;
+  l_race_rollback NUMBER;
+  l_rollback NUMBER;
+  l_case NUMBER;
+  l_issued_request NUMBER;
+  l_director NUMBER;
+  l_signature BLOB;
+  l_png CONSTANT RAW(69) := HEXTORAW(
+    '89504E470D0A1A0A0000000D4948445200000001000000010802000000907753DE0000000C49444154789C63606060000000040001F61738550000000049454E44AE426082');
+{{GUARD_DECLARATIONS}}
+{{FIXTURE_CHECKS}}
+
+  FUNCTION add_participation(p_owner NUMBER, p_key VARCHAR2, p_period DATE,
+                             p_project NUMBER, p_activity NUMBER) RETURN NUMBER IS
+    l_id NUMBER;
+  BEGIN
+    INSERT INTO SIGI4C_OWNER.PARTICIPACION
+      (ID_PERSONA, ID_PROYECTO, ID_ACTIVIDAD, ESTADO, OBSERVACION, FECHA_INICIO_PARTICIPACION)
+      VALUES (p_owner, p_project, p_activity, 'REGISTRADA', p_key, p_period)
+      RETURNING ID_PARTICIPACION INTO l_id;
+    RETURN l_id;
+  END;
+BEGIN
+  verify_destination;
+{{FIXTURE_EMPTY_CHECKS}}
+
+  INSERT INTO SIGI4C_OWNER.PERSONA (CEDULA, ID_DOCENTE, NOMBRES, APELLIDOS, CORREO)
+    VALUES ('LAB4C-DOC-A', 'LAB4C-A', 'Docente A', 'Ficticio', 'docente-a@example.invalid')
+    RETURNING ID_PERSONA INTO l_teacher_a;
+  INSERT INTO SIGI4C_OWNER.PERSONA (CEDULA, ID_DOCENTE, NOMBRES, APELLIDOS, CORREO)
+    VALUES ('LAB4C-DOC-B', 'LAB4C-B', 'Docente B', 'Ficticio', 'docente-b@example.invalid')
+    RETURNING ID_PERSONA INTO l_teacher_b;
+  INSERT INTO SIGI4C_OWNER.PERSONA (CEDULA, NOMBRES, APELLIDOS, CORREO)
+    VALUES ('LAB4C-ANALISTA', 'Analista', 'Ficticia', 'analista@example.invalid')
+    RETURNING ID_PERSONA INTO l_analyst;
+
+  INSERT INTO SIGI4C_OWNER.ROL (NOMBRE) VALUES ('DOCENTE') RETURNING ID_ROL INTO l_teacher_role;
+  INSERT INTO SIGI4C_OWNER.ROL (NOMBRE) VALUES ('ANALISTA') RETURNING ID_ROL INTO l_analyst_role;
+  INSERT INTO SIGI4C_OWNER.PERSONA_ROL (ID_PERSONA, ID_ROL) VALUES (l_teacher_a, l_teacher_role);
+  INSERT INTO SIGI4C_OWNER.PERSONA_ROL (ID_PERSONA, ID_ROL) VALUES (l_teacher_b, l_teacher_role);
+  INSERT INTO SIGI4C_OWNER.PERSONA_ROL (ID_PERSONA, ID_ROL) VALUES (l_analyst, l_analyst_role);
+
+  INSERT INTO SIGI4C_OWNER.PROYECTO_INVESTIGACION (CODIGO, NOMBRE, ESTADO)
+    VALUES ('LAB4C-PROYECTO', 'Proyecto ficticio 4C', 'EN_EJECUCION') RETURNING ID_PROYECTO INTO l_project;
+  INSERT INTO SIGI4C_OWNER.ACTIVIDAD_CERTIFICABLE (CATEGORIA, NOMBRE)
+    VALUES ('LIBRO', 'Libro ficticio 4C') RETURNING ID_ACTIVIDAD INTO l_activity;
+  INSERT INTO SIGI4C_OWNER.LIBRO (ID_ACTIVIDAD) VALUES (l_activity);
+
+  l_new := add_participation(l_teacher_a, 'LAB4C-NEW', NULL, NULL, l_activity);
+  l_distinct := add_participation(l_teacher_a, 'LAB4C-DISTINCT', DATE '2025-02-01', NULL, l_activity);
+  l_existing := add_participation(l_teacher_a, 'LAB4C-EXISTING', DATE '2025-01-01', l_project, NULL);
+  l_conflict := add_participation(l_teacher_a, 'LAB4C-EXTERNAL', DATE '2025-03-01', NULL, l_activity);
+  l_foreign := add_participation(l_teacher_b, 'LAB4C-FOREIGN', NULL, NULL, l_activity);
+  l_issued := add_participation(l_teacher_a, 'LAB4C-ISSUED', DATE '2025-04-01', l_project, NULL);
+  l_race := add_participation(l_teacher_a, 'LAB4C-RACE', DATE '2025-05-01', l_project, NULL);
+  l_race_rollback := add_participation(l_teacher_a, 'LAB4C-RACE-ROLLBACK', DATE '2025-06-01', l_project, NULL);
+  l_rollback := add_participation(l_teacher_a, 'LAB4C-ROLLBACK', DATE '2025-07-01', l_project, NULL);
+  INSERT INTO SIGI4C_OWNER.PARTICIPACION_FUNCION (ID_PARTICIPACION, FUNCION)
+    VALUES (l_new, 'Autor ficticio');
+
+  INSERT INTO SIGI4C_OWNER.CASO_ADMINISTRATIVO (ID_PERSONA_SOLICITANTE, FECHA_RECEPCION, ESTADO, ASUNTO)
+    VALUES (l_teacher_a, TIMESTAMP '2025-04-02 10:00:00', 'RECIBIDO', 'Caso ficticio 4C')
+    RETURNING ID_CASO INTO l_case;
+  INSERT INTO SIGI4C_OWNER.SOLICITUD_CERTIFICADO (ID_PERSONA, ID_PARTICIPACION, FECHA_SOLICITUD, ESTADO)
+    VALUES (l_teacher_a, l_existing, TIMESTAMP '2025-04-03 10:00:00.123456', 'REGISTRADA');
+  INSERT INTO SIGI4C_OWNER.SOLICITUD_CERTIFICADO
+    (ID_PERSONA, ID_PARTICIPACION, ID_CASO, FECHA_SOLICITUD, ESTADO)
+    VALUES (l_teacher_a, l_conflict, l_case, TIMESTAMP '2025-04-02 10:30:00', 'REGISTRADA');
+  INSERT INTO SIGI4C_OWNER.SOLICITUD_CERTIFICADO (ID_PERSONA, ID_PARTICIPACION, FECHA_SOLICITUD, ESTADO)
+    VALUES (l_teacher_a, l_issued, TIMESTAMP '2025-04-04 10:00:00', 'EMITIDA')
+    RETURNING ID_SOLICITUD INTO l_issued_request;
+
+  INSERT INTO SIGI4C_OWNER.DIRECTOR_FIRMANTE
+    (ID_PERSONA, CARGO, FIRMA_IMAGEN, TIPO_ARCHIVO, FECHA_INICIO_VIGENCIA,
+     FECHA_FIN_VIGENCIA, FECHA_REGISTRO, ESTADO)
+    VALUES (l_teacher_b, 'Firmante ficticio', EMPTY_BLOB(), 'image/png', DATE '2025-01-01',
+            DATE '2025-12-31', TIMESTAMP '2025-01-01 10:00:00', 'INACTIVO')
+    RETURNING ID_DIRECTOR_FIRMANTE, FIRMA_IMAGEN INTO l_director, l_signature;
+  SYS.DBMS_LOB.WRITEAPPEND(l_signature, UTL_RAW.LENGTH(l_png), l_png);
+  INSERT INTO SIGI4C_OWNER.CERTIFICADO (ID_SOLICITUD, ID_DIRECTOR_FIRMANTE, IDENTIFICADOR, FECHA_EMISION)
+    VALUES (l_issued_request, l_director, 'LAB4C-CERTIFICADO', TIMESTAMP '2025-04-04 11:00:00');
+
+  verify_fixture;
+  COMMIT;
+  {{SUCCESS}}
+END;
+/

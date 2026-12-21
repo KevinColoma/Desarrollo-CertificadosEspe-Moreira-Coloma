@@ -1,6 +1,6 @@
 <!-- Archivo: participation-detail.component.html. Modulo: certificados. Presenta el detalle y el seguimiento de solicitudes. -->
 @if (state$ | async; as state) {
-  <p-dialog header="Detalle de participación" closeAriaLabel="Cerrar detalle"
+  <p-dialog header="Detalle de participación" closeAriaLabel="Cerrar detalle" styleClass="certificate-dialog"
     [visible]="participationId !== null" [modal]="true" [draggable]="false" [resizable]="false"
     [style]="dialogStyle" [blockScroll]="true"
     (visibleChange)="!$event && close()" (onHide)="hidden.emit()">
@@ -27,7 +27,7 @@
             <div><dt>Observación</dt><dd>{{ state.detail.observation ?? 'No registrada' }}</dd></div>
           </dl>
 
-          <h3>Funciones de participación</h3>
+          <h3>Funciones desempeñadas</h3>
           <ul>
             @for (item of state.detail.functions; track $index) {
               <li>
@@ -47,7 +47,7 @@
             </dl>
             <h3>Ficha de {{ categoryLabels[state.detail.category] | lowercase }}</h3>
           } @else {
-            <h3>Proyecto de participación directa</h3>
+            <h3>Proyecto de investigación</h3>
           }
 
           @if (state.fields; as fields) {
@@ -73,8 +73,9 @@
               <p>Sin proyectos vinculados.</p>
             }
           }
+          <p class="text-sm text-color-secondary">Referencia de participación: {{ state.detail.participationId }}</p>
           @if (session; as context) {
-            @if (context.permissions.includes(requestViewPermission)) {
+            @if (context.permissions.includes(requestViewPermission) && !demonstration) {
               @for (id of [state.detail.participationId]; track id) {
                 <app-participation-request [participationId]="id" [session]="context" />
               }

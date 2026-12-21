@@ -19,7 +19,7 @@ import java.util.Optional;
 
 @Repository
 @RequiredArgsConstructor
-public class InternalRequestQueryRepository {
+public class InternalRequestQueryRepository implements InternalRequestReadRepository {
 
     private static final String OWN_INTERNAL_REQUESTS = """
             FROM TESIS_ESPE.SOLICITUD_CERTIFICADO s
@@ -36,11 +36,13 @@ public class InternalRequestQueryRepository {
             LEFT JOIN TESIS_ESPE.CERTIFICADO c ON c.id_solicitud = s.id_solicitud
             """ + SCOPE;
     private static final String PARTICIPATION_FILTER = " AND s.id_participacion = :participationId\n";
+    private static final String ISSUED_FILTER = " AND s.estado = 'EMITIDA'\n";
 
     private final EntityManager entityManager;
 
+    @Override
     public List<InternalRequestRow> findPage(long ownerId, InternalRequestSearch search) {
-        String filter = search.participationId() == null ? "" : PARTICIPATION_FILTER;
+        String filter = filters(search);
         var query = summaryQuery(SELECT_SUMMARY + filter + """
                 ORDER BY s.fecha_solicitud DESC, s.id_solicitud DESC
                 OFFSET :rowOffset ROWS FETCH NEXT :pageSize ROWS ONLY
@@ -51,8 +53,9 @@ public class InternalRequestQueryRepository {
         return query.getResultList().stream().map(InternalRequestQueryRepository::row).toList();
     }
 
+    @Override
     public long count(long ownerId, InternalRequestSearch search) {
-        String filter = search.participationId() == null ? "" : PARTICIPATION_FILTER;
+        String filter = filters(search);
         var query = session().createNativeQuery("SELECT COUNT(*) AS total_count\n" + OWN_INTERNAL_REQUESTS + SCOPE
                 + filter, Tuple.class);
         query.addScalar("total_count", Long.class);
@@ -60,6 +63,7 @@ public class InternalRequestQueryRepository {
         return query.getSingleResult().get("total_count", Long.class);
     }
 
+    @Override
     public Optional<InternalRequestRow> findDetail(long ownerId, long requestId) {
         var query = summaryQuery(SELECT_SUMMARY + " AND s.id_solicitud = :requestId");
         query.setParameter("ownerId", ownerId);
@@ -80,6 +84,11 @@ public class InternalRequestQueryRepository {
 
     private Session session() {
         return entityManager.unwrap(Session.class);
+    }
+
+    private static String filters(InternalRequestSearch search) {
+        return (search.participationId() == null ? "" : PARTICIPATION_FILTER)
+                + (search.issuedOnly() ? ISSUED_FILTER : "");
     }
 
     private static void bindScope(NativeQuery<?> query, long ownerId, Long participationId) {

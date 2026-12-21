@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Set;
 
 import static ec.edu.espe.sigi.certificates.core.controller.ReadRequestParameters.oracleId;
+import static ec.edu.espe.sigi.certificates.core.controller.ReadRequestParameters.invalid;
 import static ec.edu.espe.sigi.certificates.core.controller.ReadRequestParameters.page;
 import static ec.edu.espe.sigi.certificates.core.controller.ReadRequestParameters.size;
 import static ec.edu.espe.sigi.certificates.core.controller.ReadRequestParameters.validateParameters;
@@ -42,7 +43,7 @@ import static ec.edu.espe.sigi.certificates.core.controller.ReadRequestParameter
 @RequestMapping(ApiConstants.OWN_CERTIFICATE_REQUESTS)
 public class InternalRequestQueryController {
 
-    private static final Set<String> LIST_PARAMETERS = Set.of("participationId", "page", "size");
+    private static final Set<String> LIST_PARAMETERS = Set.of("participationId", "page", "size", "issuedOnly");
 
     private final InternalRequestQueryService service;
 
@@ -51,7 +52,12 @@ public class InternalRequestQueryController {
         validateParameters(parameters, LIST_PARAMETERS);
         String filter = parameters.getFirst("participationId");
         Long participationId = filter == null ? null : oracleId(filter, "participationId");
-        var search = new InternalRequestSearch(participationId, page(parameters), size(parameters));
+        String issuedOnly = parameters.getFirst("issuedOnly");
+        if (issuedOnly != null && !issuedOnly.equals("true") && !issuedOnly.equals("false")) {
+            throw invalid("issuedOnly");
+        }
+        var search = new InternalRequestSearch(participationId, page(parameters), size(parameters),
+                "true".equals(issuedOnly));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(search));
     }
 

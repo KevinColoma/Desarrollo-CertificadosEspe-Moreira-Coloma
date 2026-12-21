@@ -1,0 +1,64 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+{{STORAGE_CHECKS}}
+{{PUBLIC_CHECKS}}
+{{REVOKE_DEFAULT_INHERIT}}
+BEGIN
+  verify_destination;
+  verify_storage;
+  verify_public_access;
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS WHERE username = 'SIGI4C_IDENTITY';
+  require(l_count = 0, 'Identity owner already exists: inspect before continuing');
+  EXECUTE IMMEDIATE 'CREATE USER SIGI4C_IDENTITY NO AUTHENTICATION ACCOUNT LOCK';
+  revoke_default_inherit('SIGI4C_IDENTITY');
+  EXECUTE IMMEDIATE 'GRANT SELECT ON SYS.V_$PDBS TO SIGI4C_IDENTITY';
+
+  -- La funcion lee el diccionario con derechos del definidor. La vista solo depende
+  -- de objetos propios, sin exigir capacidad de delegar acceso a la vista fija.
+  EXECUTE IMMEDIATE q'~CREATE TYPE SIGI4C_IDENTITY.PDB_IDENTITY_ROW AS OBJECT (
+    con_id NUMBER, pdb_name VARCHAR2(128), pdb_dbid NUMBER, pdb_guid VARCHAR2(32), open_mode VARCHAR2(20)
+  )~';
+  EXECUTE IMMEDIATE q'~CREATE TYPE SIGI4C_IDENTITY.PDB_IDENTITY_ROWS AS TABLE OF
+    SIGI4C_IDENTITY.PDB_IDENTITY_ROW~';
+  EXECUTE IMMEDIATE q'~CREATE FUNCTION SIGI4C_IDENTITY.CURRENT_PDB_IDENTITY
+    RETURN SIGI4C_IDENTITY.PDB_IDENTITY_ROWS AUTHID DEFINER AS
+    l_row SIGI4C_IDENTITY.PDB_IDENTITY_ROW;
+  BEGIN
+    SELECT SIGI4C_IDENTITY.PDB_IDENTITY_ROW(con_id, name, dbid, RAWTOHEX(guid), open_mode)
+      INTO l_row FROM SYS.V_$PDBS
+      WHERE con_id = TO_NUMBER(SYS_CONTEXT('USERENV', 'CON_ID'))
+        AND name = SYS_CONTEXT('USERENV', 'CON_NAME');
+    RETURN SIGI4C_IDENTITY.PDB_IDENTITY_ROWS(l_row);
+  END;~';
+  EXECUTE IMMEDIATE q'~CREATE VIEW SIGI4C_IDENTITY.SIGI4C_DESTINATION AS
+    SELECT p.con_id, p.pdb_name, p.pdb_dbid, p.pdb_guid, p.open_mode
+    FROM TABLE(SIGI4C_IDENTITY.CURRENT_PDB_IDENTITY()) p
+    WITH READ ONLY~';
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_OBJECTS
+    WHERE owner = 'SIGI4C_IDENTITY' AND status = 'VALID' AND sharing = 'NONE'
+      AND ((object_name = 'SIGI4C_DESTINATION' AND object_type = 'VIEW')
+        OR (object_name = 'CURRENT_PDB_IDENTITY' AND object_type = 'FUNCTION')
+        OR (object_name IN ('PDB_IDENTITY_ROW', 'PDB_IDENTITY_ROWS') AND object_type = 'TYPE'));
+  require(l_count = 4, 'Identity objects are invalid or shared');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_DEPENDENCIES
+    WHERE owner = 'SIGI4C_IDENTITY' AND name = 'CURRENT_PDB_IDENTITY' AND type = 'FUNCTION'
+      AND referenced_owner = 'SYS' AND referenced_name = 'V_$PDBS' AND referenced_link_name IS NULL;
+  require(l_count = 1, 'Identity function does not depend on the expected fixed view');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_DEPENDENCIES
+    WHERE owner = 'SIGI4C_IDENTITY' AND name = 'SIGI4C_DESTINATION' AND type = 'VIEW'
+      AND referenced_owner = 'SIGI4C_IDENTITY' AND referenced_name = 'CURRENT_PDB_IDENTITY'
+      AND referenced_link_name IS NULL;
+  require(l_count = 1, 'Identity view does not use the local function');
+  EXECUTE IMMEDIATE q'~SELECT COUNT(*) FROM SIGI4C_IDENTITY.SIGI4C_DESTINATION
+    WHERE pdb_name = 'SIGI4C' AND pdb_dbid = 1920191437 AND pdb_guid = :expected
+      AND open_mode = 'READ WRITE' AND con_id = TO_NUMBER(SYS_CONTEXT('USERENV', 'CON_ID'))~'
+    INTO l_count USING '{{PDB_GUID}}';
+  require(l_count = 1, 'Identity view did not resolve the approved PDB');
+  EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM SIGI4C_IDENTITY.SIGI4C_DESTINATION' INTO l_count;
+  require(l_count = 1, 'Identity view returned more than one row');
+  verify_public_access;
+  {{SUCCESS}}
+END;
+/

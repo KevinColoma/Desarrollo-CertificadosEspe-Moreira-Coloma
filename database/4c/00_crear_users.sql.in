@@ -1,0 +1,25 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+{{STORAGE_CHECKS}}
+BEGIN
+  verify_destination;
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_TABLESPACES WHERE tablespace_name = 'USERS';
+  require(l_count = 0, 'USERS already exists; inspect it instead of creating or modifying it');
+  verify_securefiles;
+  SELECT COUNT(*) INTO l_count FROM SYS.V_$DATAFILE
+    WHERE name = '/opt/oracle/oradata/XE/SIGI4C/users01.dbf';
+  require(l_count = 0, 'The target file is already registered as a datafile');
+  SELECT COUNT(*) INTO l_count FROM SYS.V_$TEMPFILE
+    WHERE name = '/opt/oracle/oradata/XE/SIGI4C/users01.dbf';
+  require(l_count = 0, 'The target file is already registered as a tempfile');
+
+  -- El DBA debe acreditar por separado la ruta real y la ausencia del fichero en el host.
+  EXECUTE IMMEDIATE q'~CREATE TABLESPACE USERS
+    DATAFILE '/opt/oracle/oradata/XE/SIGI4C/users01.dbf'
+    SIZE 32M AUTOEXTEND ON NEXT 8M MAXSIZE 96M
+    EXTENT MANAGEMENT LOCAL AUTOALLOCATE SEGMENT SPACE MANAGEMENT AUTO~';
+  verify_storage;
+  {{SUCCESS}}
+END;
+/

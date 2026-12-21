@@ -1,0 +1,67 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+
+  PROCEDURE verify_constraint(p_table VARCHAR2, p_name VARCHAR2, p_type VARCHAR2,
+                              p_columns VARCHAR2 DEFAULT NULL, p_parent VARCHAR2 DEFAULT NULL,
+                              p_parent_columns VARCHAR2 DEFAULT NULL) IS
+    l_matches NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO l_matches FROM USER_CONSTRAINTS c
+      WHERE c.table_name = p_table AND c.constraint_name = p_name AND c.constraint_type = p_type
+        AND c.status = 'ENABLED' AND c.validated = 'VALIDATED' AND c.deferrable = 'NOT DEFERRABLE'
+        AND (p_columns IS NULL OR p_columns = (SELECT LISTAGG(column_name, ',') WITHIN GROUP (ORDER BY position)
+                                                FROM USER_CONS_COLUMNS WHERE constraint_name = p_name))
+        AND (p_parent IS NULL OR (c.r_owner = 'SIGI4C_OWNER' AND c.delete_rule = 'NO ACTION'
+          AND EXISTS (SELECT 1 FROM USER_CONSTRAINTS r
+                      WHERE r.constraint_name = c.r_constraint_name AND r.table_name = p_parent
+                        AND r.constraint_type IN ('P', 'U'))
+          AND p_parent_columns = (SELECT LISTAGG(column_name, ',') WITHIN GROUP (ORDER BY position)
+                                   FROM USER_CONS_COLUMNS WHERE constraint_name = c.r_constraint_name)));
+    require(l_matches = 1, 'Constraint mismatch: ' || p_name);
+  END;
+
+  PROCEDURE verify_identity(p_table VARCHAR2, p_column VARCHAR2) IS
+    l_matches NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO l_matches FROM USER_TAB_IDENTITY_COLS i
+      JOIN USER_TAB_COLUMNS c ON c.table_name = i.table_name AND c.column_name = i.column_name
+      WHERE i.table_name = p_table AND i.column_name = p_column AND i.generation_type = 'BY DEFAULT'
+        AND c.data_type = 'NUMBER' AND c.data_precision = 10 AND c.data_scale = 0 AND c.nullable = 'N';
+    require(l_matches = 1, 'Identity mismatch: ' || p_table || '.' || p_column);
+  END;
+BEGIN
+  verify_destination;
+  SELECT COUNT(*) INTO l_count FROM USER_TABLES;
+  require(l_count = 17, 'Expected exactly 17 V2 tables');
+  SELECT COUNT(*) INTO l_count FROM USER_TABLES WHERE tablespace_name = 'USERS';
+  require(l_count = 17, 'Unexpected table tablespace');
+  SELECT COUNT(*) INTO l_count FROM USER_TAB_IDENTITY_COLS;
+  require(l_count = 14, 'Expected exactly 14 identity columns');
+  SELECT COUNT(*) INTO l_count FROM USER_CONSTRAINTS WHERE constraint_type IN ('P', 'U', 'R');
+  require(l_count = 54, 'Unexpected number of primary, unique or foreign keys');
+{{SCHEMA_ASSERTIONS}}
+  SELECT COUNT(*) INTO l_count FROM USER_CONSTRAINTS
+    WHERE constraint_name = 'UQ_SOL_PERSONA_PART' AND index_owner = 'SIGI4C_OWNER'
+      AND index_name = 'UQ_SOL_PERSONA_PART';
+  require(l_count = 1, 'Pair-uniqueness backing index has an unexpected identity');
+  SELECT COUNT(*) INTO l_count FROM USER_INDEXES
+    WHERE status = 'VALID'
+      AND ((index_name = 'UX_DIR_UNICO_ACTIVO' AND table_name = 'DIRECTOR_FIRMANTE'
+            AND uniqueness = 'UNIQUE' AND index_type LIKE 'FUNCTION-BASED%')
+           OR (index_name = 'IX_CERT_DIRECTOR' AND table_name = 'CERTIFICADO'));
+  require(l_count = 2, 'Explicit V2 index mismatch');
+  SELECT COUNT(*) INTO l_count FROM USER_INDEXES WHERE status <> 'VALID' OR tablespace_name <> 'USERS';
+  require(l_count = 0, 'Invalid index or unexpected index tablespace');
+  SELECT COUNT(*) INTO l_count FROM USER_LOBS
+    WHERE securefile = 'YES' AND tablespace_name = 'USERS'
+      AND ((table_name = 'DIRECTOR_FIRMANTE' AND column_name = 'FIRMA_IMAGEN')
+           OR (table_name = 'ACTIVIDAD_CERTIFICABLE' AND column_name = 'DESCRIPCION'));
+  require(l_count = 2, 'SecureFile mismatch');
+  SELECT COUNT(*) INTO l_count FROM USER_TAB_COLUMNS WHERE table_name = 'SOLICITUD_CERTIFICADO'
+    AND ((column_name = 'FECHA_SOLICITUD' AND data_type = 'TIMESTAMP(6)' AND nullable = 'N')
+         OR (column_name IN ('ID_CASO', 'OBSERVACION') AND nullable = 'Y'));
+  require(l_count = 3, 'Request timestamp or nullability mismatch');
+  {{SUCCESS}}
+END;
+/

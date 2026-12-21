@@ -4,6 +4,7 @@
     "scripts": {
         "ng": "ng",
         "start": "ng serve",
+        "start:4c-demo": "ng serve --configuration sigi4c-demo",
         "build": "ng build",
         "watch": "ng build --watch --configuration development",
         "test": "ng test",

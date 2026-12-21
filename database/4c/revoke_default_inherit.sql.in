@@ -1,0 +1,13 @@
+  PROCEDURE revoke_default_inherit(p_new_user VARCHAR2) IS
+    l_count NUMBER;
+  BEGIN
+    require(p_new_user IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG'),
+      'Unexpected new user for default grant removal');
+    SELECT COUNT(*) INTO l_count FROM SYS.DBA_TAB_PRIVS
+      WHERE grantee = 'PUBLIC' AND type = 'USER' AND table_name = p_new_user
+        AND privilege = 'INHERIT PRIVILEGES' AND common = 'NO' AND inherited = 'NO';
+    -- Se llama solo inmediatamente despues de crear el usuario local.
+    IF l_count > 0 THEN
+      EXECUTE IMMEDIATE 'REVOKE INHERIT PRIVILEGES ON USER ' || p_new_user || ' FROM PUBLIC';
+    END IF;
+  END;

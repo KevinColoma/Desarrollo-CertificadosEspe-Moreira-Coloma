@@ -1,0 +1,85 @@
+DECLARE
+  l_count NUMBER;
+{{GUARD_DECLARATIONS}}
+{{PUBLIC_CHECKS}}
+BEGIN
+  verify_destination;
+  verify_public_access;
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username IN ('SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG')
+      AND common = 'NO' AND account_status = 'LOCKED' AND default_tablespace = 'USERS'
+      AND ((username = 'SIGI4C_OWNER' AND authentication_type = 'PASSWORD')
+        OR (username IN ('SIGI4C_RO', 'SIGI4C_REG') AND authentication_type = 'NONE'));
+  require(l_count = 3, 'Expected three local locked accounts and no runtime credentials');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_USERS
+    WHERE username = 'SIGI4C_IDENTITY' AND common = 'NO'
+      AND account_status = 'LOCKED' AND authentication_type = 'NONE';
+  require(l_count = 1, 'Expected a local locked identity owner without credentials');
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_SYS_PRIVS
+    WHERE grantee IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG');
+  require(l_count = 7, 'Unexpected system privilege count');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_SYS_PRIVS
+    WHERE admin_option = 'NO' AND common = 'NO' AND inherited = 'NO'
+      AND ((grantee = 'SIGI4C_OWNER'
+            AND privilege IN ('CREATE SESSION', 'CREATE TABLE', 'CREATE VIEW', 'CREATE PROCEDURE', 'CREATE SEQUENCE'))
+           OR (grantee IN ('SIGI4C_RO', 'SIGI4C_REG') AND privilege = 'CREATE SESSION'));
+  require(l_count = 7, 'System privileges differ from the approved matrix');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_ROLE_PRIVS
+    WHERE grantee IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG');
+  require(l_count = 0, 'Direct role grants are forbidden for laboratory accounts');
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_TAB_PRIVS
+    WHERE grantee IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG');
+  require(l_count = {{OBJECT_GRANT_COUNT}}, 'Unexpected object privilege count');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_TAB_PRIVS
+    WHERE grantable = 'NO' AND common = 'NO' AND inherited = 'NO'
+      AND ({{OBJECT_GRANT_FILTER}});
+  require(l_count = {{OBJECT_GRANT_COUNT}}, 'Object privileges differ from the approved matrix');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_COL_PRIVS
+    WHERE grantee IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG');
+  require(l_count = 0, 'Column grants are forbidden for these accounts');
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_DB_LINKS
+    WHERE owner IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG', 'PUBLIC');
+  require(l_count = 0, 'Database links require separate analysis');
+  SELECT COUNT(*) INTO l_count FROM SYS.PROXY_USERS
+    WHERE proxy IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG')
+       OR client IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG');
+  require(l_count = 0, 'Unexpected proxy authentication');
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_TS_QUOTAS
+    WHERE username IN ('SIGI4C_IDENTITY', 'SIGI4C_OWNER', 'SIGI4C_RO', 'SIGI4C_REG') AND max_bytes <> 0;
+  require(l_count = 1, 'Only the owner may hold a positive quota');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_TS_QUOTAS
+    WHERE username = 'SIGI4C_OWNER' AND tablespace_name = 'USERS' AND max_bytes = 67108864;
+  require(l_count = 1, 'Unexpected owner quota');
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_OBJECTS
+    WHERE status <> 'VALID' AND owner IN ('SIGI4C_OWNER', 'SIGI4C_IDENTITY');
+  require(l_count = 0, 'Invalid laboratory object');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_PROCEDURES
+    WHERE owner = 'SIGI4C_OWNER' AND object_name = 'REGISTRAR_INTERNA'
+      AND object_type = 'PROCEDURE' AND authid = 'DEFINER';
+  require(l_count = 1, 'Unexpected registration procedure rights');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_ARGUMENTS
+    WHERE owner = 'SIGI4C_OWNER' AND object_name = 'REGISTRAR_INTERNA';
+  require(l_count = 2, 'Registration procedure must accept exactly two inputs');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_ARGUMENTS
+    WHERE owner = 'SIGI4C_OWNER' AND object_name = 'REGISTRAR_INTERNA'
+      AND in_out = 'IN' AND data_type = 'NUMBER'
+      AND ((position = 1 AND argument_name = 'P_PERSONA')
+           OR (position = 2 AND argument_name = 'P_PARTICIPACION'));
+  require(l_count = 2, 'Registration procedure argument mismatch');
+
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_OBJECTS
+    WHERE owner = 'SIGI4C_IDENTITY' AND object_name = 'SIGI4C_DESTINATION'
+      AND object_type = 'VIEW' AND status = 'VALID' AND sharing = 'NONE';
+  require(l_count = 1, 'Identity view is not a valid local object');
+  SELECT COUNT(*) INTO l_count FROM SYS.DBA_DEPENDENCIES
+    WHERE owner = 'SIGI4C_IDENTITY' AND name = 'CURRENT_PDB_IDENTITY' AND type = 'FUNCTION'
+      AND referenced_owner = 'SYS' AND referenced_name = 'V_$PDBS' AND referenced_link_name IS NULL;
+  require(l_count = 1, 'Identity function does not depend on the expected fixed view');
+  {{SUCCESS}}
+END;
+/

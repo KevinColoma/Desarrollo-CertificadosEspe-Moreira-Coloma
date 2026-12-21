@@ -41,13 +41,13 @@ public final class SecurityUtils {
             return getUsername();
         }
 
-        String name = attribute(principal, "name", "display_name", "displayName", "preferred_username");
+        String name = presentationAttribute("name", "display_name", "displayName", "preferred_username");
         if (name != null) {
             return name;
         }
 
-        String givenName = attribute(principal, "given_name");
-        String familyName = attribute(principal, "family_name");
+        String givenName = presentationAttribute("given_name");
+        String familyName = presentationAttribute("family_name");
         if (givenName != null || familyName != null) {
             return ((givenName != null ? givenName : "") + " "
                     + (familyName != null ? familyName : "")).trim();
@@ -58,7 +58,26 @@ public final class SecurityUtils {
 
     public static String getEmail() {
         OAuth2AuthenticatedPrincipal principal = getPrincipal();
-        return principal != null ? attribute(principal, "email", "mail", "correo") : null;
+        return principal != null ? presentationAttribute("email", "mail", "correo") : null;
+    }
+
+    /** Solo presentacion; no usar para resolver titulares ni permisos. */
+    public static Object getPresentationAttribute(String key) {
+        var principal = getPrincipal();
+        if (principal instanceof Wso2AuthenticatedPrincipal wso2) {
+            return wso2.getPresentationAttribute(key);
+        }
+        return principal == null ? null : principal.getAttribute(key);
+    }
+
+    private static String presentationAttribute(String... keys) {
+        for (String key : keys) {
+            Object value = getPresentationAttribute(key);
+            if (value != null && !value.toString().isBlank()) {
+                return value.toString().trim();
+            }
+        }
+        return null;
     }
 
     public static List<String> getRoles() {

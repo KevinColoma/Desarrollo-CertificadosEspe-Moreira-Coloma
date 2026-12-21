@@ -12,6 +12,17 @@
 .topbar-profile-toggle {
     display: none;
 }
+.mobile-notifications { display: none; }
+
+/* Sin interpolar colores; se conservan foco, ripple y controles responsive. */
+.topbar-profile,
+.topbar-profile-roles,
+.topbar-profile-toggle,
+.topbar-logout,
+.topbar-profile .pi,
+.topbar-logout .pi {
+    transition-property: none;
+}
 
 .topbar-espe-light {
     .topbar-profile,
@@ -28,7 +39,21 @@
     }
 }
 
+/* Evita el color intermedio al retirar topbar-espe-light antes de cargar el CSS.
+   light-dark sigue el color-scheme de la hoja cargada, sin cambiar la paleta. */
+:host-context(.layout-topbar-green) {
+    .topbar-profile,
+    .topbar-logout {
+        color: light-dark(var(--topbar-item-text-color), var(--text-color));
+    }
+    .topbar-profile-roles {
+        color: light-dark(var(--topbar-item-text-color), var(--text-color-secondary));
+    }
+}
+
 @media screen and (max-width: 991px) {
+    .desktop-notifications { display: none; }
+    .mobile-notifications { display: inline-flex; }
     .topbar-espe-light .topbar-profile-toggle {
         display: inline-flex;
         align-items: center;

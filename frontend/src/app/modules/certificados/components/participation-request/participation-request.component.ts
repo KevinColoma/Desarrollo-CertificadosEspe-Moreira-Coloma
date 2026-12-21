@@ -2,7 +2,7 @@
  * Archivo: participation-request.component.ts. Modulo: certificados.
  * Consulta el seguimiento de la participacion y confirma el alta cuando esta habilitada.
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Inject, Input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { CREATE_OWN_INTERNAL_REQUEST, SessionPermissions } from 'src/app/core/auth/auth.types';
@@ -11,6 +11,7 @@ import { InternalRequestResponseDTO } from '../../interfaces/internal-request-ap
 import { registrationError, REQUEST_STATUS_LABELS, requestQueryError } from '../../models/internal-request-display';
 import { httpStatus } from '../../models/participation-error';
 import { InternalRequestService } from '../../services/internal-request.service';
+import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
 
 @Component({
   selector: 'app-participation-request',
@@ -31,7 +32,8 @@ export class ParticipationRequestComponent implements OnInit {
   readonly notice = signal('');
 
   constructor(private readonly requests: InternalRequestService, private readonly auth: AuthService,
-              private readonly destroyRef: DestroyRef) {}
+              private readonly destroyRef: DestroyRef,
+              @Inject(TECHNICAL_PDF_PREVIEW) readonly syntheticEmission: boolean) {}
 
   get canRegister(): boolean {
     return this.auth.isMockMode() && this.session.permissions.includes(CREATE_OWN_INTERNAL_REQUEST);
@@ -82,7 +84,8 @@ export class ParticipationRequestComponent implements OnInit {
     ).subscribe({
       next: ({ request, created }) => {
         this.request.set(request);
-        this.notice.set(created ? 'Solicitud registrada en el entorno de prueba.' : 'La solicitud ya estaba registrada.');
+        this.notice.set(!created ? 'La solicitud ya estaba registrada.'
+          : request.status === 'EMITIDA' ? 'Solicitud registrada. Certificado emitido.' : 'Solicitud registrada.');
       },
       error: (error: unknown) => {
         if (httpStatus(error) === 401) {

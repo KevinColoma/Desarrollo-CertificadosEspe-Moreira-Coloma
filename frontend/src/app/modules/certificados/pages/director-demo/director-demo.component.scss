@@ -1,0 +1,24 @@
+/* Archivo: director-demo.component.scss. Modulo: certificados. Panel responsive con grafico accesible sin dependencias. */
+.heading, .actions { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin: 1.5rem 0; }
+.kpis article { border: 1px solid var(--surface-border); border-radius: 12px; padding: 1.5rem; display: flex; flex-direction: column; gap: .75rem; }
+.kpis strong { font-size: 2.5rem; color: var(--primary-color); }
+.kpis small { color: var(--text-color-secondary); }
+.department-chart { border: 1px solid var(--surface-border); border-radius: 12px; padding: 1.5rem; }
+.department-distribution { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 1.4fr); align-items: center; gap: 2rem; margin-top: 1.5rem; }
+.department-doughnut { display: block; width: min(100%, 21rem); justify-self: center; }
+.doughnut-total { fill: var(--text-color); font-size: 18px; font-weight: 700; }
+.doughnut-caption { fill: var(--text-color-secondary); font-size: 6px; }
+.department-legend { list-style: none; padding: 0; margin: 0; min-width: 0; }
+.department-legend li { display: grid; grid-template-columns: .8rem minmax(0, 1fr) auto; gap: .85rem; align-items: center; padding: 1rem 0; }
+.department-legend li + li { border-top: 1px solid var(--surface-border); }
+.department-swatch { width: .8rem; height: .8rem; border-radius: 50%; }
+.department-name { overflow-wrap: anywhere; line-height: 1.5; }
+.department-figures { display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; white-space: nowrap; }
+// Sin animacion del trazado ni interpolacion de colores al cambiar la hoja del tema.
+.department-doughnut, .department-doughnut *, .department-legend, .department-legend * { transition: none; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--surface-border); vertical-align: top; }
+th { background: var(--surface-50); }
+@media(max-width: 640px) { .kpis { grid-template-columns: 1fr; } .department-distribution { grid-template-columns: 1fr; gap: 1rem; } }

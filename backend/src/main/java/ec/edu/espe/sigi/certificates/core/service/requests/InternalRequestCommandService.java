@@ -27,14 +27,24 @@ public class InternalRequestCommandService {
     private final InternalRequestMapper mapper;
     private final TransactionTemplate registration;
     private final TransactionTemplate recovery;
+    private final RegistrationContinuation continuation;
 
     public InternalRequestCommandService(InternalRequestCommandRepository repository, OwnResourceAccess access,
-                                         InternalRequestMapper mapper, PlatformTransactionManager transactionManager) {
+                                          InternalRequestMapper mapper, PlatformTransactionManager transactionManager) {
+        this(repository, access, mapper, transactionManager, (owner, participation) -> {});
+    }
+
+    // Continuacion transaccional opt-in: hoy solo el laboratorio H2 ensambla una.
+    // Los ensamblajes Oracle conservan el constructor anterior, sin emision implicita.
+    public InternalRequestCommandService(InternalRequestCommandRepository repository, OwnResourceAccess access,
+                                         InternalRequestMapper mapper, PlatformTransactionManager transactionManager,
+                                         RegistrationContinuation continuation) {
         this.repository = repository;
         this.access = access;
         this.mapper = mapper;
         registration = transaction(transactionManager, false);
         recovery = transaction(transactionManager, true);
+        this.continuation = java.util.Objects.requireNonNull(continuation, "continuation");
     }
 
     public Result register(long participationId) {
@@ -48,6 +58,7 @@ public class InternalRequestCommandService {
                 }
 
                 repository.insertRegistered(ownerId, participationId);
+                continuation.afterNewRegistration(ownerId, participationId);
                 return result(requirePrior(ownerId, participationId), true);
             });
         } catch (DuplicateRequestPairException duplicate) {
@@ -86,5 +97,10 @@ public class InternalRequestCommandService {
     }
 
     public record Result(InternalRequestResponseDTO request, boolean created) {
+    }
+
+    @FunctionalInterface
+    public interface RegistrationContinuation {
+        void afterNewRegistration(long ownerId, long participationId);
     }
 }

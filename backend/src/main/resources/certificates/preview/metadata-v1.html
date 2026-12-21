@@ -1,0 +1,45 @@
+<!-- Archivo: metadata-v1.html. Modulo: certificados. Vista tecnica imprimible, no plantilla institucional aprobada. -->
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Vista técnica de metadatos — sin validez institucional</title>
+  <style>
+    @page { size: A4; margin: 20mm; }
+    body { font: 12pt TechnicalSans, sans-serif; color: #222; line-height: 1.5; margin: 0; }
+    main, footer { display: block; }
+    h1 { font-size: 20pt; }
+    .notice { border: 2px solid #444; padding: 12pt; font-weight: bold; }
+    .watermark { position: fixed; bottom: 0; width: 100%; font-size: 10pt; text-align: center; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 20pt 0; }
+    th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #ccc; padding: 8pt; overflow-wrap: anywhere; }
+    th { width: 38%; }
+    tr { break-inside: avoid; }
+  </style>
+</head>
+<body>
+  <main data-template-version="metadata-v1">
+    <p class="notice">VISTA TÉCNICA — SIN VALIDEZ INSTITUCIONAL</p>
+    <h1>Metadatos de certificado registrado</h1>
+    <p>Esta vista no sustituye al certificado institucional. No acredita participación,
+      no contiene firma y no realiza una nueva emisión.</p>
+    <table aria-label="Metadatos de certificado emitido">
+      <tbody>
+        <tr><th scope="row">Solicitud</th><td>{{requestId}}</td></tr>
+        <tr><th scope="row">Participación</th><td>{{participationId}}</td></tr>
+        <tr><th scope="row">N.º de certificado</th><td>{{certificateId}}</td></tr>
+        <tr><th scope="row">Identificador</th><td>{{identifier}}</td></tr>
+        <tr><th scope="row">Fecha de solicitud</th><td>{{requestedAt}}</td></tr>
+        <tr><th scope="row">Fecha de emisión registrada</th><td>{{issuedAt}}</td></tr>
+      </tbody>
+    </table>
+    <p>Las fechas conservan su desplazamiento horario de origen. No se añaden
+      datos de destinatario, actividad, director ni una firma a partir de estos metadatos.</p>
+    <p>El contenido y diseño institucionales y la lectura de la versión histórica
+      del firmante siguen pendientes. No hay firma electrónica criptográfica.</p>
+  </main>
+  <footer class="watermark">SIN VALIDEZ INSTITUCIONAL · Vista técnica metadata-v1 · Sin firma</footer>
+</body>
+</html>

@@ -58,7 +58,7 @@ describe('ParticipationDetailComponent', () => {
           startDate: '2024-05-10T14:05:09', endDate: null, settlementDate: null, statusObservation: 'En revisión',
         },
       },
-      expected: ['Proyecto de participación directa', 'P-60', 'EN_EJECUCION', '10/05/2024 14:05:09', 'En revisión'],
+      expected: ['Proyecto de investigación', 'P-60', 'EN_EJECUCION', '10/05/2024 14:05:09', 'En revisión'],
     },
     {
       detail: { ...common, category: 'LIBRO', directProject: null, activity: {

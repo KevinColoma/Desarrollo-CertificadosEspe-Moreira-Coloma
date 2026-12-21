@@ -3,6 +3,7 @@
  * Comprueba el perfil visible y el cierre de sesion desde el layout de SIGI.
  */
 import { CommonModule } from '@angular/common';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -12,6 +13,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { AuthService } from '../core/service/auth.service';
 import { AppTopbarComponent } from './app.topbar.component';
 import { ColorScheme, LayoutService } from './service/app.layout.service';
+import { NotificationBellModule } from '../modules/certificados/components/notification-bell/notification-bell.module';
 
 describe('AppTopbarComponent', () => {
   let fixture: ComponentFixture<AppTopbarComponent>;
@@ -27,7 +29,7 @@ describe('AppTopbarComponent', () => {
     state = { topbarMenuActive: false };
     await TestBed.configureTestingModule({
       declarations: [AppTopbarComponent],
-      imports: [CommonModule, RippleModule, TooltipModule],
+      imports: [CommonModule, HttpClientTestingModule, RippleModule, TooltipModule, NotificationBellModule],
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: {
@@ -48,6 +50,7 @@ describe('AppTopbarComponent', () => {
     fixture = TestBed.createComponent(AppTopbarComponent);
     const host: HTMLElement = fixture.nativeElement;
     host.classList.add('layout-topbar-green');
+    host.style.colorScheme = 'light';
     host.style.setProperty('--text-color', '#212529');
     host.style.setProperty('--text-color-secondary', '#6c757d');
     fixture.detectChanges();
@@ -83,6 +86,11 @@ describe('AppTopbarComponent', () => {
     expect(parseFloat(getComputedStyle(name).fontSize)).toBeGreaterThan(parseFloat(getComputedStyle(roles).fontSize));
 
     config.update(value => ({ ...value, colorScheme: 'dark' }));
+    fixture.detectChanges();
+    // El estado cambia antes de que termine de cargar la hoja oscura.
+    expect(getComputedStyle(name).color).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(roles).color).toBe('rgb(255, 255, 255)');
+    host.style.colorScheme = 'dark';
     host.style.setProperty('--text-color', 'rgba(255, 255, 255, 0.87)');
     host.style.setProperty('--text-color-secondary', 'rgba(255, 255, 255, 0.6)');
     fixture.detectChanges();
@@ -91,7 +99,19 @@ describe('AppTopbarComponent', () => {
     expect(getComputedStyle(roles).color).toBe('rgba(255, 255, 255, 0.6)');
     expect(host.querySelector('.topbar-profile-toggle')).toBeNull();
 
+    config.update(value => ({ ...value, colorScheme: 'light' }));
+    fixture.detectChanges();
+    // Tampoco anticipar el blanco al regresar al tema claro.
+    expect(getComputedStyle(name).color).toBe('rgba(255, 255, 255, 0.87)');
+    expect(getComputedStyle(roles).color).toBe('rgba(255, 255, 255, 0.6)');
+    host.style.colorScheme = 'light';
+    host.style.setProperty('--text-color', '#212529');
+    host.style.setProperty('--text-color-secondary', '#6c757d');
+    expect(getComputedStyle(name).color).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(roles).color).toBe('rgb(255, 255, 255)');
+
     config.set({ colorScheme: 'light', topbarTheme: 'light' });
+    host.style.colorScheme = 'light';
     host.classList.replace('layout-topbar-green', 'layout-topbar-light');
     host.style.setProperty('--text-color', '#212529');
     host.style.setProperty('--text-color-secondary', '#6c757d');
@@ -99,6 +119,14 @@ describe('AppTopbarComponent', () => {
     expect(topbar.classList.contains('topbar-espe-light')).toBeFalse();
     expect(getComputedStyle(name).color).toBe('rgb(33, 37, 41)');
     expect(getComputedStyle(roles).color).toBe('rgb(108, 117, 125)');
+  });
+
+  it('does not interpolate identity or logout colors and keeps logout enabled', () => {
+    const host: HTMLElement = fixture.nativeElement;
+    for (const selector of ['.topbar-profile', '.topbar-profile-roles', '.topbar-profile .pi', '.topbar-logout', '.topbar-logout .pi']) {
+      expect(getComputedStyle(host.querySelector(selector)!).transitionProperty).toBe('none');
+    }
+    expect(host.querySelector('.topbar-logout')?.getAttribute('disabled')).toBeNull();
   });
 
   it('opens the existing mobile actions and closes them when leaving light mode', () => {
