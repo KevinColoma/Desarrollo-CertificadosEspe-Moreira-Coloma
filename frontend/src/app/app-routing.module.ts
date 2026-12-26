@@ -6,7 +6,7 @@ import { NgModule } from '@angular/core';
 import { ExtraOptions, RouterModule, Routes } from '@angular/router';
 import { LoginComponent } from './core/auth/login/login.component';
 import { ChangePasswordComponent } from './core/auth/change-password/change-password.component';
-import { AuthGuard } from './core/guards/auth.guard';
+import { authGuard } from './core/guards/auth.guard';
 import { AppLayoutComponent } from './layout/app.layout.component';
 import { NotFoundComponent } from './layout/not-found/not-found.component';
 
@@ -22,7 +22,7 @@ const routes: Routes = [
   {
     path: '',
     component: AppLayoutComponent,
-    canActivate: [AuthGuard],
+    canActivate: [authGuard],
     children: [
       {
         path: '',

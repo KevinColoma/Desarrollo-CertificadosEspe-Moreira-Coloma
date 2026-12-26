@@ -44,12 +44,12 @@ export class AppLayoutComponent implements OnDestroy, OnInit {
     @ViewChild(AppTopbarComponent) appTopbar!: AppTopbarComponent;
 
     constructor(
-        private menuService: MenuService,
-        public layoutService: LayoutService,
-        public renderer: Renderer2,
-        public router: Router,
-        private authService: AuthService,
-        public spinnerService: SpinnerService,
+        private readonly menuService: MenuService,
+        public readonly layoutService: LayoutService,
+        public readonly renderer: Renderer2,
+        public readonly router: Router,
+        private readonly authService: AuthService,
+        public readonly spinnerService: SpinnerService,
     ) {
         this.hideMenuProfile();
 
@@ -190,7 +190,7 @@ export class AppLayoutComponent implements OnDestroy, OnInit {
             document.body.classList.remove('blocked-scroll');
         } else {
             document.body.className = document.body.className.replace(
-                new RegExp(String.raw`(^|\b)blocked-scroll(\b|$)`, 'gi'),
+                /(^|\b)blocked-scroll(\b|$)/gi,
                 ' '
             );
         }

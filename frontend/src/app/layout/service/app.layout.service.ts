@@ -59,7 +59,7 @@ export class LayoutService {
         menuProfilePosition: 'start',
     };
 
-    state: LayoutState = {
+    readonly state: LayoutState = {
         staticMenuDesktopInactive: false,
         overlayMenuActive: false,
         configSidebarVisible: false,
@@ -72,7 +72,7 @@ export class LayoutService {
         anchored: false,
     };
 
-    config = signal<AppConfig>(this._config);
+    readonly config = signal<AppConfig>(this._config);
 
     private configUpdate = new Subject<AppConfig>();
 

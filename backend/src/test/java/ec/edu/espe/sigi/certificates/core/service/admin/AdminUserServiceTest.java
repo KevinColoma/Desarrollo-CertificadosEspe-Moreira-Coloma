@@ -206,6 +206,26 @@ class AdminUserServiceTest {
     }
 
     @Test
+    void updateRolePermissionsValidatesRoleAndRecalculatesRoleList() {
+        when(repository.roleExists(99L)).thenReturn(false);
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.updateRolePermissions(99L, List.of(17L), "admin", "127.0.0.1"));
+
+        when(repository.roleExists(1L)).thenReturn(true);
+        when(repository.permissionExists(17L)).thenReturn(true);
+        when(repository.findPermissions()).thenReturn(List.of(
+                new AdminUserDTO.PermissionView(17L, "ADMIN_PANEL", "Administración", "ACTIVO")));
+        when(repository.findRoles()).thenReturn(
+                List.of(new AdminUserRepository.RoleRow(1L, "DOCENTE", "Docente", List.of(17L))),
+                List.of());
+        when(repository.countAssignmentsByRole()).thenReturn(java.util.Map.of());
+
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.updateRolePermissions(1L, List.of(17L), "admin", "127.0.0.1"));
+        verify(repository).replaceRolePermissions(1L, List.of(17L));
+    }
+
+    @Test
     void createUserPersistsAccountAndAudits() {
         when(repository.personExists(7505L)).thenReturn(true);
         when(repository.personAlreadyHasUser(7505L)).thenReturn(false);

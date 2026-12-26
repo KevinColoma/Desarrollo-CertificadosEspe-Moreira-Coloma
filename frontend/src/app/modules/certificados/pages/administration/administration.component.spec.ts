@@ -186,6 +186,23 @@ describe('AdministrationComponent', () => {
     expect(service.roles).toHaveBeenCalledTimes(2);
   });
 
+  it('reads the selected signer image and stores the base64 value', () => {
+    const component = fixture.componentInstance;
+    const reader = {
+      result: 'data:image/png;base64,AAA',
+      onload: null as null | (() => void),
+      onerror: null as null | (() => void),
+      readAsDataURL: jasmine.createSpy('readAsDataURL'),
+    };
+    spyOn(window, 'FileReader').and.returnValue(reader as unknown as FileReader);
+    const file = { name: 'firma.png', size: 1024, type: 'image/png' } as unknown as File;
+    component.onSignerFileSelected({ target: { files: [file] } } as unknown as Event);
+    expect(reader.readAsDataURL).toHaveBeenCalledWith(file);
+    reader.onload?.();
+    expect(component.signerForm.controls.imageBase64.value).toBe('data:image/png;base64,AAA');
+    expect(component.signerFileName).toContain('firma.png');
+  });
+
   it('does not call the backend with an incomplete user form', () => {
     const component = fixture.componentInstance;
     component.createUser();

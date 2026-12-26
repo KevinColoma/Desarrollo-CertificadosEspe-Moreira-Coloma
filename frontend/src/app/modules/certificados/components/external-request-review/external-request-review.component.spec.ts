@@ -50,6 +50,13 @@ describe('Revisión individual externa', () => {
     expect(fixture.nativeElement.textContent).toContain('Vista previa y descarga');
     expect(fixture.nativeElement.textContent).not.toContain('Confirmar decisión');
   });
+  it('valida resolución y motivo antes de enviar', () => {
+    component.open();
+    component.form.setValue({ resolution: '', reason: '' }); component.submit();
+    expect(component.message).toContain('Selecciona una resolución');
+    component.form.setValue({ resolution: 'EMITIR', reason: 'x'.repeat(1001) }); component.submit();
+    expect(component.message).toContain('Revisa la resolución');
+  });
   it('exige motivo para observar o no emitir sin inventar reglas de elegibilidad', () => {
     component.open();
     for (const resolution of ['OBSERVAR', 'NO_EMITIR'] as const) {

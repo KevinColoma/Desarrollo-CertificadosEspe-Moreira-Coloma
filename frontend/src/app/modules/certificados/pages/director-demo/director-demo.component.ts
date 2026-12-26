@@ -124,7 +124,7 @@ export class DirectorDemoComponent implements OnDestroy {
       next: blob => {
         this.releasePreviewUrl();
         this.previewObjectUrl = URL.createObjectURL(blob);
-        this.previewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl); // NOSONAR: URL blob del PDF propio de la API
+        this.previewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl);
       },
       error: error => {
         if (error.status === 401 || error.status === 403) this.failure(error, true);
