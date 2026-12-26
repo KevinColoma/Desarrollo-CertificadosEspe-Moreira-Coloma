@@ -8,7 +8,7 @@ Angular 17 + Node 22).
 
 | Rama | Uso |
 | :--- | :--- |
-| `main` | Reservada para versiones estables de producción. Actualmente solo contiene un commit inicial vacío. |
+| `main` | Reservada para versiones estables de producción. Actualmente solo contiene un commit inicial vacío. La rama por defecto del repositorio en GitHub es `develop`. |
 | `develop` | Rama de desarrollo e integración. Recibe el trabajo de migración local y las PR de features. |
 | `prototipoH2` | Prototipo anterior congelado (plantilla base con H2). No dispara CI. |
 
@@ -74,10 +74,18 @@ Disparadores: `push`/`pull_request` a `main`/`develop`, `schedule` semanal (lune
 - **Semgrep SAST**: imagen `semgrep/semgrep:1.190.0` fijada por digest; reglas
   `p/security-audit`, `p/java`, `p/typescript`, `p/owasp-top-ten`; modo `--error`;
   excluye `*.spec.ts` y `backend/src/test/**`; reporte JSON como artefacto.
-- **SonarCloud (opcional)**: solo si la variable de repositorio `SONAR_ENABLED` es
-  `'true'`, y solo en push a `develop`, PR con base `develop` o ejecución manual desde
-  `develop` (nunca PRs de forks). Ejecuta tests con cobertura y espera el quality gate
-  (`sonar.qualitygate.wait=true`).
+- **SonarCloud (opcional)**: solo si `SONAR_ENABLED` es `'true'` y existen
+  `SONAR_PROJECT_KEY`/`SONAR_ORGANIZATION`; corre en push a `develop`, PR con base
+  `develop` o ejecución manual desde `develop` (nunca PRs de forks). Ejecuta tests con
+  cobertura y espera el quality gate (`sonar.qualitygate.wait=true`). Excluye
+  `*.spec.ts` y los estilos/imágenes de plantilla en `frontend/src/assets/**`.
+  El plan gratuito de SonarCloud solo permite análisis de la rama principal y PRs hacia
+  ella; por eso la rama principal del proyecto en SonarCloud debe llamarse `develop`
+  (si el proyecto se creó con `main`, borrar la rama corta `develop` y renombrar la rama
+  principal a `develop` en Branches). El quality gate evalúa el código nuevo respecto del
+  análisis anterior: el primer análisis de la rama principal reporta la deuda histórica
+  (bugs/vulnerabilidades heredadas y cobertura global) en el panel de SonarCloud y los
+  commits siguientes se evalúan por sus cambios.
 
 ### Imágenes de contenedor
 

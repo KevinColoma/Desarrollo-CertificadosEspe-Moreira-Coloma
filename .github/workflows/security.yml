@@ -222,7 +222,7 @@ jobs:
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.sources=backend/src/main/java,frontend/src
-            -Dsonar.exclusions=**/*.spec.ts
+            -Dsonar.exclusions=**/*.spec.ts,frontend/src/assets/**
             -Dsonar.java.binaries=backend/build/classes/java/main
             -Dsonar.coverage.jacoco.xmlReportPaths=backend/build/reports/jacoco/test/jacocoTestReport.xml
             -Dsonar.javascript.lcov.reportPaths=frontend/coverage/sigi-certificados-web/lcov.info
