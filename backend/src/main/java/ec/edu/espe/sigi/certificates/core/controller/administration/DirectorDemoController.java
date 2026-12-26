@@ -20,13 +20,14 @@ import java.util.List;
 @RequestMapping(DirectorDemoController.PATH)
 public final class DirectorDemoController {
     public static final String PATH="/api/v1.0/private/director";
+    private static final String DEFAULT_TITLE="Firma simulada";
     private final DirectorDemoService service;
     private final ObjectMapper json=JsonMapper.builder().disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION).build();
     public DirectorDemoController(DirectorDemoService service) { this.service=service; }
-    @GetMapping("/dashboard") public ResponseEntity<Dashboard> dashboard() { return ok(service.dashboard()); }
+    @GetMapping("/dashboard") public ResponseEntity<Dashboard> dashboard() { return ok(service.dashboardSummary()); }
     @GetMapping("/pending-signatures") public ResponseEntity<PendingPage> pending(
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
         return ok(service.pending(page,size));
@@ -56,21 +57,21 @@ public final class DirectorDemoController {
     @ExceptionHandler(ResourceNotFoundException.class)
     ResponseEntity<ApiErrorDTO> notFound() {
         return ResponseEntity.status(404).cacheControl(CacheControl.noStore())
-                .body(new ApiErrorDTO("Firma simulada", "No se encontró la solicitud externa.", List.of()));
+                .body(new ApiErrorDTO(DEFAULT_TITLE, "No se encontró la solicitud externa.", List.of()));
     }
     @ExceptionHandler(PdfGenerationException.class)
     ResponseEntity<ApiErrorDTO> pdfFailure() {
         return ResponseEntity.status(503).cacheControl(CacheControl.noStore())
-                .body(new ApiErrorDTO("Firma simulada", "No se pudo generar la vista previa del certificado.", List.of()));
+                .body(new ApiErrorDTO(DEFAULT_TITLE, "No se pudo generar la vista previa del certificado.", List.of()));
     }
     @ExceptionHandler(DirectorDemoService.Conflict.class)
     ResponseEntity<ApiErrorDTO> conflict(DirectorDemoService.Conflict ex) {
         return ResponseEntity.status(409).cacheControl(CacheControl.noStore())
-                .body(new ApiErrorDTO("Firma simulada",ex.getMessage(),List.of()));
+                .body(new ApiErrorDTO(DEFAULT_TITLE,ex.getMessage(),List.of()));
     }
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     ResponseEntity<ApiErrorDTO> denied() {
         return ResponseEntity.status(403).cacheControl(CacheControl.noStore())
-                .body(new ApiErrorDTO("Firma simulada","No tienes permiso para esta operación.",List.of()));
+                .body(new ApiErrorDTO(DEFAULT_TITLE,"No tienes permiso para esta operación.",List.of()));
     }
 }

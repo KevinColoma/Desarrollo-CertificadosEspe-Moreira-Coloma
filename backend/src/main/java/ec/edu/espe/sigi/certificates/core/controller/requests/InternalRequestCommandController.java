@@ -74,6 +74,8 @@ public class InternalRequestCommandController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result.request());
     }
 
+    private static final String PARTICIPATION_ID_PARAM = "participationId";
+
     private InternalRequestCreateRequestDTO parse(byte[] body) {
         JsonNode payload;
         try {
@@ -81,10 +83,10 @@ public class InternalRequestCommandController {
         } catch (IOException exception) {
             throw new BusinessException("El cuerpo de la solicitud no es válido.");
         }
-        if (!payload.isObject() || payload.size() != 1 || !payload.path("participationId").isIntegralNumber()) {
+        if (!payload.isObject() || payload.size() != 1 || !payload.path(PARTICIPATION_ID_PARAM).isIntegralNumber()) {
             throw new BusinessException("El cuerpo debe contener únicamente un participationId entero.");
         }
-        return new InternalRequestCreateRequestDTO(oracleId(payload.get("participationId").asText(), "participationId"));
+        return new InternalRequestCreateRequestDTO(oracleId(payload.get(PARTICIPATION_ID_PARAM).asText(), PARTICIPATION_ID_PARAM));
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, InvalidMediaTypeException.class})

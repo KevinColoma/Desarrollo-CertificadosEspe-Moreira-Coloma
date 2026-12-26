@@ -65,14 +65,16 @@ public class TemplateRepository {
         });
     }
 
+    private static final String UPDATE_CONTENT_SQL = """
+            UPDATE CERTIFICADOS.PLANTILLA_CERTIFICADO
+            SET version = ?, contenido_html = ?, fecha_actualizacion = LOCALTIMESTAMP,
+                usuario_actualizacion = ?
+            WHERE id_plantilla = ?
+            """;
+
     public int updateContent(long id, String version, String content, String username) {
         return jdbc.update(connection -> {
-            var ps = connection.prepareStatement("""
-                    UPDATE CERTIFICADOS.PLANTILLA_CERTIFICADO
-                    SET version = ?, contenido_html = ?, fecha_actualizacion = LOCALTIMESTAMP,
-                        usuario_actualizacion = ?
-                    WHERE id_plantilla = ?
-                    """);
+            var ps = connection.prepareStatement(UPDATE_CONTENT_SQL);
             ps.setString(1, version);
             ps.setCharacterStream(2, new StringReader(content), content.length());
             ps.setString(3, username);

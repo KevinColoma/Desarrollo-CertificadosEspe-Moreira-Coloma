@@ -73,7 +73,8 @@ final class CertificatePreviewAssets {
                     reader.setInput(input, true, true);
                     String expected = BACKGROUND.equals(uri) ? "JPEG" : "PNG";
                     if (!expected.equalsIgnoreCase(reader.getFormatName())) throw new PdfGenerationException();
-                    int width = reader.getWidth(0), height = reader.getHeight(0);
+                    int width = reader.getWidth(0);
+                    int height = reader.getHeight(0);
                     if (width < 1 || height < 1 || (long) width * height > MAX_PIXELS) throw new PdfGenerationException();
                     image = reader.read(0);
                 } finally { reader.dispose(); }

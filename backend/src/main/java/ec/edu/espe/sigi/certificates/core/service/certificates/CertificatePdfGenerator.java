@@ -121,7 +121,8 @@ public final class CertificatePdfGenerator {
         }
     }
 
-    private static Document parse(String html, boolean demoImages) throws Exception {
+    private static Document parse(String html, boolean demoImages)
+            throws javax.xml.parsers.ParserConfigurationException, org.xml.sax.SAXException, java.io.IOException {
         var factory = DocumentBuilderFactory.newInstance();
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
@@ -151,7 +152,7 @@ public final class CertificatePdfGenerator {
         return document;
     }
 
-    private void validate(byte[] bytes, boolean demoImages, boolean grouped, String html) throws Exception {
+    private void validate(byte[] bytes, boolean demoImages, boolean grouped, String html) throws java.io.IOException {
         if (bytes.length < 512 || bytes.length > (grouped ? GROUPED_MAX_BYTES : maxBytes)
                 || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) {
             throw new PdfGenerationException();

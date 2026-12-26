@@ -66,16 +66,18 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
         return count != null && count > 0;
     }
 
+    private static final String INSERT_USER_SQL = """
+            INSERT INTO CERTIFICADOS.USUARIO
+                (id_persona, nombre_usuario, clave_hash, estado, requiere_cambio_clave,
+                 intentos_fallidos, fecha_registro)
+            VALUES (?, ?, ?, ?, ?, 0, LOCALTIMESTAMP)
+            """;
+
     @Override
     public long create(CreateUser create) {
         var keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
-            var ps = connection.prepareStatement("""
-                    INSERT INTO CERTIFICADOS.USUARIO
-                        (id_persona, nombre_usuario, clave_hash, estado, requiere_cambio_clave,
-                         intentos_fallidos, fecha_registro)
-                    VALUES (?, ?, ?, ?, ?, 0, LOCALTIMESTAMP)
-                    """, new String[]{"ID_USUARIO"});
+            var ps = connection.prepareStatement(INSERT_USER_SQL, new String[]{"ID_USUARIO"});
             ps.setLong(1, create.personId());
             ps.setString(2, create.username());
             ps.setString(3, create.passwordHash());

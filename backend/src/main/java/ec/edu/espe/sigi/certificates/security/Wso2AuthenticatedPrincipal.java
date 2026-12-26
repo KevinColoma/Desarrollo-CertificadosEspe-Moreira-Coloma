@@ -68,10 +68,6 @@ public final class Wso2AuthenticatedPrincipal implements OAuth2AuthenticatedPrin
         return introspectionAttributes;
     }
 
-    public Map<String, Object> getIntrospectionAttributes() {
-        return introspectionAttributes;
-    }
-
     public Map<String, Object> getUserInfoAttributes() {
         return userInfoAttributes;
     }

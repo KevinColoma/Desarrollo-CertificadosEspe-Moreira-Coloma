@@ -82,7 +82,7 @@ final class JdbcExternalCertificateSource {
                     var activity = activityId == null ? null : new Activity(activityId, rs.getString("actividad"),
                             rs.getString("descripcion"), details(rs, category));
                     var participation = new ParticipationDetailResponseDTO(rs.getLong("id_participacion"), category,
-                            project != null ? rs.getString("proyecto") : rs.getString("actividad"),
+                            rs.getString(project != null ? "proyecto" : "actividad"),
                             rs.getString("estado"), dateOrNull(rs, "fecha_inicio_participacion"),
                             dateOrNull(rs, "fecha_fin_participacion"), rs.getString("observacion"),
                             functions, direct, activity, related);

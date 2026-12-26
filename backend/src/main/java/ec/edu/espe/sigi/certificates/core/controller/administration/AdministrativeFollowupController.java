@@ -36,7 +36,8 @@ public class AdministrativeFollowupController {
     @PostMapping(value=CLARIFICATION,consumes=MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ClarificationContext> clarify(@PathVariable long caseId,@PathVariable long requestId,
             @RequestHeader("Idempotency-Key") String value,@RequestBody byte[] body) {
-        UUID key; ClarificationInput input;
+        UUID key;
+        ClarificationInput input;
         try {
             key=UUID.fromString(value); if(!key.toString().equalsIgnoreCase(value)) throw new IllegalArgumentException();
             input=json.readValue(body,ClarificationInput.class);
@@ -44,7 +45,7 @@ public class AdministrativeFollowupController {
         return ok(service.clarify(caseId,requestId,key,input));
     }
     @PostMapping(value=CLOSE,consumes=MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Detail> close(@PathVariable long caseId,@RequestBody byte[] body) {
+    public ResponseEntity<Detail> closeCase(@PathVariable long caseId,@RequestBody byte[] body) {
         try { var value=json.readTree(body); if(value==null || !value.isObject() || !value.isEmpty()) throw new java.io.IOException(); }
         catch(java.io.IOException ex) { throw new BusinessException("Cerrar caso no admite estados, responsables ni fechas del cliente."); }
         return ok(service.close(caseId));

@@ -16,6 +16,7 @@ import java.util.Optional;
 
 @Repository
 public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
+    private static final String OWNER_ID_PARAM = "ownerId";
 
     private static final String CATEGORY = "CASE WHEN p.id_proyecto IS NOT NULL THEN 'PROYECTO' ELSE a.categoria END";
     private static final String SUMMARY_COLUMNS = """
@@ -105,7 +106,7 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
     @Override
     public Optional<ParticipationRows.Detail> findDetail(long ownerId, long participationId) {
         var params = new MapSqlParameterSource()
-                .addValue("ownerId", ownerId)
+                .addValue(OWNER_ID_PARAM, ownerId)
                 .addValue("participationId", participationId);
         return jdbc.query(DETAIL, params, (row, index) -> mapper.detail(row)).stream().findFirst();
     }
@@ -116,7 +117,7 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
             return List.of();
         }
         var params = new MapSqlParameterSource()
-                .addValue("ownerId", ownerId)
+                .addValue(OWNER_ID_PARAM, ownerId)
                 .addValue("participationIds", participationIds);
         return jdbc.query(FUNCTIONS, params, (row, index) -> mapper.function(row));
     }
@@ -124,7 +125,7 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
     @Override
     public List<RelatedProject> findRelatedProjects(long ownerId, long participationId) {
         var params = new MapSqlParameterSource()
-                .addValue("ownerId", ownerId)
+                .addValue(OWNER_ID_PARAM, ownerId)
                 .addValue("participationId", participationId);
         return jdbc.query(RELATED_PROJECTS, params, (row, index) -> mapper.relatedProject(row));
     }
@@ -150,7 +151,7 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
     }
 
     private static MapSqlParameterSource parameters(long ownerId, ParticipationSearch search) {
-        var params = new MapSqlParameterSource().addValue("ownerId", ownerId);
+        var params = new MapSqlParameterSource().addValue(OWNER_ID_PARAM, ownerId);
         if (search.category() != null) {
             params.addValue("category", search.category().name());
         }

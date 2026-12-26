@@ -25,6 +25,7 @@ import java.util.function.Supplier;
 public final class DirectorDemoService {
     public static final String SIGN = "CONFIRM_EXTERNAL_SIGNATURE";
     public static final String DASHBOARD = "VIEW_DIRECTOR_DASHBOARD";
+    private static final String STATE_APPROVED = "APROBADA";
     private final DirectorDemoRepository repository;
     private final AdministrativeCaseRepository cases;
     private final ExternalReviewRepository reviews;
@@ -68,7 +69,7 @@ public final class DirectorDemoService {
         write=new TransactionTemplate(manager); read=new TransactionTemplate(manager);
         read.setReadOnly(true); read.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
-    public Dashboard dashboard() { viewer.getAsLong(); return read.execute(status -> repository.dashboard()); }
+    public Dashboard dashboardSummary() { viewer.getAsLong(); return read.execute(status -> repository.dashboard()); }
     public PendingPage pending(int page,int size) {
         signer.getAsLong();
         if(page<0 || size<1 || size>100) throw new BusinessException("La página o el tamaño no son válidos.");
@@ -81,7 +82,7 @@ public final class DirectorDemoService {
             if (detail == null) throw new ResourceNotFoundException("No se encontró la solicitud externa.");
             var request = detail.requests().stream().filter(item -> item.requestId() == requestId).findFirst()
                     .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud externa."));
-            if (!"APROBADA".equals(request.state())) throw new Conflict();
+            if (!STATE_APPROVED.equals(request.state())) throw new Conflict();
             return new PendingDetail(detail.caseInfo(), detail.summary(), request,
                     reviews.history(caseId, requestId, detail.caseInfo().analystId()));
         });
@@ -94,7 +95,7 @@ public final class DirectorDemoService {
             if (detail == null) throw new ResourceNotFoundException("No se encontró la solicitud externa.");
             var request = detail.requests().stream().filter(item -> item.requestId() == requestId).findFirst()
                     .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud externa."));
-            if (!"APROBADA".equals(request.state())) throw new Conflict();
+            if (!STATE_APPROVED.equals(request.state())) throw new Conflict();
             var source = reviews.pendingPreviewSource(caseId, requestId, detail.caseInfo().analystId());
             if (source == null) throw new PdfGenerationException();
             return previewGenerator.apply(source.metadata(), source.context());
@@ -119,7 +120,7 @@ public final class DirectorDemoService {
                 return receipt;
             }
             var history=reviews.history(caseId,requestId,analyst);
-            if(!"EN_REVISION".equals(locked.state()) || !"APROBADA".equals(request.state()) || history.isEmpty()
+            if(!"EN_REVISION".equals(locked.state()) || !STATE_APPROVED.equals(request.state()) || history.isEmpty()
                     || history.get(history.size()-1).reviewId()!=input.expectedReviewId()
                     || history.get(history.size()-1).resolution()!=Resolution.EMITIR
                     || history.get(history.size()-1).analystId()!=analyst
@@ -127,7 +128,7 @@ public final class DirectorDemoService {
             var now=LocalDateTime.ofInstant(clock.instant(),ZoneId.of("America/Guayaquil"));
             reviews.insertCertificate(requestId,certificatePrefix.get()+"-"+now.getYear()+"-"+requestId,now);
             repository.insertSignature(requestId,input.expectedReviewId(),actor,now);
-            if(reviews.transition(caseId,requestId,analyst,"APROBADA","EMITIDA")!=1) throw new Conflict();
+            if(reviews.transition(caseId,requestId,analyst,STATE_APPROVED,"EMITIDA")!=1) throw new Conflict();
             var result=repository.signature(requestId);
             if(result==null) throw new Conflict();
             return result;

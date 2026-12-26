@@ -30,6 +30,8 @@ public class AdminUserRepository {
     public record RoleRow(long id, String name, String description, List<Long> permissionIds) {
     }
 
+    private static final String ROLE_ID_PARAM = "roleId";
+
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
 
@@ -180,13 +182,13 @@ public class AdminUserRepository {
                     SELECT :personId, :roleId FROM DUAL
                     WHERE NOT EXISTS (SELECT 1 FROM CERTIFICADOS.PERSONA_ROL pr
                                       WHERE pr.id_persona = :personId AND pr.id_rol = :roleId)
-                    """, new MapSqlParameterSource().addValue("personId", personId).addValue("roleId", roleId));
+                    """, new MapSqlParameterSource().addValue("personId", personId).addValue(ROLE_ID_PARAM, roleId));
         }
     }
 
     public void replaceRolePermissions(long roleId, List<Long> permissionIds) {
         var params = new MapSqlParameterSource()
-                .addValue("roleId", roleId)
+                .addValue(ROLE_ID_PARAM, roleId)
                 .addValue("permissionIds", permissionIds);
         if (permissionIds.isEmpty()) {
             named.update("DELETE FROM CERTIFICADOS.ROL_PERMISO WHERE id_rol = :roleId", params);
@@ -202,7 +204,7 @@ public class AdminUserRepository {
                     SELECT :roleId, :permissionId FROM DUAL
                     WHERE NOT EXISTS (SELECT 1 FROM CERTIFICADOS.ROL_PERMISO rp
                                       WHERE rp.id_rol = :roleId AND rp.id_permiso = :permissionId)
-                    """, new MapSqlParameterSource().addValue("roleId", roleId)
+                    """, new MapSqlParameterSource().addValue(ROLE_ID_PARAM, roleId)
                     .addValue("permissionId", permissionId));
         }
     }

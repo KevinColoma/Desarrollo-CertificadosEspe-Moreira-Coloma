@@ -13,6 +13,8 @@ import java.util.function.Supplier;
 
 /** Decision inicial o segunda revision tras aclaracion; misma emision atomica, sin generar PDF. */
 public class ExternalReviewService {
+    private static final String STATE_APPROVED = "APROBADA";
+    private static final String STATE_ISSUED = "EMITIDA";
     private final ExternalReviewRepository repository;
     private final AdministrativeCaseRepository cases;
     private final ExternalReviewAccess access;
@@ -73,7 +75,7 @@ public class ExternalReviewService {
                     || before.reviews().get(0).resolution()!=Resolution.OBSERVAR)) throw new Conflict();
             boolean requiresSignature = signatureRequired.getAsBoolean();
             String finalState=switch(decision.resolution()) {
-                case EMITIR -> requiresSignature ? "APROBADA" : "EMITIDA";
+                case EMITIR -> requiresSignature ? STATE_APPROVED : STATE_ISSUED;
                 case OBSERVAR -> "OBSERVADA"; case NO_EMITIR -> "DENEGADA";
             };
             int index=second ? 1 : 0;
@@ -83,7 +85,7 @@ public class ExternalReviewService {
                         && Objects.toString(previous.reason(),"").equals(reason)
                         && ((!second && clarification!=null)
                          || (finalState.equals(before.state()) && (before.certificate()!=null)==(decision.resolution()==Resolution.EMITIR && !requiresSignature))
-                         || (requiresSignature && decision.resolution()==Resolution.EMITIR && "EMITIDA".equals(before.state()) && before.certificate()!=null)))
+                         || (requiresSignature && decision.resolution()==Resolution.EMITIR && STATE_ISSUED.equals(before.state()) && before.certificate()!=null)))
                     return before; // Un replay viejo nunca se convierte en la segunda decision.
                 throw new Conflict();
             }
@@ -92,10 +94,10 @@ public class ExternalReviewService {
             var now=LocalDateTime.ofInstant(clock.instant(),ZoneId.of("America/Guayaquil"));
             repository.insertReview(requestId,actor,now,decision.resolution(),reason);
             if(decision.resolution()==Resolution.EMITIR) {
-                transition(caseId,requestId,actor,initial,"APROBADA");
+                transition(caseId,requestId,actor,initial,STATE_APPROVED);
                 if (!requiresSignature) {
                     repository.insertCertificate(requestId,certificatePrefix.get()+"-"+now.getYear()+"-"+requestId,now);
-                    transition(caseId,requestId,actor,"APROBADA","EMITIDA");
+                    transition(caseId,requestId,actor,STATE_APPROVED,STATE_ISSUED);
                 }
             } else transition(caseId,requestId,actor,initial,finalState);
             return current(caseId,requestId,actor);

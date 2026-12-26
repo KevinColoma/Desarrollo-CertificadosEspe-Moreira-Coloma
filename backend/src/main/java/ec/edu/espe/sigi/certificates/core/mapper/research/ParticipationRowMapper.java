@@ -16,10 +16,12 @@ import java.time.LocalDateTime;
 @Component
 public class ParticipationRowMapper {
 
+    private static final String PROJECT_STATUS_COLUMN = "project_status";
+
     public ParticipationRows.Summary summary(ResultSet row) throws SQLException {
         return new ParticipationRows.Summary(id(row, "participation_id"), text(row, "category"),
                 text(row, "participation_name"), text(row, "participation_status"),
-                date(row, "start_date"), date(row, "end_date"), text(row, "project_status"));
+                date(row, "start_date"), date(row, "end_date"), text(row, PROJECT_STATUS_COLUMN));
     }
 
     public ParticipationRows.Detail detail(ResultSet row) throws SQLException {
@@ -35,7 +37,7 @@ public class ParticipationRowMapper {
 
     public RelatedProject relatedProject(ResultSet row) throws SQLException {
         return new RelatedProject(id(row, "project_id"), text(row, "project_code"), text(row, "project_name"),
-                text(row, "project_status"), text(row, "link_observation"));
+                text(row, PROJECT_STATUS_COLUMN), text(row, "link_observation"));
     }
 
     private DirectProject directProject(ResultSet row) throws SQLException {
@@ -44,7 +46,7 @@ public class ParticipationRowMapper {
             return null;
         }
         return new DirectProject(projectId, text(row, "project_code"), text(row, "project_name"),
-                text(row, "project_status"), date(row, "project_start"), date(row, "project_end"),
+                text(row, PROJECT_STATUS_COLUMN), date(row, "project_start"), date(row, "project_end"),
                 date(row, "settlement_date"), text(row, "status_observation"));
     }
 

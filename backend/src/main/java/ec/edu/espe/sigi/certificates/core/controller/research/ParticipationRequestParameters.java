@@ -21,16 +21,18 @@ import static ec.edu.espe.sigi.certificates.core.controller.ReadRequestParameter
 
 final class ParticipationRequestParameters {
 
-    private static final Set<String> LIST_PARAMETERS = Set.of("category", "participationStatus", "page", "size", "sort");
+    private static final String CATEGORY_PARAM = "category";
+    private static final String STATUS_PARAM = "participationStatus";
+    private static final Set<String> LIST_PARAMETERS = Set.of(CATEGORY_PARAM, STATUS_PARAM, "page", "size", "sort");
 
     private ParticipationRequestParameters() {
     }
 
     static ParticipationSearch search(MultiValueMap<String, String> parameters) {
         validateParameters(parameters, LIST_PARAMETERS);
-        var category = enumValue(ParticipationCategory.class, parameters.getFirst("category"), "category");
-        var status = enumValue(ParticipationStatus.class, parameters.getFirst("participationStatus"),
-                "participationStatus");
+        var category = enumValue(ParticipationCategory.class, parameters.getFirst(CATEGORY_PARAM), CATEGORY_PARAM);
+        var status = enumValue(ParticipationStatus.class, parameters.getFirst(STATUS_PARAM),
+                STATUS_PARAM);
         int page = page(parameters);
         int size = size(parameters);
         String sort = parameters.getFirst("sort");

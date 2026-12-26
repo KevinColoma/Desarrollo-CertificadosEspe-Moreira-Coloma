@@ -46,7 +46,8 @@ public class AdministrativeFollowupService {
                 || input.reference()==null || input.reference().isBlank() || input.reference().length()>120
                 || input.summary()==null || input.summary().isBlank() || input.summary().length()>700)
             throw new BusinessException("Indica la revisión observada, una referencia (hasta 120 caracteres) y un resumen (hasta 700).");
-        String reference=input.reference().trim(), summary=input.summary().trim();
+        String reference=input.reference().trim();
+        String summary=input.summary().trim();
         try {
             return write.execute(status -> {
                 var locked=cases.lock(new AdministrativeCaseAccess.Scope(actor,!assignedClarifier),caseId);
