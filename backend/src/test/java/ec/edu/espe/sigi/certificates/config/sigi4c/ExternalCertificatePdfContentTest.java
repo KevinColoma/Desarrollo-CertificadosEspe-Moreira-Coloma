@@ -65,9 +65,10 @@ class ExternalCertificatePdfContentTest {
                 SET estado=?,fecha_fin=DATE '2020-01-01',fecha_liquidacion=DATE '2020-02-01'
                 WHERE id_proyecto=8801
                 """, status);
-        assertThat(text(10000)).contains("Exdocente Demo", "Proyecto integral",
+        assertThat(text(10000)).contains("Andrés Esteban Sánchez Herrera", "Proyecto integral",
+                "docente del departamento de Computación",
                 "Estado del proyecto: " + label + ".",
-                "SYNTHETIC-EXT-CONTENT-10000").doesNotContain("Analista Uno", "(" + status + ")");
+                "SYNTHETIC-EXT-CONTENT-10000").doesNotContain("Andrea Belén Salazar Mora", "(" + status + ")");
         assertThat(jdbc.queryForObject("SELECT estado FROM SIGI4C_OWNER.PROYECTO_INVESTIGACION WHERE id_proyecto=8801",
                 String.class)).isEqualTo(status);
     }
@@ -95,14 +96,15 @@ class ExternalCertificatePdfContentTest {
                 .doesNotContain("LIQUIDADO", "CERRADO", "EN_EJECUCION");
     }
 
-    @Test void variantOnlyExtendsDetailsAndLeavesTheInternalV4RenderUntouched() {
+    @Test void variantUsesTheExecutiveTableAndLeavesTheInternalV4RenderUntouched() {
         var source = repository.pdfSource(12000, 10000, 7603);
         var renderer = new CertificatePreviewRenderer();
         String original = renderer.render(source.metadata(), source.context());
         String external = renderer.renderExternal(source.metadata(), source.context());
-        assertThat(original).doesNotContain("Estado del proyecto:");
-        assertThat(external.replace("research-demo-v4-external-state-v1", "research-demo-v4")
-                .replace(" · Estado del proyecto: En ejecución.", "")).isEqualTo(original);
+        assertThat(original).contains("data-template-version=\"research-demo-v4\"").doesNotContain("Estado del proyecto:");
+        assertThat(external).contains("data-template-version=\"research-demo-v6\"", "Se certifica que",
+                        "Características", "Estado del proyecto: En ejecución.")
+                .doesNotContain("Elemento 1 de 1");
     }
 
     private String text(long requestId) throws Exception {
@@ -110,7 +112,8 @@ class ExternalCertificatePdfContentTest {
             assertThat(document.getNumberOfPages()).isEqualTo(1);
             assertThat(document.getSignatureDictionaries()).isEmpty();
             String text = new PDFTextStripper().getText(document).replaceAll("\\s+", " ");
-            assertThat(text).contains("SIN VALIDEZ INSTITUCIONAL", "Espacio reservado para firma", "Página 1 de 1");
+            assertThat(text).contains("SIN VALIDEZ INSTITUCIONAL", "Firma por confirmar", "Página 1 de 1")
+                    .doesNotContain("VISTA PREVIA");
             return text;
         }
     }

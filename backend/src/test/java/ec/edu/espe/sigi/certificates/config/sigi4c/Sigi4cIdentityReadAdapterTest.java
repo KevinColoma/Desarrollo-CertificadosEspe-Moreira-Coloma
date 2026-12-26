@@ -46,8 +46,8 @@ class Sigi4cIdentityReadAdapterTest {
             new JdbcTemplate(store.owner).update("INSERT INTO SIGI4C_OWNER.PERSONA_ROL VALUES (7101, 2)");
             var identity = new Sigi4cIdentityReadAdapter(store.read).findById(7101).orElseThrow();
             assertThat(identity.personId()).isEqualTo(7101);
-            assertThat(identity.firstNames()).isEqualTo("Docente");
-            assertThat(identity.lastNames()).isEqualTo("Uno");
+            assertThat(identity.firstNames()).isEqualTo("Carlos Alberto");
+            assertThat(identity.lastNames()).isEqualTo("Andrade Vega");
             assertThat(identity.roles()).containsExactly("ANALISTA", "DOCENTE");
             assertThatThrownBy(() -> identity.roles().clear()).isInstanceOf(UnsupportedOperationException.class);
         }

@@ -149,7 +149,7 @@ class Sigi4cDemoHostTest {
         var one = login("docente-carlos");
         var me = one.get(ME);
         assertThat(me.statusCode()).isEqualTo(200);
-        assertThat(json(me).path("displayName").asText()).isEqualTo("Docente Uno");
+        assertThat(json(me).path("displayName").asText()).isEqualTo("Carlos Alberto Andrade Vega");
         var page = one.get(PORTFOLIO + "?category=LIBRO");
         assertThat(page.statusCode()).isEqualTo(200);
         assertThat(json(page).path("items").findValuesAsText("participationId")).contains("8104");
@@ -226,8 +226,8 @@ class Sigi4cDemoHostTest {
         assertThat(actor.get(PORTFOLIO + "?personId=7202").statusCode()).isEqualTo(400);
         assertThat(actor.send("GET", ME, null, "X-Forwarded-For", "192.0.2.1").statusCode()).isEqualTo(200);
         assertThat(json(actor.send("GET", ME, null, "X-Person-Id", "7202")).path("displayName").asText())
-                .isEqualTo("Docente Uno");
-        assertThat(json(actor.get(ME)).path("displayName").asText()).isEqualTo("Docente Uno");
+                .isEqualTo("Carlos Alberto Andrade Vega");
+        assertThat(json(actor.get(ME)).path("displayName").asText()).isEqualTo("Carlos Alberto Andrade Vega");
     }
 
     private static Actor login(String alias) throws Exception {

@@ -14,14 +14,28 @@ public class ExternalCertificatePdfService {
     private final ExternalReviewAccess access;
     private final TransactionTemplate read;
     private final BiFunction<CertificateDocumentMetadata,CertificatePreviewContext,byte[]> generator;
+    private final BiFunction<CertificateDocumentMetadata,CertificatePreviewContext,byte[]> previewGenerator;
     public ExternalCertificatePdfService(ExternalReviewRepository repository,ExternalReviewAccess access,
             PlatformTransactionManager manager,BiFunction<CertificateDocumentMetadata,CertificatePreviewContext,byte[]> generator) {
+        this(repository,access,manager,generator,generator);
+    }
+    public ExternalCertificatePdfService(ExternalReviewRepository repository,ExternalReviewAccess access,
+            PlatformTransactionManager manager,BiFunction<CertificateDocumentMetadata,CertificatePreviewContext,byte[]> generator,
+            BiFunction<CertificateDocumentMetadata,CertificatePreviewContext,byte[]> previewGenerator) {
         this.repository=repository; this.access=access; this.generator=generator;
+        this.previewGenerator=previewGenerator;
         read=new TransactionTemplate(manager); read.setReadOnly(true);
         read.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     }
     public byte[] generate(long caseId,long requestId) {
-        long actor=access.requireDownloader();
+        var source=source(caseId,requestId,access.requireDownloader());
+        return generator.apply(source.metadata(),source.context());
+    }
+    public byte[] preview(long caseId,long requestId) {
+        var source=source(caseId,requestId,access.requireDownloader());
+        return previewGenerator.apply(source.metadata(),source.context());
+    }
+    private ExternalReviewRepository.PdfSource source(long caseId,long requestId,long actor) {
         var source=read.execute(status -> {
             var request=repository.request(caseId,requestId,actor,false);
             if(request==null) throw new ResourceNotFoundException("No se encontró la solicitud asignada.");
@@ -30,6 +44,6 @@ public class ExternalCertificatePdfService {
             return repository.pdfSource(caseId,requestId,actor);
         });
         if(source==null) throw new PdfGenerationException();
-        return generator.apply(source.metadata(),source.context());
+        return source;
     }
 }

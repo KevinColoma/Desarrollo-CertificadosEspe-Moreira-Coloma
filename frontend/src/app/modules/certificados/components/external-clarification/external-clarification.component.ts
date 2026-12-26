@@ -1,5 +1,5 @@
 import { Component, DestroyRef, EventEmitter, Input, OnChanges, Output } from '@angular/core';
-import { FormBuilder, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from 'src/app/core/service/auth.service';
@@ -7,6 +7,9 @@ import { REGISTER_EXTERNAL_CLARIFICATION } from 'src/app/core/auth/auth.types';
 import { ClarificationContext, ClarificationInput, ExternalClarification } from '../../interfaces/external-review.interface';
 import { ClarificationService } from '../../services/clarification.service';
 import { confirmDiscardChanges } from '../module-navigation/navigation-state';
+
+const nonBlank = (control: AbstractControl): ValidationErrors | null =>
+  typeof control.value === 'string' && control.value.trim().length > 0 ? null : { blank: true };
 
 @Component({
   selector: 'app-external-clarification',
@@ -33,8 +36,8 @@ export class ExternalClarificationComponent implements OnChanges {
   private revision?: number;
   private readonly changed = new Subject<void>();
   readonly form = this.fb.nonNullable.group({
-    reference: ['', [Validators.required, Validators.maxLength(120)]],
-    summary: ['', [Validators.required, Validators.maxLength(700)]],
+    reference: ['', [Validators.required, nonBlank, Validators.maxLength(120)]],
+    summary: ['', [Validators.required, nonBlank, Validators.maxLength(700)]],
   });
   constructor(private readonly fb: FormBuilder, private readonly api: ClarificationService,
               private readonly auth: AuthService, destroy: DestroyRef) {

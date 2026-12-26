@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, EventEmitter, Inject, Input, OnChanges, OnDestroy, Output } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { HttpResponse } from '@angular/common/http';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, from, map, Subject, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from 'src/app/core/service/auth.service';
@@ -26,8 +27,10 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
   @Output() resolved = new EventEmitter<void>();
   expanded = false;
   closing = false;
+  downloadOpen = false;
   busy = false;
   message = '';
+  previewUrl: SafeResourceUrl | null = null;
   messageSeverity: 'info' | 'warn' | 'success' | 'error' = 'info';
   history?: ExternalReviewHistory;
   pending?: ExternalDecision;
@@ -40,10 +43,12 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
   private revision?: number;
   private permissions: readonly string[] = [];
   private objectUrl?: string;
+  private previewObjectUrl?: string;
   private revokeTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly fb: FormBuilder, private readonly api: ExternalReviewService,
-              private readonly auth: AuthService, destroy: DestroyRef, @Inject(DOCUMENT) private readonly document: Document) {
+              private readonly auth: AuthService, destroy: DestroyRef, @Inject(DOCUMENT) private readonly document: Document,
+              private readonly sanitizer: DomSanitizer) {
     auth.sessionPermissions$.pipe(takeUntilDestroyed(destroy)).subscribe(session => {
       this.changed.next(); this.clear();
       this.revision = session?.revision;
@@ -51,6 +56,11 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
     });
   }
   get state() { return this.history?.state ?? this.requestState; }
+  get decisionInvalid() {
+    if (!this.editable || this.pending) return false;
+    const resolution = this.form.controls.resolution.value;
+    return this.form.invalid || !resolution || (resolution !== 'EMITIR' && !this.form.controls.reason.value.trim());
+  }
   get editable() {
     return this.canReview && this.permitted(REVIEW_ASSIGNED_EXTERNAL_REQUEST)
       && this.caseState === 'EN_REVISION' && (this.state === 'REGISTRADA'
@@ -109,6 +119,32 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
       error: error => this.failure(error, REVIEW_ASSIGNED_EXTERNAL_REQUEST),
     });
   }
+  openPreview() {
+    if (this.busy || !this.canDownload || !this.permitted(DOWNLOAD_ASSIGNED_EXTERNAL_CERTIFICATE) || this.state !== 'EMITIDA') return;
+    this.busy = true; this.message = '';
+    this.api.preview(this.caseId, this.requestId).pipe(
+      switchMap(response => this.checkedBlob(response)), takeUntil(this.changed),
+      finalize(() => { this.busy = false; }),
+    ).subscribe({
+      next: blob => {
+        this.releasePreviewUrl();
+        this.previewObjectUrl = URL.createObjectURL(blob);
+        this.previewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl);
+        this.downloadOpen = true;
+      },
+      error: error => {
+        if (error.status === 401 || error.status === 403) this.failure(error, DOWNLOAD_ASSIGNED_EXTERNAL_CERTIFICATE);
+        else {
+          this.messageSeverity = 'error';
+          this.message = 'No se pudo preparar la vista previa del PDF. Puedes intentarlo de nuevo.';
+        }
+      },
+    });
+  }
+  closePreview() {
+    if (this.busy || !this.downloadOpen) return;
+    this.downloadOpen = false; this.releasePreviewUrl();
+  }
   download() {
     if (this.busy || !this.canDownload || !this.permitted(DOWNLOAD_ASSIGNED_EXTERNAL_CERTIFICATE) || this.state !== 'EMITIDA') return;
     this.busy = true; this.message = '';
@@ -124,6 +160,7 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
         this.document.body.appendChild(anchor); anchor.click(); anchor.remove();
         this.revokeTimer = setTimeout(() => this.releaseUrl(), 1000);
         this.messageSeverity = 'success'; this.message = 'PDF descargado.';
+        this.downloadOpen = false; this.releasePreviewUrl();
       },
       error: error => {
         if (error.status === 401 || error.status === 403) this.failure(error, DOWNLOAD_ASSIGNED_EXTERNAL_CERTIFICATE);
@@ -134,11 +171,12 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
       },
     });
   }
-  ngOnDestroy() { this.changed.next(); this.changed.complete(); this.releaseUrl(); }
+  ngOnDestroy() { this.changed.next(); this.changed.complete(); this.releaseUrl(); this.releasePreviewUrl(); }
   private permitted(permission: string) { return this.auth.isMockMode() && this.permissions.includes(permission); }
   private clear() {
-    this.busy = false; this.expanded = false; this.history = undefined; this.pending = undefined; this.message = '';
-    this.form.reset(); this.form.enable(); this.releaseUrl();
+    this.busy = false; this.expanded = false; this.downloadOpen = false; this.history = undefined;
+    this.pending = undefined; this.message = '';
+    this.form.reset(); this.form.enable(); this.releaseUrl(); this.releasePreviewUrl();
   }
   private failure(error: { status?: number; error?: { message?: string } }, permission: string) {
     this.busy = false;
@@ -168,6 +206,10 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
       if (signature !== '%PDF-') throw new Error('Invalid PDF signature.');
       return blob;
     }));
+  }
+  private releasePreviewUrl() {
+    if (this.previewObjectUrl) URL.revokeObjectURL(this.previewObjectUrl);
+    this.previewObjectUrl = undefined; this.previewUrl = null;
   }
   private releaseUrl() {
     if (this.revokeTimer) clearTimeout(this.revokeTimer);

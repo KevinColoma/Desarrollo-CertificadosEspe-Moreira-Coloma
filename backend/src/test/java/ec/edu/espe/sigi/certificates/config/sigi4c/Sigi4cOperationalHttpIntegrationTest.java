@@ -78,7 +78,7 @@ class Sigi4cOperationalHttpIntegrationTest {
             assertThat(one.get(CSRF_PATH).headers().firstValue("Set-Cookie").orElse(""))
                     .contains("SIGI4C_ORACLE_LAB_SESSION", "HttpOnly", "SameSite=Strict");
             one.login("one");
-            assertThat(JSON.readTree(one.get(ME).body()).path("displayName").asText()).isEqualTo("Docente Uno");
+            assertThat(JSON.readTree(one.get(ME).body()).path("displayName").asText()).isEqualTo("Carlos Alberto Andrade Vega");
             assertThat(JSON.readTree(one.get(PORTFOLIO).body()).path("totalElements").asLong()).isEqualTo(10);
             var created = one.register(8104);
             assertThat(created.statusCode()).isEqualTo(201);

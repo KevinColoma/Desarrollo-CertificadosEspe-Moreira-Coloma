@@ -2,7 +2,7 @@
 CREATE SCHEMA SIGI4C_OWNER;
 CREATE TABLE SIGI4C_OWNER.PERSONA (
     id_persona BIGINT PRIMARY KEY, cedula VARCHAR(20) NOT NULL UNIQUE, id_docente VARCHAR(50) UNIQUE,
-    nombres VARCHAR(150) NOT NULL, apellidos VARCHAR(150) NOT NULL
+    nombres VARCHAR(150) NOT NULL, apellidos VARCHAR(150) NOT NULL, departamento VARCHAR(150)
 );
 CREATE TABLE SIGI4C_OWNER.ROL (
     id_rol BIGINT PRIMARY KEY, nombre VARCHAR(50) NOT NULL UNIQUE, descripcion VARCHAR(255)
@@ -105,6 +105,14 @@ CREATE TABLE SIGI4C_OWNER.DEMO_ACLARACION_REGISTRO (
     actor_id BIGINT NOT NULL REFERENCES SIGI4C_OWNER.PERSONA,
     fecha_registro TIMESTAMP(6) NOT NULL, referencia VARCHAR(120) NOT NULL, resumen VARCHAR(700) NOT NULL
 );
+-- Recibo tecnico de la constancia visual de firma; compartido por los ensamblajes H2.
+CREATE TABLE SIGI4C_OWNER.DEMO_SIGNATURE_CONFIRMATION (
+    id_solicitud BIGINT PRIMARY KEY REFERENCES SIGI4C_OWNER.SOLICITUD_CERTIFICADO,
+    id_revision BIGINT NOT NULL UNIQUE REFERENCES SIGI4C_OWNER.REVISION_ADMINISTRATIVA,
+    actor_id BIGINT NOT NULL REFERENCES SIGI4C_OWNER.PERSONA,
+    confirmed_at TIMESTAMP(6) NOT NULL,
+    id_certificado BIGINT NOT NULL UNIQUE REFERENCES SIGI4C_OWNER.CERTIFICADO
+);
 CREATE VIEW SIGI4C_OWNER.V_RO_SOLICITUD_INTERNA AS
     SELECT s.id_persona, s.id_participacion, s.id_solicitud, s.estado, s.fecha_solicitud,
            c.id_certificado, c.identificador, c.fecha_emision
@@ -123,22 +131,28 @@ CREATE VIEW SIGI4C_OWNER.V_REG_SOLICITUD_PREVIA AS
     FROM SIGI4C_OWNER.SOLICITUD_CERTIFICADO s
     LEFT JOIN SIGI4C_OWNER.CERTIFICADO c ON c.id_solicitud = s.id_solicitud AND s.id_caso IS NULL;
 
-INSERT INTO SIGI4C_OWNER.PERSONA VALUES
-    (7101, 'SYNTHETIC-6A', 'TEACHER-6A', 'Docente', 'Uno'),
-    (7202, 'SYNTHETIC-6B', 'TEACHER-6B', 'Docente', 'Dos'),
-    (7303, 'SYNTHETIC-6C', NULL, 'Analista', 'Tres'),
-    (7404, 'SYNTHETIC-6D', NULL, 'Sin', 'Roles'),
-    (7505, 'SYNTHETIC-6E', NULL, 'Rol', 'No docente'),
-    (7601, 'SYNTHETIC-ADM-1', NULL, 'Recepcion', 'Demo'),
-    (7602, 'SYNTHETIC-ADM-2', NULL, 'Director', 'Demo'),
-    (7603, 'SYNTHETIC-ADM-3', NULL, 'Analista', 'Uno'),
-    (7604, 'SYNTHETIC-ADM-4', NULL, 'Analista', 'Dos'),
-    (7701, 'SYNTHETIC-EXT-1', NULL, 'Exdocente', 'Demo');
+INSERT INTO SIGI4C_OWNER.PERSONA (id_persona, cedula, id_docente, nombres, apellidos, departamento) VALUES
+    (7101, 'SYNTHETIC-6A', 'TEACHER-6A', 'Carlos Alberto', 'Andrade Vega', 'Computación'),
+    (7102, 'SYNTHETIC-6F', 'TEACHER-6F', 'María José', 'Cevallos Paredes', 'Computación'),
+    (7103, 'SYNTHETIC-6G', 'TEACHER-6G', 'Jorge Luis', 'Paredes Molina', 'Mecánica'),
+    (7202, 'SYNTHETIC-6B', 'TEACHER-6B', 'Lucía Fernanda', 'Salazar Paredes', 'Mecánica'),
+    (7203, 'SYNTHETIC-6H', 'TEACHER-6H', 'Daniela Fernanda', 'Vásquez Núñez', 'Eléctrica'),
+    (7204, 'SYNTHETIC-6I', 'TEACHER-6I', 'Ricardo Andrés', 'Molina Chávez', 'Seguridad'),
+    (7205, 'SYNTHETIC-6J', 'TEACHER-6J', 'Elena Sofía', 'Cabrera Moreno', 'Exactas'),
+    (7303, 'SYNTHETIC-6C', NULL, 'Paula Andrea', 'Andrade Molina', 'Coordinación de Investigación'),
+    (7404, 'SYNTHETIC-6D', NULL, 'Marco Vinicio', 'Villacís Torres', NULL),
+    (7505, 'SYNTHETIC-6E', NULL, 'Fernando Javier', 'Jácome Ruiz', 'Ciencias Humanas'),
+    (7601, 'SYNTHETIC-ADM-1', NULL, 'Sofía Elena', 'Mora Benítez', 'Dirección de Investigación'),
+    (7602, 'SYNTHETIC-ADM-2', NULL, 'Patricia Mónica', 'Cevallos Núñez', 'Dirección de Investigación'),
+    (7603, 'SYNTHETIC-ADM-3', NULL, 'Andrea Belén', 'Salazar Mora', 'Coordinación de Investigación'),
+    (7604, 'SYNTHETIC-ADM-4', NULL, 'Diego Armando', 'Cárdenas Ruiz', 'Coordinación de Investigación'),
+    (7701, 'SYNTHETIC-EXT-1', NULL, 'Andrés Esteban', 'Sánchez Herrera', 'Computación');
 INSERT INTO SIGI4C_OWNER.ROL VALUES (1, 'DOCENTE', NULL), (2, 'ANALISTA', NULL),
     (3, 'CREATE_OWN_INTERNAL_REQUEST', 'Nombre de rol, no una capacidad asignada'),
     (4, 'DEMO_RECEPCION', 'Funcion tecnica provisional exclusiva del laboratorio'),
     (5, 'DIRECTOR_INVESTIGACION', 'Rol sintetico; no acredita un director firmante');
-INSERT INTO SIGI4C_OWNER.PERSONA_ROL VALUES (7101, 1), (7202, 1), (7303, 2), (7505, 3);
+INSERT INTO SIGI4C_OWNER.PERSONA_ROL VALUES (7101, 1), (7102, 1), (7103, 1), (7202, 1), (7203, 1),
+    (7204, 1), (7205, 1), (7303, 2), (7505, 3);
 INSERT INTO SIGI4C_OWNER.PERSONA_ROL VALUES (7601, 4), (7602, 5), (7603, 2), (7604, 2);
 INSERT INTO SIGI4C_OWNER.PARTICIPACION (id_participacion, id_persona) VALUES
     (8101, 7101), (8102, 7101), (8103, 7101), (8104, 7101), (8105, 7101),
@@ -169,6 +183,66 @@ INSERT INTO SIGI4C_OWNER.PARTICIPACION (id_participacion, id_persona, id_activid
 -- Exdocente sin alias/login y tres participaciones nuevas, sin solicitudes.
 INSERT INTO SIGI4C_OWNER.PARTICIPACION (id_participacion, id_persona, id_proyecto, id_actividad) VALUES
     (8301, 7701, 8801, NULL), (8302, 7701, NULL, 8901), (8303, 7701, NULL, 8902);
+
+-- Produccion academica sintetica adicional (solo panel/indicadores y certificados de laboratorio).
+INSERT INTO SIGI4C_OWNER.ACTIVIDAD_CERTIFICABLE (id_actividad, categoria, nombre, descripcion) VALUES
+    (8910, 'PUBLICACION', 'Modelo de trazabilidad documental para la gestión de la investigación universitaria', 'Artículo sintético de demostración'),
+    (8911, 'PUBLICACION', 'Automatización de certificados académicos con arquitecturas web modulares', 'Artículo sintético de demostración'),
+    (8912, 'PUBLICACION', 'Análisis de rendimiento en portales institucionales de educación superior', 'Artículo sintético de demostración'),
+    (8913, 'PUBLICACION', 'Seguridad de la información en procesos de certificación digital', 'Artículo sintético de demostración'),
+    (8914, 'PUBLICACION', 'Gestión por procesos en unidades de investigación universitarias', 'Artículo sintético de demostración'),
+    (8915, 'PUBLICACION', 'Interoperabilidad de sistemas de gestión de la investigación', 'Artículo sintético de demostración'),
+    (8916, 'PUBLICACION', 'Modelos de datos relacionales para registros académicos certificables', 'Artículo sintético de demostración'),
+    (8917, 'PUBLICACION', 'Experiencia de usuario en plataformas administrativas universitarias', 'Artículo sintético de demostración'),
+    (8918, 'PUBLICACION', 'Notificaciones en tiempo real para flujos administrativos', 'Artículo sintético de demostración'),
+    (8919, 'PUBLICACION', 'Gestión documental con firma visual en instituciones públicas', 'Artículo sintético de demostración'),
+    (8920, 'PUBLICACION', 'Estudios de usabilidad en aplicaciones web de gestión universitaria', 'Artículo sintético de demostración'),
+    (8921, 'PUBLICACION', 'Catálogos de indicadores para la evaluación de la investigación', 'Artículo sintético de demostración'),
+    (8930, 'LIBRO', 'Fundamentos de ingeniería de software para proyectos de investigación', 'Libro sintético de demostración'),
+    (8931, 'LIBRO', 'Gestión de la investigación universitaria: procesos y evidencia', 'Libro sintético de demostración'),
+    (8932, 'LIBRO', 'Automatización documental en instituciones de educación superior', 'Libro sintético de demostración'),
+    (8933, 'LIBRO', 'Seguridad y trazabilidad de certificados académicos', 'Libro sintético de demostración'),
+    (8934, 'LIBRO', 'Métodos cuantitativos para la evaluación de la investigación', 'Libro sintético de demostración'),
+    (8940, 'GRUPO', 'Grupo de Investigación en Ingeniería de Software', 'Grupo sintético de demostración'),
+    (8941, 'GRUPO', 'Grupo de Investigación en Energías Renovables', 'Grupo sintético de demostración'),
+    (8942, 'GRUPO', 'Grupo de Investigación en Materiales Avanzados', 'Grupo sintético de demostración'),
+    (8950, 'RED', 'Red Iberoamericana de Ingeniería de Software Educativo', 'Red sintética de demostración'),
+    (8951, 'RED', 'Red Nacional de Investigación en Tecnologías de la Información', 'Red sintética de demostración');
+INSERT INTO SIGI4C_OWNER.PUBLICACION
+    (id_publicacion, id_actividad, doi, revista, fecha_publicacion, sjr, cuartil, h_index, issn) VALUES
+    (9010, 8910, '10.5555/rice.2026.001', 'Revista Ecuatoriana de Ingeniería de Software', DATE '2026-03-15', 0.4200, 'Q2', 12, '1390-1234'),
+    (9011, 8911, '10.5555/rice.2026.002', 'Revista Ecuatoriana de Ingeniería de Software', DATE '2026-06-20', 0.4200, 'Q2', 12, '1390-1234'),
+    (9012, 8912, '10.5555/jacr.2025.010', 'Journal of Applied Computing Research', DATE '2025-11-10', 1.1250, 'Q1', 28, '2049-5566'),
+    (9013, 8913, '10.5555/jacr.2025.011', 'Journal of Applied Computing Research', DATE '2025-08-05', 1.1250, 'Q1', 28, '2049-5566'),
+    (9014, 8914, '10.5555/rcs.2025.003', 'Revista de Ciencias de la Computación y Sistemas', DATE '2025-04-22', 0.3600, 'Q3', 9, '1234-5678'),
+    (9015, 8915, '10.5555/rcs.2024.007', 'Revista de Ciencias de la Computación y Sistemas', DATE '2024-10-18', 0.3600, 'Q3', 9, '1234-5678'),
+    (9016, 8916, '10.5555/rcs.2024.008', 'Revista de Ciencias de la Computación y Sistemas', DATE '2024-07-09', 0.3600, 'Q3', 9, '1234-5678'),
+    (9017, 8917, NULL, 'International Journal of Human-Computer Interaction in Education', DATE '2024-02-28', 0.6100, 'Q2', 15, '1875-0001'),
+    (9018, 8918, '10.5555/riii.2023.005', 'Revista Ibérica de Informática Industrial', DATE '2023-09-14', 0.8500, 'Q2', 19, '0952-0001'),
+    (9019, 8919, '10.5555/riii.2023.006', 'Revista Ibérica de Informática Industrial', DATE '2023-05-02', 0.8500, 'Q2', 19, '0952-0001'),
+    (9020, 8920, '10.5555/eduweb.2022.004', 'Revista Iberoamericana de Educación y Tecnología Web', DATE '2022-11-30', 0.2400, 'Q4', 4, '2014-8877'),
+    (9021, 8921, '10.5555/eduweb.2022.005', 'Revista Iberoamericana de Educación y Tecnología Web', DATE '2022-06-12', 0.2400, 'Q4', 4, '2014-8877');
+INSERT INTO SIGI4C_OWNER.LIBRO
+    (id_libro, id_actividad, isbn, editorial, edicion, idioma, fecha_publicacion) VALUES
+    (9100, 8930, '978-9942-00-101-1', 'Editorial Universitaria ESPE', '1.ª', 'Español', DATE '2024-05-10'),
+    (9101, 8931, '978-9942-00-102-8', 'Editorial Académica Andina', '1.ª', 'Español', DATE '2023-08-15'),
+    (9102, 8932, '978-9942-00-103-5', 'Editorial Académica Andina', '2.ª', 'Español', DATE '2025-02-20'),
+    (9103, 8933, NULL, 'Editorial Universitaria ESPE', '1.ª', 'Español', DATE '2025-09-12'),
+    (9104, 8934, '978-9942-00-105-9', 'Editorial Universitaria ESPE', '1.ª', 'Español', DATE '2022-04-04');
+INSERT INTO SIGI4C_OWNER.GRUPO_INVESTIGACION (id_grupo, id_actividad, codigo, estado_institucional) VALUES
+    (9010, 8940, 'GIIS-ESPE', 'ACTIVO'), (9011, 8941, 'GIER-ESPE', 'ACTIVO'), (9012, 8942, 'GIMAT-ESPE', 'INACTIVO');
+INSERT INTO SIGI4C_OWNER.RED_INVESTIGACION (id_red, id_actividad, alcance, estado_institucional) VALUES
+    (9010, 8950, 'INTERNACIONAL', 'ACTIVA'), (9011, 8951, 'NACIONAL', 'ACTIVA');
+INSERT INTO SIGI4C_OWNER.PARTICIPACION (id_participacion, id_persona, id_actividad) VALUES
+    (8401, 7102, 8910), (8402, 7103, 8911), (8403, 7203, 8912), (8404, 7204, 8913),
+    (8405, 7205, 8914), (8406, 7102, 8915), (8407, 7103, 8916), (8408, 7203, 8917),
+    (8409, 7204, 8918), (8410, 7205, 8919), (8411, 7102, 8920), (8412, 7103, 8921),
+    (8420, 7102, 8930), (8421, 7103, 8931), (8422, 7203, 8932), (8423, 7204, 8933), (8424, 7205, 8934),
+    (8430, 7102, 8940), (8431, 7203, 8941), (8432, 7103, 8942),
+    (8440, 7102, 8950), (8441, 7204, 8951);
+INSERT INTO SIGI4C_OWNER.PARTICIPACION_FUNCION VALUES
+    (8420, 'Autor', NULL), (8421, 'Autor', NULL), (8422, 'Autora', NULL), (8423, 'Autor', NULL),
+    (8424, 'Autora', NULL), (8430, 'Coordinador', NULL), (8440, 'Coordinadora', NULL);
 ALTER TABLE SIGI4C_OWNER.PARTICIPACION ADD CONSTRAINT CK_SYNTHETIC_DESTINATION
     CHECK ((id_proyecto IS NULL) <> (id_actividad IS NULL));
 INSERT INTO SIGI4C_OWNER.PARTICIPACION_FUNCION VALUES

@@ -29,7 +29,7 @@
           @if (form.touched && form.invalid) { <p role="alert">Completa la referencia y el resumen.</p> }
         </fieldset>
         <button pButton type="submit" [label]="pending ? 'Reintentar la misma aclaración' : 'Confirmar aclaración'"
-          [loading]="busy" [disabled]="busy"></button>
+          [loading]="busy" [disabled]="busy || (!pending && editable && form.invalid)"></button>
       </form>
     }
     }

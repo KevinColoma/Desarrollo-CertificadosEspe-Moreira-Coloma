@@ -106,6 +106,21 @@ describe('Recepción externa H2', () => {
     expect(component.allowed).toBeFalse(); expect(api.applicant).not.toHaveBeenCalled();
     expect(api.register).not.toHaveBeenCalled();
   });
+  it('impide fechas futuras y correos fuera de .test antes de enviar', () => {
+    component.search();
+    component.form.setValue({ sender: 'docente@example.com', subject: 'Pedido', summary: 'Tres certificados', receivedAt: '2999-01-01T09:00' });
+    component.form.markAllAsTouched();
+    component.reviewRegistration();
+    expect(component.confirmVisible).toBeFalse();
+    expect(component.form.controls.receivedAt.hasError('future')).toBeTrue();
+    expect(component.form.controls.sender.hasError('demoEmail')).toBeTrue();
+    expect(component.message).toContain('fecha de recepción');
+    component.form.controls.receivedAt.setValue('2026-01-01T09:00');
+    component.form.controls.sender.setValue('  ');
+    component.reviewRegistration();
+    expect(component.form.controls.sender.hasError('blank')).toBeTrue();
+    expect(api.register).not.toHaveBeenCalled();
+  });
   it('valida antes de mostrar confirmación y no envía hasta confirmar', () => {
     component.reviewRegistration(); expect(component.confirmVisible).toBeFalse();
     fill(); component.reviewRegistration(); fixture.detectChanges();

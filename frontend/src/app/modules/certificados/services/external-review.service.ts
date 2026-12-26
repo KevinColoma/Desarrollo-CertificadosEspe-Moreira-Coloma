@@ -22,4 +22,8 @@ export class ExternalReviewService {
     return this.http.get(`${this.url}/${caseId}/requests/${requestId}/certificate.pdf`,
       { withCredentials: true, responseType: 'blob', observe: 'response' }).pipe(timeout(15000));
   }
+  preview(caseId: number, requestId: number) {
+    return this.http.get(`${this.url}/${caseId}/requests/${requestId}/certificate-preview.pdf`,
+      { withCredentials: true, responseType: 'blob', observe: 'response' }).pipe(timeout(30000));
+  }
 }

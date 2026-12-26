@@ -19,4 +19,5 @@ public interface ExternalReviewRepository {
     int transition(long caseId, long requestId, long actorId, String previous, String next);
     void insertCertificate(long requestId, String identifier, LocalDateTime now);
     PdfSource pdfSource(long caseId, long requestId, long actorId);
+    default PdfSource pendingPreviewSource(long caseId, long requestId, long analystId) { return null; }
 }

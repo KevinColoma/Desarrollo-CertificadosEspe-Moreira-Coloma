@@ -75,7 +75,7 @@ class CertificatePreviewAssetsTest {
         return new CertificateDocumentMetadata(10000, 8104, 10000, "SYNTHETIC", time, time);
     }
     private static CertificatePreviewContext context() {
-        return new CertificatePreviewContext("Docente Uno", new ParticipationDetailResponseDTO(8104, "LIBRO",
+        return new CertificatePreviewContext("Carlos Alberto Andrade Vega", new ParticipationDetailResponseDTO(8104, "LIBRO",
                 "Libro", "REGISTRADA", null, null, null, List.of(), null, null, List.of()));
     }
 }

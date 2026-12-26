@@ -237,7 +237,7 @@ class Sigi4cRequestsHttpTest {
         assertThat(context.getBeansOfType(ParticipationQueryRepository.class)).isEmpty();
         assertThat(context.getBeansOfType(IdentityQueryService.class)).isEmpty();
         assertThat(context.getBean(PersonIdentityReader.class).findById(7101).orElseThrow().firstNames())
-                .isEqualTo("Docente");
+                .isEqualTo("Carlos Alberto");
         assertThat(context.getBeansOfType(InternalRequestQueryRepository.class)).isEmpty();
         assertThat(context.getBeansOfType(Sigi4cDataSourceConfiguration.Pools.class)).isEmpty();
         assertThat(store.read).isNotSameAs(store.register);
@@ -255,7 +255,7 @@ class Sigi4cRequestsHttpTest {
     void completeTeacherJourneyDiscoversParticipationRegistersAndFindsTheSameRequest() throws Exception {
         var actor = login("one");
         mvc.perform(get("/api/v1.0/private/me").session(actor.session())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.displayName").value("Docente Uno"))
+                .andExpect(jsonPath("$.displayName").value("Carlos Alberto Andrade Vega"))
                 .andExpect(jsonPath("$.roles[0]").value("DOCENTE"))
                 .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("CREATE_OWN_INTERNAL_REQUEST")));
         var portfolio = mvc.perform(get(ApiConstants.OWN_PARTICIPATIONS).session(actor.session())
@@ -411,7 +411,8 @@ class Sigi4cRequestsHttpTest {
     void validIdentityWithoutTeacherRoleNeverAcquiresBusinessPermissions(String alias) throws Exception {
         var actor = login(alias);
         mvc.perform(get("/api/v1.0/private/me").session(actor.session())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.displayName").value("norole".equals(alias) ? "Sin Roles" : "Rol No docente"))
+                .andExpect(jsonPath("$.displayName").value("norole".equals(alias)
+                        ? "Marco Vinicio Villacís Torres" : "Fernando Javier Jácome Ruiz"))
                 .andExpect(jsonPath("$.permissions.length()").value(1))
                 .andExpect(jsonPath("$.permissions[0]").value("VIEW_OWN_CONTEXT"));
         mvc.perform(get(ApiConstants.OWN_PARTICIPATIONS).session(actor.session())).andExpect(status().isForbidden());

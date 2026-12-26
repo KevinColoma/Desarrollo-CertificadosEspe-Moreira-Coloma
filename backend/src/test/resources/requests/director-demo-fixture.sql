@@ -1,7 +1,7 @@
 -- Archivo: director-demo-fixture.sql. Modulo: certificados.
 -- Solo H2: auditoria de confirmacion simulada y ocho proyectos en cinco departamentos.
 -- Conserva los proyectos 8801/8802 y todas sus relaciones; no crea participaciones ni historicos.
-CREATE TABLE SIGI4C_OWNER.DEMO_SIGNATURE_CONFIRMATION (
+CREATE TABLE IF NOT EXISTS SIGI4C_OWNER.DEMO_SIGNATURE_CONFIRMATION (
     id_solicitud BIGINT PRIMARY KEY REFERENCES SIGI4C_OWNER.SOLICITUD_CERTIFICADO,
     id_revision BIGINT NOT NULL UNIQUE REFERENCES SIGI4C_OWNER.REVISION_ADMINISTRATIVA,
     actor_id BIGINT NOT NULL REFERENCES SIGI4C_OWNER.PERSONA,

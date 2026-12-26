@@ -65,7 +65,7 @@ class Sigi4cFullSyntheticDemoHttpTest {
         try (var pdf = Loader.loadPDF(pdfResponse.body())) {
             assertThat(pdf.getNumberOfPages()).isEqualTo(1);
             assertThat(new PDFTextStripper().getText(pdf)).contains("SIN VALIDEZ INSTITUCIONAL",
-                    "VISTA PREVIA", "Docente Uno", "el libro", "Libro integral sin proyecto", "Autora",
+                    "VISTA PREVIA", "Carlos Alberto Andrade Vega", "el libro", "Libro integral sin proyecto", "Autora",
                     "SYNTHETIC-LAB-" + id, "No registrado");
             assertThat(pdf.getSignatureDictionaries()).isEmpty();
         }
@@ -102,7 +102,7 @@ class Sigi4cFullSyntheticDemoHttpTest {
             var service = normal.getBean(InternalRequestCommandService.class);
             try {
                 SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                        new MockPrincipal("docente-carlos", 7101, "Docente Uno", List.of("DOCENTE")), null,
+                        new MockPrincipal("docente-carlos", 7101, "Carlos Alberto Andrade Vega", List.of("DOCENTE")), null,
                         List.of(new SimpleGrantedAuthority("CREATE_OWN_INTERNAL_REQUEST"))));
                 assertThat(service.register(8104).request().status()).isEqualTo("REGISTRADA");
                 assertThat(normal.getBeansOfType(CertificateTechnicalPdfService.class)).isEmpty();

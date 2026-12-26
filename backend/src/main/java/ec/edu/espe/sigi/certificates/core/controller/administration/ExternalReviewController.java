@@ -43,6 +43,14 @@ public class ExternalReviewController {
         catch(java.io.IOException exception) { throw new BusinessException("Envía únicamente resolución y motivo válidos."); }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.decide(caseId,requestId,input));
     }
+    @GetMapping("/certificate-preview.pdf")
+    public ResponseEntity<byte[]> preview(@PathVariable long caseId,@PathVariable long requestId) {
+        byte[] bytes=pdf.preview(caseId,requestId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF).contentLength(bytes.length)
+                .header("X-Content-Type-Options","nosniff").header("X-Certificate-Document-Mode","preview")
+                .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.inline()
+                        .filename("vista-previa-certificado-solicitud-"+requestId+".pdf").build().toString()).body(bytes);
+    }
     @GetMapping("/certificate.pdf")
     public ResponseEntity<byte[]> download(@PathVariable long caseId,@PathVariable long requestId) {
         byte[] bytes=pdf.generate(caseId,requestId);

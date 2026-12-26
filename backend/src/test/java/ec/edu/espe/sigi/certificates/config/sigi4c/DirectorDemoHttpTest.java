@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.*;
 import ec.edu.espe.sigi.certificates.core.dto.administration.DirectorDemoDTO.Confirm;
 import ec.edu.espe.sigi.certificates.core.repository.administration.*;
 import ec.edu.espe.sigi.certificates.core.service.administration.DirectorDemoService;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.*;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -76,6 +78,48 @@ class DirectorDemoHttpTest {
         assertThat(analyst.get(request()+"/certificate.pdf").statusCode()).isEqualTo(200);
         assertThat(analyst.post(CASES+"/"+caseId+"/close","{}").statusCode()).isEqualTo(200);
         assertThat(director.post(signature(),confirm(approved)).statusCode()).isEqualTo(200); // Replay tras cierre.
+    }
+    @Test void directorSeesRelevantDetailAndUnsignedPreviewBeforeConfirmingSignature() throws Exception {
+        var approved = approve();
+        String detailUrl = DIRECTOR + "/pending-signatures/" + caseId + "/requests/" + requestId;
+        assertThat(analyst.get(detailUrl).statusCode()).isEqualTo(403);
+        assertThat(analyst.get(detailUrl + "/preview.pdf").statusCode()).isEqualTo(403);
+        assertThat(new Actor().get(detailUrl).statusCode()).isEqualTo(401);
+        var detail = JSON.readTree(director.get(detailUrl).body());
+        assertThat(detail.path("caseInfo").path("applicantName").asText()).isEqualTo("Andrés Esteban Sánchez Herrera");
+        assertThat(detail.path("summary").asText()).isEqualTo("Correo sintetico");
+        assertThat(detail.path("request").path("participationId").asLong()).isEqualTo(8301);
+        assertThat(detail.path("request").path("category").asText()).isEqualTo("PROYECTO");
+        assertThat(detail.path("request").path("title").asText()).isEqualTo("Proyecto integral");
+        assertThat(detail.path("request").path("state").asText()).isEqualTo("APROBADA");
+        assertThat(detail.path("reviews").get(0).path("reason").asText()).isEqualTo("Ensayo");
+        var preview = director.get(detailUrl + "/preview.pdf");
+        assertThat(preview.statusCode()).isEqualTo(200);
+        assertThat(preview.headers().firstValue("content-type")).hasValue("application/pdf");
+        assertThat(preview.headers().firstValue("content-disposition").orElseThrow()).contains("inline");
+        try (var pdf = Loader.loadPDF(preview.body())) {
+            assertThat(pdf.getNumberOfPages()).isEqualTo(1);
+            var text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertThat(text).contains("VISTA PREVIA", "Firma por confirmar", "SIN VALIDEZ INSTITUCIONAL",
+                    "Andrés Esteban Sánchez Herrera", "Proyecto integral").doesNotContain("DOCUMENTO DE DEMOSTRACIÓN");
+        }
+        assertThat(director.post(signature(), confirm(approved)).statusCode()).isEqualTo(200);
+        String requestUrl = request();
+        var analystPreview = analyst.get(requestUrl + "/certificate-preview.pdf");
+        assertThat(analystPreview.statusCode()).isEqualTo(200);
+        assertThat(analystPreview.headers().firstValue("X-Certificate-Document-Mode")).hasValue("preview");
+        try (var pdf = Loader.loadPDF(analystPreview.body())) {
+            var text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertThat(text).contains("VISTA PREVIA", "Patricia Mónica Cevallos Núñez",
+                    "Firma pendiente de adjuntar en la descarga").doesNotContain("DOCUMENTO DE DEMOSTRACIÓN");
+        }
+        var finalPdf = analyst.get(requestUrl + "/certificate.pdf");
+        assertThat(finalPdf.statusCode()).isEqualTo(200);
+        try (var pdf = Loader.loadPDF(finalPdf.body())) {
+            var text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertThat(text).contains("DOCUMENTO DE DEMOSTRACIÓN", "Patricia Mónica Cevallos Núñez",
+                    "Fecha de firma:").doesNotContain("VISTA PREVIA");
+        }
     }
     @Test void directorCannotReceiveAssignReviewClarifyDownloadOrCloseAndAnalystsCannotSignOrReadDashboard() throws Exception {
         assertThat(director.send("POST","/api/v1.0/private/reception/cases",INPUT,director.csrf(),UUID.randomUUID().toString()).statusCode()).isEqualTo(403);
@@ -147,7 +191,13 @@ class DirectorDemoHttpTest {
         assertThat(data.path("departments").findValuesAsText("department")).containsExactly(
                 "Computación","Eléctrica","Exactas","Mecánica","Seguridad");
         assertThat(data.path("departments").findValuesAsText("projects")).containsExactly("2","2","1","2","1");
-        assertThat(data.size()).isEqualTo(4); // Solo tres KPI y su distribucion.
+        assertThat(data.size()).isEqualTo(8); // Tres KPI de proyectos, distribucion y cinco bloques ampliados.
+        assertThat(data.path("categories").size()).isEqualTo(5);
+        assertThat(data.path("categories").findValuesAsText("key")).containsExactly(
+                "PROYECTOS", "LIBROS", "PUBLICACIONES", "GRUPOS", "REDES");
+        assertThat(data.path("productionByDepartment").size()).isGreaterThanOrEqualTo(5);
+        assertThat(data.path("publicationsByYear").size()).isGreaterThanOrEqualTo(4);
+        assertThat(data.path("publicationsByQuartile").size()).isGreaterThanOrEqualTo(4);
         // Datos nuevos exclusivos de esta H2: EN_CIERRE no equivale a finalizado.
         jdbc.update("""
             INSERT INTO SIGI4C_OWNER.PROYECTO_INVESTIGACION (id_proyecto,codigo,nombre,estado)

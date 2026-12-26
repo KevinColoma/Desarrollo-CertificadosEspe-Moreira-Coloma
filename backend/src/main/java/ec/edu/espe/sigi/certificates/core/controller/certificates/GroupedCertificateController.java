@@ -30,8 +30,31 @@ public class GroupedCertificateController {
 
     public GroupedCertificateController(GroupedCertificateService service) { this.service = service; }
 
+    @PostMapping(value = "/preview", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> preview(@RequestBody byte[] body) {
+        var selection = selection(body);
+        byte[] bytes = service.preview(selection);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
+                .header("X-Content-Type-Options", "nosniff")
+                .header("X-Certificate-Document-Mode", "preview")
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename("vista-previa-certificado.pdf").build().toString())
+                .body(bytes);
+    }
+
     @PostMapping(value = "/generate", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<byte[]> generate(@RequestBody byte[] body) {
+        var selection = selection(body);
+        var result = service.generate(selection);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
+                .header("X-Content-Type-Options", "nosniff")
+                .header("X-Certificate-Id", Long.toString(result.id()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("certificado-agrupado-" + result.id() + ".pdf").build().toString())
+                .body(result.pdf());
+    }
+
+    private java.util.List<Long> selection(byte[] body) {
         GroupedCertificateRequestDTO input;
         try {
             if (body.length > 4096) throw new BusinessException("Selección demasiado grande.");
@@ -39,14 +62,10 @@ public class GroupedCertificateController {
         } catch (java.io.IOException failure) {
             throw new BusinessException("Envía únicamente una lista de participaciones válidas.");
         }
-        if (input == null) throw new BusinessException("Selecciona las participaciones.");
-        var result = service.generate(input.participationIds());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
-                .header("X-Content-Type-Options", "nosniff")
-                .header("X-Certificate-Id", Long.toString(result.id()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename("certificado-agrupado-" + result.id() + ".pdf").build().toString())
-                .body(result.pdf());
+        if (input == null || input.participationIds() == null) {
+            throw new BusinessException("Selecciona las participaciones.");
+        }
+        return input.participationIds();
     }
 
     @ExceptionHandler(PdfGenerationException.class)

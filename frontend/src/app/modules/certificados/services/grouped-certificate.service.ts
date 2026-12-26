@@ -16,12 +16,18 @@ export class GroupedCertificateService {
               private readonly auth: AuthService) {}
 
   generate(participationIds: readonly number[], revision: number) {
+    return this.request('generate', participationIds, revision);
+  }
+  preview(participationIds: readonly number[], revision: number) {
+    return this.request('preview', participationIds, revision);
+  }
+  private request(action: 'generate' | 'preview', participationIds: readonly number[], revision: number) {
     const ids = [...participationIds].sort((a, b) => a - b);
     const obsolete = this.auth.sessionPermissions$.pipe(filter(session =>
       session?.revision !== revision || !session.permissions.includes(GENERATE_OWN_GROUPED_CERTIFICATE)));
     return defer(() => this.auth.isMockMode() && this.auth.hasPermission(GENERATE_OWN_GROUPED_CERTIFICATE)
       ? this.mock.withFreshCsrf(options => this.http.post(
-        `${environment.appApiUrl}/private/me/grouped-certificates/generate`,
+        `${environment.appApiUrl}/private/me/grouped-certificates/${action}`,
         { participationIds: ids }, { ...options, responseType: 'blob', observe: 'response' },
       )) : EMPTY,
     ).pipe(timeout(30_000), takeUntil(obsolete));

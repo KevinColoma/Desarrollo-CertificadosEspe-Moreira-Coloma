@@ -74,4 +74,7 @@ public class JdbcExternalReviewRepository implements ExternalReviewRepository {
     @Override public PdfSource pdfSource(long caseId,long requestId,long actorId) {
         return new JdbcExternalCertificateSource(jdbc).find(caseId,requestId,actorId);
     }
+    @Override public PdfSource pendingPreviewSource(long caseId,long requestId,long analystId) {
+        return new JdbcExternalCertificateSource(jdbc).findPending(caseId,requestId,analystId);
+    }
 }

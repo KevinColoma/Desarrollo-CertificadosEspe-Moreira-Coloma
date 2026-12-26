@@ -4,14 +4,20 @@
  */
 package ec.edu.espe.sigi.certificates.core.service.administration;
 
+import ec.edu.espe.sigi.certificates.core.dto.administration.AdministrativeCaseDTO;
 import ec.edu.espe.sigi.certificates.core.dto.administration.DirectorDemoDTO.*;
+import ec.edu.espe.sigi.certificates.core.dto.administration.ExternalReviewDTO;
 import ec.edu.espe.sigi.certificates.core.dto.administration.ExternalReviewDTO.Resolution;
 import ec.edu.espe.sigi.certificates.core.exception.*;
+import ec.edu.espe.sigi.certificates.core.model.certificates.CertificateDocumentMetadata;
+import ec.edu.espe.sigi.certificates.core.model.certificates.CertificatePreviewContext;
 import ec.edu.espe.sigi.certificates.core.repository.administration.*;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.*;
+import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.LongSupplier;
 
 public final class DirectorDemoService {
@@ -25,14 +31,22 @@ public final class DirectorDemoService {
     private final TransactionTemplate write;
     private final TransactionTemplate read;
     private final Clock clock;
+    private final BiFunction<CertificateDocumentMetadata, CertificatePreviewContext, byte[]> previewGenerator;
     public static final class Conflict extends RuntimeException {
         public Conflict() { super("La solicitud no está pendiente de esta firma o cambió de estado. Actualiza la bandeja."); }
     }
     public DirectorDemoService(DirectorDemoRepository repository, AdministrativeCaseRepository cases,
             ExternalReviewRepository reviews, LongSupplier signer, LongSupplier viewer,
             PlatformTransactionManager manager, Clock clock) {
+        this(repository, cases, reviews, signer, viewer, manager, clock, null);
+    }
+    public DirectorDemoService(DirectorDemoRepository repository, AdministrativeCaseRepository cases,
+            ExternalReviewRepository reviews, LongSupplier signer, LongSupplier viewer,
+            PlatformTransactionManager manager, Clock clock,
+            BiFunction<CertificateDocumentMetadata, CertificatePreviewContext, byte[]> previewGenerator) {
         this.repository=repository; this.cases=cases; this.reviews=reviews;
         this.signer=signer; this.viewer=viewer; this.clock=clock;
+        this.previewGenerator=previewGenerator;
         write=new TransactionTemplate(manager); read=new TransactionTemplate(manager);
         read.setReadOnly(true); read.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     }
@@ -41,6 +55,32 @@ public final class DirectorDemoService {
         signer.getAsLong();
         if(page<0 || size<1 || size>100) throw new BusinessException("La página o el tamaño no son válidos.");
         return read.execute(status -> new PendingPage(repository.pending(page,size),repository.pendingCount(),page,size));
+    }
+    public PendingDetail pendingDetail(long caseId, long requestId) {
+        long actor = signer.getAsLong();
+        return read.execute(status -> {
+            var detail = cases.detail(new AdministrativeCaseAccess.Scope(actor, true), caseId);
+            if (detail == null) throw new ResourceNotFoundException("No se encontró la solicitud externa.");
+            var request = detail.requests().stream().filter(item -> item.requestId() == requestId).findFirst()
+                    .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud externa."));
+            if (!"APROBADA".equals(request.state())) throw new Conflict();
+            return new PendingDetail(detail.caseInfo(), detail.summary(), request,
+                    reviews.history(caseId, requestId, detail.caseInfo().analystId()));
+        });
+    }
+    public byte[] preview(long caseId, long requestId) {
+        long actor = signer.getAsLong();
+        if (previewGenerator == null) throw new PdfGenerationException();
+        return read.execute(status -> {
+            var detail = cases.detail(new AdministrativeCaseAccess.Scope(actor, true), caseId);
+            if (detail == null) throw new ResourceNotFoundException("No se encontró la solicitud externa.");
+            var request = detail.requests().stream().filter(item -> item.requestId() == requestId).findFirst()
+                    .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud externa."));
+            if (!"APROBADA".equals(request.state())) throw new Conflict();
+            var source = reviews.pendingPreviewSource(caseId, requestId, detail.caseInfo().analystId());
+            if (source == null) throw new PdfGenerationException();
+            return previewGenerator.apply(source.metadata(), source.context());
+        });
     }
     public Signature confirm(long caseId,long requestId,Confirm input) {
         long actor=signer.getAsLong();

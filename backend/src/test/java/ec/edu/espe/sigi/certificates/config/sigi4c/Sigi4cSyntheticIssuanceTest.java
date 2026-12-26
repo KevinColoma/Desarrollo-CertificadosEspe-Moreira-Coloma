@@ -146,7 +146,7 @@ class Sigi4cSyntheticIssuanceTest {
     }
     private static void authenticate() {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                new MockPrincipal("docente-carlos", 7101, "Docente Uno", List.of("DOCENTE")), null,
+                new MockPrincipal("docente-carlos", 7101, "Carlos Alberto Andrade Vega", List.of("DOCENTE")), null,
                 List.of(new SimpleGrantedAuthority("CREATE_OWN_INTERNAL_REQUEST"))));
     }
 }

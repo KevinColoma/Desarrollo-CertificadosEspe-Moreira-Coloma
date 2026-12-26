@@ -93,7 +93,7 @@ class AdministrativeFollowupServiceTest {
         var pdf=new ExternalCertificatePdfService(reviews,reviewAccess(7603),new JdbcTransactionManager(store.owner),generator::generate);
         for(long id:List.of(10000L,10001L)) try(var document=Loader.loadPDF(pdf.generate(12000,id))) {
             String text=new PDFTextStripper().getText(document).replaceAll("\\s+"," ");
-            assertThat(text).contains("Exdocente Demo").doesNotContain("Analista Uno");
+            assertThat(text).contains("Andrés Esteban Sánchez Herrera").doesNotContain("Andrea Belén Salazar Mora");
             if(id==10001) assertThat(text).contains("Libro integral sin proyecto","SYNTHETIC-ISBN");
         }
         assertThat(review().history(12000,10001)).isEqualTo(issued);

@@ -7,14 +7,18 @@ package ec.edu.espe.sigi.certificates.core.service.certificates;
 
 import ec.edu.espe.sigi.certificates.core.model.certificates.CertificateDocumentMetadata;
 import ec.edu.espe.sigi.certificates.core.model.certificates.CertificatePreviewContext;
+import ec.edu.espe.sigi.certificates.core.model.certificates.CertificateSigner;
 import ec.edu.espe.sigi.certificates.core.model.certificates.GroupedCertificateDocument;
 import ec.edu.espe.sigi.certificates.core.dto.research.ParticipationDetailResponseDTO;
 import ec.edu.espe.sigi.certificates.core.dto.research.ParticipationDetailResponseDTO.*;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -29,31 +33,16 @@ public final class CertificatePreviewRenderer {
     private static final Pattern TOKEN = Pattern.compile("\\{\\{([a-zA-Z]+)\\}\\}");
     private static final String HTML = loadTemplate(TEMPLATE);
     private static final String DEMO_HTML = loadTemplate("/certificates/preview/research-demo-v4.html");
-    private static final String EXTERNAL_HTML = DEMO_HTML.replace("data-template-version=\"research-demo-v4\"",
-            "data-template-version=\"research-demo-v4-external-state-v1\"");
-    private static final String GROUP_HTML = loadTemplate("/certificates/preview/research-demo-v5.html");
-    private static final String GROUP_ITEM = """
-            <main class="{{pageClass}}">
-              <table class="header"><tbody><tr>
-                <td class="logo"><img src="sigi-preview:institution-logo" alt="ESPE" /></td>
-                <td>PARTICIPACIÓN EN INVESTIGACIÓN</td>
-                <td class="unit">UNIDAD DE GESTIÓN DE<br />LA INVESTIGACIÓN (UGI)</td>
-              </tr></tbody></table>
-              <p class="crest"><img src="sigi-preview:crest" alt="Escudo ESPE" /></p>
-              <p class="institution">UNIVERSIDAD DE LAS FUERZAS ARMADAS ESPE</p>
-              <h1>CERTIFICADO</h1>
-              <p class="intro">A favor de:</p><p class="recipient">{{recipient}}</p>
-              <p class="body">Según la información registrada, consta su participación en:</p>
-              <p class="item-name">{{category}} · {{name}}</p>
-              <p>Funciones desempeñadas: {{functions}}.</p>
-              <p>Período de participación. {{period}}</p>
-              <p>Estado de participación: {{participationStatus}}.</p>
-              <p class="details">{{details}}</p>
-              <p class="details">{{projects}}</p>
-              <p class="date">Sangolquí, {{emissionDate}}</p>
-              <p class="signature">Espacio reservado para firma<br />Nombre y cargo pendientes de confirmación</p>
-              <p class="reference">Elemento {{position}} de {{total}} · Participación {{participationId}}</p>
-            </main>
+    private static final String V6_HTML = loadTemplate("/certificates/preview/research-demo-v6.html");
+    private static final String V6_HEADER = """
+            <table class="header"><tbody><tr>
+              <td class="logo"><img src="sigi-preview:institution-logo" alt="ESPE" /></td>
+              <td>PARTICIPACIÓN EN INVESTIGACIÓN</td>
+              <td class="unit">UNIDAD DE GESTIÓN DE<br />LA INVESTIGACIÓN (UGI)</td>
+            </tr></tbody></table>
+            <p class="crest"><img src="sigi-preview:crest" alt="Escudo ESPE" /></p>
+            <p class="institution">UNIVERSIDAD DE LAS FUERZAS ARMADAS ESPE</p>
+            <h1>CERTIFICADO</h1>
             """;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("es"));
 
@@ -63,15 +52,6 @@ public final class CertificatePreviewRenderer {
     }
 
     public String render(CertificateDocumentMetadata metadata, CertificatePreviewContext context) {
-        return render(metadata, context, false);
-    }
-
-    // Variante externa: mismo diseno v4, datos ampliados sin alterar la plantilla aprobada.
-    public String renderExternal(CertificateDocumentMetadata metadata, CertificatePreviewContext context) {
-        return render(metadata, context, true);
-    }
-
-    private String render(CertificateDocumentMetadata metadata, CertificatePreviewContext context, boolean external) {
         var p = context.participation();
         if (p.participationId() != metadata.participationId()) {
             throw new IllegalArgumentException("Preview participation mismatch.");
@@ -90,42 +70,194 @@ public final class CertificatePreviewRenderer {
                 : p.functions().stream().map(Function::name).collect(Collectors.joining("; ")));
         // Solo fechas de PARTICIPACION; nunca usar la duracion del proyecto como sustituto.
         values.put("period", "Inicio: " + date(p.startDate()) + ". Fin: " + date(p.endDate()) + ".");
-        values.put("details", categoryDetails(p.category(), p.directProject(), p.activity())
-                + (external ? " · " + projectSummary(p) : ""));
+        values.put("details", categoryDetails(p.category(), p.directProject(), p.activity()));
         // Redaccion exclusiva de demostracion, no texto aprobado ni reconstruccion historica.
         values.put("body", "Según la información registrada, consta su participación en " + subject + " «" + p.name() + "».");
         values.put("emissionDate", DATE.format(metadata.issuedAt()));
-        return substitute(external ? EXTERNAL_HTML : DEMO_HTML, values);
+        return substitute(DEMO_HTML, values);
+    }
+
+    // Variante externa v6: certificacion textual y tabla ejecutiva de un registro.
+    public String renderExternal(CertificateDocumentMetadata metadata, CertificatePreviewContext context) {
+        return renderV6External(metadata, context, false);
+    }
+
+    public String renderExternalPreview(CertificateDocumentMetadata metadata, CertificatePreviewContext context) {
+        return renderV6External(metadata, context, true);
+    }
+
+    private String renderV6External(CertificateDocumentMetadata metadata, CertificatePreviewContext context, boolean preview) {
+        var p = context.participation();
+        if (p.participationId() != metadata.participationId()) {
+            throw new IllegalArgumentException("Preview participation mismatch.");
+        }
+        return renderV6Document(metadata.identifier(), context.recipientName(), context.department(),
+                metadata.issuedAt(), List.of(p), context.signer(), preview);
     }
 
     public String renderGrouped(GroupedCertificateDocument document) {
-        var pages = new StringBuilder();
-        for (int i = 0; i < document.items().size(); i++) {
-            var item = document.items().get(i);
-            var values = new HashMap<String, String>();
-            values.put("pageClass", i == 0 ? "first-item" : "next-item");
-            values.put("recipient", document.recipient());
-            values.put("category", categoryLabel(item.category()));
-            values.put("name", item.name());
-            values.put("functions", item.functions().isEmpty() ? "No registradas"
-                    : item.functions().stream().map(Function::name).collect(Collectors.joining("; ")));
-            values.put("period", "Inicio: " + date(item.startDate()) + ". Fin: " + date(item.endDate()) + ".");
-            values.put("participationStatus", item.participationStatus().replace('_', ' '));
-            values.put("details", categoryDetails(item.category(), item.directProject(), item.activity()));
-            values.put("projects", projectSummary(item));
-            values.put("emissionDate", DATE.format(document.issuedAt()));
-            values.put("position", Integer.toString(i + 1));
-            values.put("total", Integer.toString(document.items().size()));
-            values.put("participationId", Long.toString(item.participationId()));
-            pages.append(substitute(GROUP_ITEM, values));
+        return renderV6Document(document.identifier(), document.recipient(), document.department(),
+                document.issuedAt(), document.items(), document.signer(), false);
+    }
+
+    public String renderGroupedPreview(GroupedCertificateDocument document) {
+        return renderV6Document("VISTA PREVIA (identificador pendiente)", document.recipient(), document.department(),
+                document.issuedAt(), document.items(), document.signer(), true);
+    }
+
+    private String renderV6Document(String identifier, String recipient, String department, OffsetDateTime issuedAt,
+                                    List<ParticipationDetailResponseDTO> items, CertificateSigner signer, boolean preview) {
+        var rows = new StringBuilder();
+        var counts = new LinkedHashMap<String, Integer>();
+        for (int i = 0; i < items.size(); i++) {
+            var item = items.get(i);
+            rows.append(v6Row(i + 1, item, i % 2 == 1));
+            counts.merge(v6CategoryLabel(item.category()), 1, Integer::sum);
         }
-        // Solo el HTML generado arriba es insertado sin escape; nunca contenido HTML del cliente.
-        return TOKEN.matcher(GROUP_HTML).replaceAll(match -> Matcher.quoteReplacement(
-                switch (match.group(1)) {
-                    case "pages" -> pages.toString();
-                    case "identifier" -> escape(document.identifier());
-                    default -> throw new IllegalArgumentException("Unknown grouped template token.");
-                }));
+        var content = new StringBuilder(4096);
+        content.append("<main data-template-version=\"research-demo-v6\">").append(V6_HEADER);
+        if (preview) content.append("<p class=\"watermark\">VISTA PREVIA — SIN VALIDEZ INSTITUCIONAL</p>");
+        content.append("<p class=\"certify\">Se certifica que <strong>").append(escape(recipient))
+                .append("</strong>, ").append(escape(docentePhrase(department)))
+                .append(", registra las siguientes actividades de investigación:</p>");
+        content.append("<p class=\"summary\">Total de registros: ").append(items.size())
+                .append(" (").append(escape(v6Summary(counts))).append(").</p>");
+        content.append("<table class=\"records\"><thead><tr>")
+                .append("<th class=\"col-num num\">N.º</th><th class=\"col-type\">Tipo</th>")
+                .append("<th class=\"col-title\">Registro</th><th class=\"col-features\">Características</th>")
+                .append("<th class=\"col-part\">Participación</th></tr></thead><tbody>")
+                .append(rows).append("</tbody></table>");
+        content.append("<div class=\"signature-area\">")
+                .append("<p class=\"place-date\">Sangolquí, ").append(escape(DATE.format(issuedAt))).append("</p>")
+                .append("<div class=\"signature-block\">");
+        if (signer == null) {
+            content.append("<div class=\"signature-placeholder\">Firma por confirmar</div>")
+                    .append("<p class=\"signer-name\">Dirección de Investigación</p>")
+                    .append("<p class=\"signer-role\">Director(a) de Investigación</p>");
+        } else {
+            content.append(preview
+                    ? "<div class=\"signature-placeholder\">Firma pendiente de adjuntar en la descarga</div>"
+                    : "<p><img class=\"signature-image\" src=\"sigi-preview:signature\" alt=\"Firma\" /></p>");
+            content.append("<p class=\"signer-name\">").append(escape(signer.name())).append("</p>")
+                    .append("<p class=\"signer-role\">").append(escape(signer.role())).append("</p>")
+                    .append("<p class=\"signed-date\">Fecha de firma: ")
+                    .append(escape(DATE.format(signer.signedAt()))).append("</p>");
+        }
+        content.append("</div>");
+        content.append("<p class=\"reference\">Documento de demostración · ")
+                .append(escape(identifier)).append(" · ").append(items.size()).append(" registro(s)</p>")
+                .append("</div></main>");
+        String notice = preview ? "VISTA PREVIA · SIN VALIDEZ INSTITUCIONAL"
+                : "DOCUMENTO DE DEMOSTRACIÓN · SIN VALIDEZ INSTITUCIONAL";
+        String density = items.size() > 12 ? "compact" : "standard";
+        return TOKEN.matcher(V6_HTML).replaceAll(match -> Matcher.quoteReplacement(switch (match.group(1)) {
+            case "content" -> content.toString();
+            case "footerNotice" -> escape(notice);
+            case "identifier" -> escape(identifier);
+            case "density" -> density;
+            default -> throw new IllegalArgumentException("Unknown certificate template token.");
+        }));
+    }
+
+    private static String docentePhrase(String department) {
+        return department == null || department.isBlank() ? "docente" : "docente del departamento de " + department.trim();
+    }
+
+    private static String v6CategoryLabel(String category) {
+        return switch (category) {
+            case "PROYECTO" -> "Proyecto";
+            case "LIBRO" -> "Libro";
+            case "PUBLICACION" -> "Publicación (artículo)";
+            case "GRUPO" -> "Grupo de investigación";
+            case "RED" -> "Red de investigación";
+            default -> throw new IllegalArgumentException("Unknown preview category.");
+        };
+    }
+
+    private static String v6Summary(Map<String, Integer> counts) {
+        if (counts.isEmpty()) return "";
+        var parts = new java.util.ArrayList<String>();
+        counts.forEach((label, count) -> parts.add(count + " "
+                + (count == 1 ? label.toLowerCase(Locale.ROOT) : v6Plural(label))));
+        if (parts.size() == 1) return parts.get(0);
+        return String.join(", ", parts.subList(0, parts.size() - 1)) + " y " + parts.get(parts.size() - 1);
+    }
+
+    private static String v6Plural(String label) {
+        return switch (label) {
+            case "Proyecto" -> "proyectos";
+            case "Libro" -> "libros";
+            case "Publicación (artículo)" -> "publicaciones (artículos)";
+            case "Grupo de investigación" -> "grupos de investigación";
+            case "Red de investigación" -> "redes de investigación";
+            default -> label.toLowerCase(Locale.ROOT);
+        };
+    }
+
+    private static String v6Row(int position, ParticipationDetailResponseDTO item, boolean alternate) {
+        var functions = item.functions().isEmpty() ? "No registradas"
+                : item.functions().stream().map(Function::name).collect(Collectors.joining("; "));
+        var participation = "<div class=\"line\">Funciones: " + escape(functions) + "</div>"
+                + "<div class=\"line\">Período: "
+                + escape("Inicio: " + date(item.startDate()) + " · Fin: " + date(item.endDate())) + "</div>"
+                + "<div class=\"line\">Estado de la participación: "
+                + escape(present(item.participationStatus()).replace('_', ' ')) + "</div>";
+        return "<tr" + (alternate ? " class=\"alt\"" : "") + "><td class=\"num\">" + position + "</td>"
+                + "<td>" + escape(v6CategoryLabel(item.category())) + "</td>"
+                + "<td><div class=\"record-title\">" + escape(item.name()) + "</div></td>"
+                + "<td>" + v6Features(item) + "</td><td>" + participation + "</td></tr>\n";
+    }
+
+    private static String v6Features(ParticipationDetailResponseDTO item) {
+        var category = item.category();
+        var html = new StringBuilder();
+        if ("PROYECTO".equals(category)) {
+            var project = item.directProject();
+            if (project == null || item.activity() != null) throw new IllegalArgumentException("Preview project mismatch.");
+            line(html, "Código del proyecto: " + present(project.code()));
+            line(html, "Estado del proyecto: " + projectStatus(project.status()) + ".");
+        } else {
+            if (item.directProject() != null) throw new IllegalArgumentException("Preview activity mismatch.");
+            var activity = item.activity();
+            if (activity == null || activity.categoryDetails() == null) {
+                line(html, "Datos específicos no registrados");
+            } else {
+                var d = activity.categoryDetails();
+                if ("LIBRO".equals(category) && d instanceof BookDetails b) {
+                    line(html, "ISBN: " + present(b.isbn()));
+                    line(html, "Editorial: " + present(b.publisher()) + optional("Edición", b.edition())
+                            + optional("Idioma", b.language()));
+                    if (b.publicationDate() != null) line(html, "Fecha de publicación: " + date(b.publicationDate()));
+                } else if ("PUBLICACION".equals(category) && d instanceof PublicationDetails p) {
+                    line(html, "Revista: " + present(p.journal()));
+                    line(html, "DOI: " + present(p.doi()) + optional("ISSN", p.issn()));
+                    line(html, "Cuartil: " + present(p.quartile()) + optional("SJR", p.sjr())
+                            + optional("Índice H", p.hIndex()));
+                    if (p.publicationDate() != null) line(html, "Fecha de publicación: " + date(p.publicationDate()));
+                } else if ("GRUPO".equals(category) && d instanceof GroupDetails g) {
+                    line(html, "Código del grupo: " + present(g.code()));
+                    line(html, "Estado institucional: " + present(g.institutionalStatus()));
+                } else if ("RED".equals(category) && d instanceof NetworkDetails n) {
+                    line(html, "Alcance de la red: " + present(n.scope()));
+                    line(html, "Estado institucional: " + present(n.institutionalStatus()));
+                } else {
+                    throw new IllegalArgumentException("Preview category mismatch.");
+                }
+            }
+            if (item.relatedProjects().isEmpty()) {
+                line(html, "Sin proyectos vinculados.");
+            } else {
+                var projects = item.relatedProjects().stream().map(pr -> pr.name() + " (Código: " + present(pr.code())
+                                + " · Estado del proyecto: " + projectStatus(pr.status()) + ")")
+                        .collect(Collectors.joining("; "));
+                line(html, "Proyectos vinculados: " + projects);
+            }
+        }
+        return html.toString();
+    }
+
+    private static void line(StringBuilder html, String text) {
+        html.append("<div class=\"line\">").append(escape(text)).append("</div>");
     }
 
     private static String categoryLabel(String category) {

@@ -27,9 +27,11 @@ final class CertificatePreviewAssets {
     static final String LOGO = SCHEME + ":institution-logo";
     static final String CREST = SCHEME + ":crest";
     static final String BACKGROUND = SCHEME + ":background";
+    static final String SIGNATURE = SCHEME + ":signature";
     private static final String ROOT = "/certificates/preview/assets/";
     private static final Map<String, String> FILES = Map.of(
-            LOGO, "Espe-logo100.png", CREST, "logo.png", BACKGROUND, "fondos-certficados-espe.jpeg");
+            LOGO, "Espe-logo100.png", CREST, "logo.png", BACKGROUND, "fondos-certficados-espe.jpeg",
+            SIGNATURE, "firma-director-demo.png");
     private static final int MAX_SOURCE_BYTES = 5 * 1024 * 1024;
     private static final long MAX_PIXELS = 6_000_000;
     private static final Map<String, byte[]> CACHE = new ConcurrentHashMap<>();

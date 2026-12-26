@@ -4,6 +4,7 @@
  */
 package ec.edu.espe.sigi.certificates.config.sigi4c;
 
+import ec.edu.espe.sigi.certificates.core.dto.administration.DirectorDemoDTO;
 import ec.edu.espe.sigi.certificates.core.repository.administration.JdbcDirectorDemoRepository;
 import org.junit.jupiter.api.*;
 import org.springframework.core.io.ClassPathResource;
@@ -74,6 +75,30 @@ class DirectorDashboardFixtureTest {
         assertThat(repository.dashboard().ongoingProjects()).isEqualTo(4);
         assertThat(repository.dashboard().finishedProjects()).isEqualTo(4);
         assertThat(repository.dashboard().totalProjects()).isEqualTo(8);
+    }
+
+    @Test void dashboardCountsAllResearchCategoriesAndKeepsQualityIndicatorsConsistent() {
+        loadDashboard();
+        var data = new JdbcDirectorDemoRepository(store.owner).dashboard();
+        assertThat(data.categories()).extracting(DirectorDemoDTO.CategoryKpi::key)
+                .containsExactly("PROYECTOS", "LIBROS", "PUBLICACIONES", "GRUPOS", "REDES");
+        var byKey = data.categories().stream().collect(java.util.stream.Collectors.toMap(
+                DirectorDemoDTO.CategoryKpi::key, DirectorDemoDTO.CategoryKpi::total));
+        assertThat(byKey).containsEntry("PROYECTOS", 8L).containsEntry("LIBROS", 7L)
+                .containsEntry("PUBLICACIONES", 13L).containsEntry("GRUPOS", 4L).containsEntry("REDES", 3L);
+        assertThat(data.categories().get(2).details()).extracting(DirectorDemoDTO.Metric::label)
+                .containsExactly("En Q1–Q2", "Con DOI");
+        assertThat(data.publicationsByYear().stream().mapToLong(DirectorDemoDTO.PublicationYear::count).sum())
+                .isEqualTo(13);
+        assertThat(data.publicationsByQuartile().stream().mapToLong(DirectorDemoDTO.QuartileCount::count).sum())
+                .isEqualTo(13);
+        assertThat(data.publicationsByQuartile().get(0).quartile()).isEqualTo("Q1");
+        assertThat(data.productionByDepartment()).allSatisfy(item -> {
+            assertThat(item.total()).isEqualTo(item.projects() + item.books() + item.publications()
+                    + item.groups() + item.networks());
+        });
+        assertThat(data.productionByDepartment()).extracting(DirectorDemoDTO.DepartmentProduction::department)
+                .contains("Computación", "Mecánica", "Eléctrica", "Seguridad", "Exactas");
     }
 
     @Test void dashboardAdditionsLeaveExistingProjectsParticipationsRequestsCertificatesAndSnapshotsUnchanged() {

@@ -277,12 +277,14 @@ public final class Sigi4cDemoHost {
             org.springframework.jdbc.datasource.init.DatabasePopulatorUtils.execute(
                     new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
                             new org.springframework.core.io.ClassPathResource("requests/director-demo-fixture.sql")),store.owner);
+            var signerRenderer = new CertificatePreviewRenderer();
+            var signerPdf = new CertificatePdfGenerator(signerRenderer, CertificatePdfGenerator.DEFAULT_MAX_BYTES);
             return new ec.edu.espe.sigi.certificates.core.service.administration.DirectorDemoService(
                     new ec.edu.espe.sigi.certificates.core.repository.administration.JdbcDirectorDemoRepository(store.owner),
                     new JdbcAdministrativeCaseRepository(store.owner),reviews,
                     () -> policy.require(Sigi4cDemoAdministrativePolicy.Permission.CONFIRM_EXTERNAL_SIGNATURE),
                     () -> policy.require(Sigi4cDemoAdministrativePolicy.Permission.VIEW_DIRECTOR_DASHBOARD),
-                    new JdbcTransactionManager(store.owner),Clock.systemUTC());
+                    new JdbcTransactionManager(store.owner),Clock.systemUTC(), signerPdf::generateExternalPreview);
         }
         @Bean ec.edu.espe.sigi.certificates.core.controller.administration.DirectorDemoController directorController(
                 ec.edu.espe.sigi.certificates.core.service.administration.DirectorDemoService service) {
@@ -325,7 +327,8 @@ public final class Sigi4cDemoHost {
         @Bean ExternalCertificatePdfService externalPdfs(JdbcExternalReviewRepository repository,
                 Sigi4cHttpStore store,ExternalReviewAccess access) {
             var generator=new CertificatePdfGenerator(new CertificatePreviewRenderer(),CertificatePdfGenerator.DEFAULT_MAX_BYTES);
-            return new ExternalCertificatePdfService(repository,access,new JdbcTransactionManager(store.owner),generator::generateExternal);
+            return new ExternalCertificatePdfService(repository,access,new JdbcTransactionManager(store.owner),
+                    generator::generateExternal, generator::generateExternalPreview);
         }
         @Bean ExternalReviewController externalReviewController(ExternalReviewService service,ExternalCertificatePdfService pdf) {
             return new ExternalReviewController(service,pdf);

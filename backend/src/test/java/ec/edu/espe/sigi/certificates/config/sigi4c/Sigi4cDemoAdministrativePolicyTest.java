@@ -42,7 +42,7 @@ class Sigi4cDemoAdministrativePolicyTest {
 
     @Test void analystHasOnlyAssignedScopeAndCannotEscalateWithAForgedAuthority() throws Exception {
         var policy = policy();
-        var actor = new MockPrincipal("analista-uno", 7603, "Analista Uno", List.of("ANALISTA"));
+        var actor = new MockPrincipal("analista-uno", 7603, "Andrea Belén Salazar Mora", List.of("ANALISTA"));
         assertThat(policy.permissionsFor(actor)).containsExactly("VIEW_ASSIGNED_EXTERNAL_CASES",
                 "START_ASSIGNED_EXTERNAL_CASE",
                 "REVIEW_ASSIGNED_EXTERNAL_REQUEST", "DOWNLOAD_ASSIGNED_EXTERNAL_CERTIFICATE", "CLOSE_ASSIGNED_EXTERNAL_CASE");

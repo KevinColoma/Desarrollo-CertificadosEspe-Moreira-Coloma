@@ -15,12 +15,24 @@
         <fieldset [disabled]="busy || retrying">
           <legend>Correo recibido</legend>
           <div class="fields">
-            <label>Remitente<input type="email" formControlName="sender" maxlength="254" placeholder="exdocente@example.test" /></label>
-            <label>Fecha y hora de recepción<input type="datetime-local" formControlName="receivedAt" /><small>Hora local de tu equipo. No puede ser futura.</small></label>
-            <label class="wide">Asunto<input formControlName="subject" maxlength="255" /></label>
-            <label class="wide">Resumen del pedido<textarea formControlName="summary" rows="3" maxlength="1000"></textarea></label>
+            <label>Remitente<input type="email" formControlName="sender" maxlength="254" placeholder="exdocente@example.test" autocomplete="off" />
+              @if (form.controls.sender.touched && form.controls.sender.invalid) {
+                <small class="field-error" role="alert">{{ form.controls.sender.hasError('demoEmail') ? 'Usa un correo terminado en .test.' : form.controls.sender.hasError('email') ? 'Correo electrónico no válido.' : 'Escribe el correo del remitente.' }}</small>
+              } @else { <small>En la demostración usa un correo terminado en .test.</small> }</label>
+            <label>Fecha y hora de recepción<input type="datetime-local" formControlName="receivedAt" [attr.max]="maxReceivedAt" step="60" />
+              @if (form.controls.receivedAt.touched && form.controls.receivedAt.invalid) {
+                <small class="field-error" role="alert">{{ form.controls.receivedAt.hasError('future') ? 'La fecha no puede ser posterior a la fecha y hora actuales.' : 'Indica una fecha y hora válidas.' }}</small>
+              } @else { <small>Hora local de tu equipo. No puede ser futura.</small> }</label>
+            <label class="wide">Asunto<input formControlName="subject" maxlength="255" />
+              @if (form.controls.subject.touched && form.controls.subject.invalid) {
+                <small class="field-error" role="alert">Escribe el asunto del correo.</small>
+              } @else { <small>{{ form.controls.subject.value.length }}/255 caracteres</small> }</label>
+            <label class="wide">Resumen del pedido<textarea formControlName="summary" rows="3" maxlength="1000"></textarea>
+              @if (form.controls.summary.touched && form.controls.summary.invalid) {
+                <small class="field-error" role="alert">Escribe un resumen del pedido.</small>
+              } @else { <small>{{ form.controls.summary.value.length }}/1000 caracteres</small> }</label>
           </div>
-          @if (form.touched && form.invalid) { <p role="alert">Completa todos los campos y utiliza un correo válido.</p> }
+          @if (form.touched && form.invalid) { <p role="alert">{{ validationMessage() }}</p> }
         </fieldset>
         <fieldset [disabled]="busy || retrying">
           <legend>Solicitante</legend>
@@ -43,11 +55,14 @@
                 </tbody>
               </table>
             </div>
-            @if (!applicant.participations.length) { <p>No hay participaciones sin solicitudes previas.</p> }
+            @if (!applicant.participations.length) {
+              <p role="status">Este solicitante ya tiene solicitudes registradas para todas sus participaciones.
+                Puedes revisar tus casos en <a routerLink="/certificados/casos">Mis casos asignados</a>.</p>
+            }
           }
         </fieldset>
         <button pButton type="submit" [label]="retrying ? 'Reintentar el mismo registro' : 'Registrar caso'"
-          icon="pi pi-save" [loading]="busy" [disabled]="busy || (!retrying && (!applicant || !selected.length))"></button>
+          icon="pi pi-save" [loading]="busy" [disabled]="busy || (!retrying && (!applicant || !selected.length || form.invalid))"></button>
       </form>
     } @else {
       <div role="status" class="confirmation"><i class="pi pi-check-circle"></i> Caso {{ result.caseId }} registrado con {{ result.requests.length }} solicitudes.</div>
@@ -87,6 +102,6 @@
   <ng-template pTemplate="footer">
     <button pButton [label]="result ? 'Listo' : 'Cancelar'" class="p-button-outlined" [disabled]="busy || retrying" (click)="closeConfirmation()"></button>
     @if (!result) { <button pButton [label]="retrying ? 'Reintentar el mismo registro' : 'Confirmar registro'"
-      icon="pi pi-save" [loading]="busy" [disabled]="busy || !allowed" (click)="submit()"></button> }
+      icon="pi pi-save" [loading]="busy" [disabled]="busy || !allowed || form.invalid" (click)="submit()"></button> }
   </ng-template>
 </p-dialog>

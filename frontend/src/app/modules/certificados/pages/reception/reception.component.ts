@@ -1,5 +1,5 @@
 import { Component, DestroyRef, Inject } from '@angular/core';
-import { FormBuilder, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from 'src/app/core/service/auth.service';
@@ -7,6 +7,19 @@ import { REGISTER_EXTERNAL_CASE } from 'src/app/core/auth/auth.types';
 import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
 import { ReceptionApplicant, ReceptionCreate, ReceptionDetail } from '../../interfaces/reception.interface';
 import { ReceptionService } from '../../services/reception.service';
+
+const nonBlank = (control: AbstractControl): ValidationErrors | null =>
+  typeof control.value === 'string' && control.value.trim().length > 0 ? null : { blank: true };
+const demoEmail = (control: AbstractControl): ValidationErrors | null => {
+  if (typeof control.value !== 'string' || !control.value) return null;
+  return /@[^\s@]+\.test$/i.test(control.value.trim()) ? null : { demoEmail: true };
+};
+const notFuture = (control: AbstractControl): ValidationErrors | null => {
+  if (!control.value) return null;
+  const time = Date.parse(control.value);
+  if (!Number.isFinite(time)) return { invalidDate: true };
+  return time > Date.now() ? { future: true } : null;
+};
 
 @Component({
   selector: 'app-reception',
@@ -22,12 +35,13 @@ export class ReceptionComponent {
   selected: number[] = [];
   confirmVisible = false;
   confirmClosing = false;
+  readonly maxReceivedAt = this.localDateTimeValue(new Date());
   readonly identification = this.fb.nonNullable.control('SYNTHETIC-EXT-1', [Validators.required, Validators.maxLength(20)]);
   readonly form = this.fb.nonNullable.group({
-    sender: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
-    subject: ['', [Validators.required, Validators.maxLength(255)]],
-    summary: ['', [Validators.required, Validators.maxLength(1000)]],
-    receivedAt: ['', Validators.required],
+    sender: ['', [Validators.required, nonBlank, Validators.email, demoEmail, Validators.maxLength(254)]],
+    subject: ['', [Validators.required, nonBlank, Validators.maxLength(255)]],
+    summary: ['', [Validators.required, nonBlank, Validators.maxLength(1000)]],
+    receivedAt: ['', [Validators.required, notFuture]],
   });
   private key?: string;
   private pending?: ReceptionCreate;
@@ -53,11 +67,25 @@ export class ReceptionComponent {
     });
   }
   get retrying() { return !!this.pending; }
+  validationMessage(): string {
+    if (this.form.controls.receivedAt.hasError('future')) {
+      return 'La fecha de recepción no puede ser posterior a la fecha y hora actuales.';
+    }
+    if (this.form.controls.sender.hasError('demoEmail')) {
+      return 'En la demostración usa un correo terminado en .test.';
+    }
+    if (this.form.controls.sender.hasError('email')) return 'Escribe un correo electrónico válido.';
+    if (this.form.controls.sender.hasError('blank') || this.form.controls.subject.hasError('blank')
+        || this.form.controls.summary.hasError('blank')) {
+      return 'Completa todos los campos obligatorios sin dejar solo espacios.';
+    }
+    return 'Completa el correo, consulta al solicitante y selecciona sus participaciones.';
+  }
   reviewRegistration() {
     if (!this.allowed || this.busy || this.result || this.confirmClosing || this.confirmVisible) return;
     this.form.markAllAsTouched();
     if (!this.pending && (this.form.invalid || !this.applicant || !this.selected.length)) {
-      this.message = 'Completa el correo, consulta al solicitante y selecciona sus participaciones.'; return;
+      this.message = this.validationMessage(); return;
     }
     this.confirmVisible = true;
   }
@@ -82,7 +110,7 @@ export class ReceptionComponent {
     if (!this.pending) {
       this.form.markAllAsTouched();
       if (this.form.invalid || !this.applicant || !this.selected.length) {
-        this.message = 'Completa los datos del correo, consulta al solicitante y selecciona sus participaciones.';
+        this.message = this.validationMessage();
         return;
       }
       const value = this.form.getRawValue();
@@ -115,6 +143,11 @@ export class ReceptionComponent {
     this.busy = false; this.pending = undefined; this.key = undefined; this.result = undefined;
     this.applicant = undefined; this.selected = []; this.message = '';
     this.form.reset(); this.form.enable(); this.identification.enable({ emitEvent: false });
+  }
+  private localDateTimeValue(date: Date): string {
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+      + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
   private failure(error: { status?: number; error?: { message?: string } }) {
     this.busy = false;

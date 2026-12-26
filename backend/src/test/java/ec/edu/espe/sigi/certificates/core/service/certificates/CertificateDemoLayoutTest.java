@@ -44,12 +44,12 @@ class CertificateDemoLayoutTest {
 
     @ParameterizedTest @EnumSource(ParticipationCategory.class)
     void rendersEachCategoryOnA4WithOnlyTheThreeApprovedDemoImages(ParticipationCategory category) throws Exception {
-        byte[] bytes = generator.generate(metadata, context(category, "Docente Uno"));
+        byte[] bytes = generator.generate(metadata, context(category, "Carlos Alberto Andrade Vega"));
         try (var pdf = Loader.loadPDF(bytes)) {
             assertThat(pdf.getNumberOfPages()).isEqualTo(1);
             assertThat(pdf.getPage(0).getMediaBox().getWidth()).isCloseTo(PDRectangle.A4.getWidth(), within(1f));
             assertThat(new PDFTextStripper().getText(pdf)).contains("SIN VALIDEZ INSTITUCIONAL", "VISTA PREVIA",
-                    "CERTIFICADO", "Docente Uno", "No registrado", "Espacio reservado para firma", "SYNTHETIC-LAB-10000",
+                    "CERTIFICADO", "Carlos Alberto Andrade Vega", "No registrado", "Espacio reservado para firma", "SYNTHETIC-LAB-10000",
                     "Sangolquí, 5 de diciembre de 2026", "UNIDAD DE GESTIÓN DE LA INVESTIGACIÓN (UGI)");
             var sizes = new ArrayList<String>();
             for (var name : pdf.getPage(0).getResources().getXObjectNames()) {
@@ -94,7 +94,7 @@ class CertificateDemoLayoutTest {
 
     @ParameterizedTest @EnumSource(ParticipationCategory.class)
     void composesSpecificFactsAndPreservesTheParticipationPeriod(ParticipationCategory category) throws Exception {
-        var baseline = context(category, "Docente Uno").participation();
+        var baseline = context(category, "Carlos Alberto Andrade Vega").participation();
         CategoryDetails details = switch (category) {
             case LIBRO -> new BookDetails(9001, "ISBN-REFERENCIA", "Editorial académica", "Segunda", "es", null);
             case PUBLICACION -> new PublicationDetails(9002, "DOI-REFERENCIA", "Revista académica", null,
@@ -109,7 +109,7 @@ class CertificateDemoLayoutTest {
                 baseline.directProject(),
                 category == ParticipationCategory.PROYECTO ? null : new Activity(8901, "Título de investigación", null, details),
                 List.of());
-        byte[] bytes = generator.generate(metadata, new CertificatePreviewContext("Docente Uno", p));
+        byte[] bytes = generator.generate(metadata, new CertificatePreviewContext("Carlos Alberto Andrade Vega", p));
         try (var pdf = Loader.loadPDF(bytes)) {
             var text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
             assertThat(text).contains("Título de investigación", "Investigadora; Coordinadora",
@@ -127,14 +127,14 @@ class CertificateDemoLayoutTest {
     }
 
     @Test void refusesADifferentParticipationOrMismatchedSubtype() {
-        var original = context(ParticipationCategory.LIBRO, "Docente Uno").participation();
+        var original = context(ParticipationCategory.LIBRO, "Carlos Alberto Andrade Vega").participation();
         var wrongId = new CertificateDocumentMetadata(10000, 9999, 10000, "SYNTHETIC-LAB-10000",
                 metadata.requestedAt(), metadata.issuedAt());
-        assertThatThrownBy(() -> generator.generate(wrongId, new CertificatePreviewContext("Docente Uno", original)))
+        assertThatThrownBy(() -> generator.generate(wrongId, new CertificatePreviewContext("Carlos Alberto Andrade Vega", original)))
                 .isInstanceOf(PdfGenerationException.class);
         var mismatched = new ParticipationDetailResponseDTO(8104, "RED", original.name(), "REGISTRADA", null, null,
                 null, List.of(), null, original.activity(), List.of());
-        assertThatThrownBy(() -> generator.generate(metadata, new CertificatePreviewContext("Docente Uno", mismatched)))
+        assertThatThrownBy(() -> generator.generate(metadata, new CertificatePreviewContext("Carlos Alberto Andrade Vega", mismatched)))
                 .isInstanceOf(PdfGenerationException.class);
     }
 
@@ -155,7 +155,7 @@ class CertificateDemoLayoutTest {
         var historicalDate = OffsetDateTime.parse("2024-02-29T23:15:09.123456-05:00");
         var m = new CertificateDocumentMetadata(10000, 8104, 10000, "SYNTHETIC-DATE",
                 OffsetDateTime.parse("2024-02-28T10:00:00-05:00"), historicalDate);
-        try (var pdf = Loader.loadPDF(generator.generate(m, context(ParticipationCategory.LIBRO, "Docente Uno")))) {
+        try (var pdf = Loader.loadPDF(generator.generate(m, context(ParticipationCategory.LIBRO, "Carlos Alberto Andrade Vega")))) {
             var positions = new PositionedText();
             positions.getText(pdf);
             assertThat(positions.lines.stream().filter(line -> line.text().contains("Sangolquí")).map(Line::text))

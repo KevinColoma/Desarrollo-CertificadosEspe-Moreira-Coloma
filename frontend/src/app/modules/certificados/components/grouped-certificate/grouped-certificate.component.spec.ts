@@ -1,6 +1,6 @@
 /**
  * Archivo: grouped-certificate.component.spec.ts. Modulo: certificados.
- * Verifica seleccion directa, CSRF, doble clic, reintento y cancelacion por sesion.
+ * Verifica vista previa embebida, descarga final, CSRF, doble clic y cancelacion por sesion.
  */
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -13,7 +13,8 @@ import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
 import { GroupedCertificateComponent } from './grouped-certificate.component';
 
 describe('GroupedCertificateComponent', () => {
-  const url = '/api/v1.0/private/me/grouped-certificates/generate';
+  const previewUrl = '/api/v1.0/private/me/grouped-certificates/preview';
+  const generateUrl = '/api/v1.0/private/me/grouped-certificates/generate';
   let fixture: ComponentFixture<GroupedCertificateComponent>;
   let component: GroupedCertificateComponent;
   let http: HttpTestingController;
@@ -42,12 +43,12 @@ describe('GroupedCertificateComponent', () => {
     fixture.componentRef.setInput('participationIds', [8111, 8104]);
     fixture.detectChanges();
   });
-  afterEach(() => { fixture.destroy(); http.verify(); });
+  afterEach(() => { if (fixture) fixture.destroy(); http.verify(); });
 
   function csrf() {
     http.expectOne('/api/v1.0/dev/mock/csrf').flush({ headerName: 'X-XSRF-TOKEN', token: 'synthetic-csrf' });
   }
-  function post() {
+  function post(url: string) {
     csrf();
     const req = http.expectOne({ method: 'POST', url });
     expect(req.request.body).toEqual({ participationIds: [8104, 8111] });
@@ -56,84 +57,110 @@ describe('GroupedCertificateComponent', () => {
     expect(req.request.responseType).toBe('blob');
     return req;
   }
+  async function openPreview() {
+    component.preview();
+    post(previewUrl).flush(new Blob(['%PDF-1.4 preview'], { type: 'application/pdf' }),
+      { headers: { 'Content-Type': 'application/pdf' } });
+    await fixture.whenStable();
+  }
+  function confirmDownload() {
+    const req = http.expectOne({ method: 'POST', url: generateUrl });
+    expect(req.request.body).toEqual({ participationIds: [8104, 8111] });
+    req.flush(new Blob(['%PDF-1.4 final'], { type: 'application/pdf' }),
+      { headers: { 'Content-Type': 'application/pdf' } });
+    csrf();
+  }
 
-  it('uses Generar certificado, sends only sorted IDs once and obtains one PDF on double click', async () => {
+  it('shows a preview first without downloading, then downloads the signed PDF only on request', async () => {
     expect(fixture.nativeElement.textContent).toContain('Generar certificado');
-    expect(fixture.nativeElement.textContent).not.toMatch(/Solicitar certificado|Descargar PDF/);
-    component.generate(); component.generate();
-    post().flush(new Blob(['%PDF-1.4 synthetic'], { type: 'application/pdf' }),
+    component.preview(); component.preview();
+    post(previewUrl).flush(new Blob(['%PDF-1.4 preview'], { type: 'application/pdf' }),
+      { headers: { 'Content-Type': 'application/pdf' } });
+    await fixture.whenStable();
+    expect(click).not.toHaveBeenCalled();
+    expect(component.modalOpen()).toBeTrue();
+    expect(component.previewUrl()).toBeTruthy();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Vista previa del certificado');
+    expect(fixture.nativeElement.querySelector('iframe.pdf-preview-frame')).toBeTruthy();
+    component.download();
+    post(generateUrl).flush(new Blob(['%PDF-1.4 final'], { type: 'application/pdf' }),
       { headers: { 'Content-Type': 'application/pdf' } });
     await fixture.whenStable();
     expect(click).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledTimes(1);
     expect(component.done()).toBeTrue();
-    fixture.destroy();
-    expect(revoke).toHaveBeenCalledWith('blob:grouped');
+    expect(component.modalOpen()).toBeFalse();
   });
 
   it('rejects empty or repeated selections without even fetching CSRF', () => {
     for (const ids of [[], [8104, 8104]]) {
       fixture.componentRef.setInput('participationIds', ids);
       fixture.detectChanges();
-      component.generate();
+      component.preview();
     }
     http.expectNone('/api/v1.0/dev/mock/csrf');
-    http.expectNone(url);
+    http.expectNone(previewUrl);
     expect(component.busy()).toBeFalse();
   });
 
-  it('retries the same selection after a failure without an intermediate request workflow', async () => {
-    component.generate();
-    post().flush(new Blob(), { status: 503, statusText: 'Unavailable' });
+  it('retries the preview after a failure without creating a certificate', async () => {
+    component.preview();
+    post(previewUrl).flush(new Blob(), { status: 503, statusText: 'Unavailable' });
     expect(component.busy()).toBeFalse();
-    expect(component.error()).toContain('sin duplicarlo');
-    component.generate();
-    post().flush(new Blob(['%PDF-'], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf' } });
-    await fixture.whenStable();
-    expect(click).toHaveBeenCalledTimes(1);
-    http.expectNone('/api/v1.0/private/me/certificate-requests');
+    expect(component.error()).toContain('vista previa');
+    await openPreview();
+    expect(component.modalOpen()).toBeTrue();
+    expect(click).not.toHaveBeenCalled();
   });
 
-  it('cancels the POST when the session changes and never delivers its result to another person', () => {
-    component.generate();
-    const pending = post();
+  it('cancels the preview POST when the session changes and never shows it to another person', () => {
+    component.preview();
+    const pending = post(previewUrl);
     session.next({ revision: 2, permissions: [GENERATE] });
     expect(pending.cancelled).toBeTrue();
     expect(component.busy()).toBeFalse();
-    expect(create).not.toHaveBeenCalled();
+    expect(component.modalOpen()).toBeFalse();
   });
 
   it('also cancels during asynchronous PDF validation if a permission is revoked', async () => {
     let finish!: (value: string) => void;
     text.and.returnValue(new Promise<string>(resolve => { finish = resolve; }));
-    component.generate();
-    post().flush(new Blob(['%PDF-'], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf' } });
+    component.preview();
+    post(previewUrl).flush(new Blob(['%PDF-'], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf' } });
     session.next({ revision: 1, permissions: [] });
     finish('%PDF-');
     await fixture.whenStable();
-    expect(create).not.toHaveBeenCalled();
+    expect(component.previewUrl()).toBeFalsy();
+    expect(component.modalOpen()).toBeFalse();
   });
 
   for (const status of [401, 403, 404]) {
     it(`handles ${status} without exposing the error body`, () => {
-      component.generate();
-      post().flush(new Blob(['private details']), { status, statusText: 'Denied' });
+      component.preview();
+      post(previewUrl).flush(new Blob(['private details']), { status, statusText: 'Denied' });
       expect(component.error()).not.toContain('private details');
-      expect(create).not.toHaveBeenCalled();
+      expect(component.modalOpen()).toBeFalse();
       if (status === 401) expect(auth.expireMockSession).toHaveBeenCalledWith(1);
       if (status === 403) expect(auth.revokeMockPermission).toHaveBeenCalledWith(1, GENERATE);
     });
   }
 
   it('does not deliver corrupt or oversized PDF responses', async () => {
-    component.generate();
+    component.preview();
     text.and.resolveTo('HTML!');
-    post().flush(new Blob(['HTML!'], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf' } });
+    post(previewUrl).flush(new Blob(['HTML!'], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf' } });
     await fixture.whenStable();
-    expect(create).not.toHaveBeenCalled();
-    component.generate();
-    post().flush(new Blob([new Uint8Array(5 * 1_048_576 + 1)], { type: 'application/pdf' }),
+    expect(component.modalOpen()).toBeFalse();
+    component.preview();
+    post(previewUrl).flush(new Blob([new Uint8Array(5 * 1_048_576 + 1)], { type: 'application/pdf' }),
       { headers: { 'Content-Type': 'application/pdf' } });
-    expect(create).not.toHaveBeenCalled();
+    expect(component.modalOpen()).toBeFalse();
+  });
+
+  it('releases the preview URL on close and destroy', async () => {
+    await openPreview();
+    component.closePreview();
+    expect(component.modalOpen()).toBeFalse();
+    expect(revoke).toHaveBeenCalledWith('blob:grouped');
   });
 });

@@ -6,6 +6,7 @@ package ec.edu.espe.sigi.certificates.core.service.certificates;
 
 import ec.edu.espe.sigi.certificates.core.exception.BusinessException;
 import ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException;
+import ec.edu.espe.sigi.certificates.core.model.certificates.CertificateSigner;
 import ec.edu.espe.sigi.certificates.core.model.certificates.GroupedCertificateDocument;
 import ec.edu.espe.sigi.certificates.core.repository.certificates.GroupedCertificateRepository;
 import ec.edu.espe.sigi.certificates.core.repository.identity.PersonIdentityReader;
@@ -24,6 +25,9 @@ import static ec.edu.espe.sigi.certificates.core.model.identity.IdentityPermissi
 // Sin @Service: solo se compone explicitamente desde el host sintetico.
 public final class GroupedCertificateService {
     public record Generated(long id, byte[] pdf) {}
+    // En la copia de laboratorio la constancia visual de firma interna corresponde al Director de Investigacion.
+    private static final long DIRECTOR_PERSON_ID = 7602L;
+    private static final String DIRECTOR_ROLE = "Director de Investigación";
     private final GroupedCertificateRepository repository;
     private final ParticipationQueryService portfolio;
     private final PersonIdentityReader people;
@@ -47,32 +51,66 @@ public final class GroupedCertificateService {
     }
 
     public Generated generate(List<Long> selection) {
-        long owner = access.requireOwnerId(GENERATE_OWN_GROUPED_CERTIFICATE);
-        if (selection == null || selection.isEmpty() || selection.size() > 50
-                || selection.stream().anyMatch(id -> id == null || id < 1 || id > 9_999_999_999L)
-                || new HashSet<>(selection).size() != selection.size()) {
-            throw new BusinessException("Selecciona entre 1 y 50 participaciones distintas y válidas.");
-        }
-        var ids = selection.stream().sorted().toList();
+        long owner = requireOwner(selection);
+        var ids = sortedSelection(selection);
         // Revalidar titularidad/permiso tambien en reintentos. Las consultas RO tienen su frontera propia.
         var items = ids.stream().map(portfolio::detail).toList();
         var person = people.findById(owner).orElseThrow(() -> new ResourceNotFoundException("Persona no encontrada."));
+        var now = OffsetDateTime.now(clock);
+        var department = department(owner);
+        var signer = signer(now);
         String key = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
         var stored = transaction.execute(status -> {
             // Serializa emisiones del mismo titular; UNIQUE es una defensa adicional ante carreras.
             repository.lockOwner(owner);
             var prior = repository.find(owner, key);
             if (prior.isPresent()) return prior.get();
-            var now = OffsetDateTime.now(clock);
             long id = repository.insert(owner, key, now);
             String identifier = "SYNTHETIC-GROUP-" + id;
             var document = new GroupedCertificateDocument(identifier,
-                    person.firstNames() + " " + person.lastNames(), now, items);
+                    person.firstNames() + " " + person.lastNames(), now, items, department, signer);
             String html = renderer.renderGrouped(document);
             repository.complete(id, owner, identifier, html, ids);
             return new GroupedCertificateRepository.Stored(id, identifier, html);
         });
         // No guardar bytes PDF. Si falla la descarga, repetir regenera el snapshot ya confirmado.
         return new Generated(stored.id(), generator.generateGroupedSnapshot(stored.html()));
+    }
+
+    // Vista previa sin persistencia: no crea certificado ni snapshot; si falla la descarga no deja registro.
+    public byte[] preview(List<Long> selection) {
+        long owner = requireOwner(selection);
+        var ids = sortedSelection(selection);
+        var items = ids.stream().map(portfolio::detail).toList();
+        var person = people.findById(owner).orElseThrow(() -> new ResourceNotFoundException("Persona no encontrada."));
+        var now = OffsetDateTime.now(clock);
+        var document = new GroupedCertificateDocument("PENDIENTE", person.firstNames() + " " + person.lastNames(),
+                now, items, department(owner), signer(now));
+        return generator.generateGroupedPreview(renderer.renderGroupedPreview(document));
+    }
+
+    private long requireOwner(List<Long> selection) {
+        long owner = access.requireOwnerId(GENERATE_OWN_GROUPED_CERTIFICATE);
+        if (selection == null || selection.isEmpty() || selection.size() > 50
+                || selection.stream().anyMatch(id -> id == null || id < 1 || id > 9_999_999_999L)
+                || new HashSet<>(selection).size() != selection.size()) {
+            throw new BusinessException("Selecciona entre 1 y 50 participaciones distintas y válidas.");
+        }
+        return owner;
+    }
+
+    private static List<Long> sortedSelection(List<Long> selection) {
+        return selection.stream().sorted().toList();
+    }
+
+    private String department(long owner) {
+        return people.findDepartment(owner).orElse(null);
+    }
+
+    private CertificateSigner signer(OffsetDateTime issuedAt) {
+        String name = people.findById(DIRECTOR_PERSON_ID)
+                .map(person -> person.firstNames() + " " + person.lastNames())
+                .orElse("Dirección de Investigación");
+        return new CertificateSigner(name, DIRECTOR_ROLE, issuedAt);
     }
 }

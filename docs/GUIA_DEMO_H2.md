@@ -67,56 +67,66 @@ del servidor. El cierre del backend destruye la base H2 temporal.
 ## C. Flujo interno directo — entrega del tutor 1/2
 
 En el proyecto **original** `sigi-certificados`, el recorrido H2 actual es:
-**Mi portafolio → Seleccionar participaciones → Generar certificado → un PDF**.
+**Mi portafolio → Seleccionar participaciones → Generar certificado → vista previa → Descargar PDF**.
 La copia independiente `sigi-certificados-h2-demo` no se actualizó en esta entrega.
 
 1. Inicia el backend con `syntheticPdfDemo` y Angular con `synthetic-pdf`, como
    se indica arriba. Si ya tienes servicios abiertos, no los cierres mientras
    los uses: el código backend nuevo requiere un arranque posterior que tú
    controles y que restablecerá H2.
-2. Entra como **Docente Uno — H2 sintético** (`docente-carlos`), sin contraseña.
+2. Entra como **Carlos Andrade Vega — Docente · H2 sintético** (`docente-carlos`), sin contraseña.
 3. Abre **Mi portafolio**. Verás 11 participaciones; cada fila muestra nombre,
    categoría, funciones, período y estado. **Ver detalle** conserva las fichas,
    los datos específicos y los proyectos vinculados.
 4. Marca las casillas de una de estas variantes y pulsa **Generar certificado**:
+   se abre la **vista previa del PDF** en un diálogo con visor embebido. La vista
+   previa no emite el certificado; pulsa **Descargar PDF** para emitirlo y obtener
+   la versión final con el identificador, la constancia visual de firma del
+   Director de Investigación y la imagen de firma adjunta.
 
    | Variante | Participaciones | Resultado |
    |---|---|---|
-   | Un proyecto | **8111** — Proyecto cerrado de demostracion | Un PDF A4 de una página, función Coordinador y **Cerrado (CERRADO)**. |
-   | Varias actividades | **8104** libro, **8108** publicación, **8109** grupo | Un PDF de tres páginas. La publicación muestra sus dos proyectos y sus estados; el libro no inventa proyectos. |
-   | Mixta | **8105** proyecto + **8104** libro | Un PDF de dos páginas, incluido **En ejecución (EN_EJECUCION)** del proyecto. |
+   | Un proyecto | **8111** — Proyecto cerrado de demostracion | Un PDF A4 de una página con tabla ejecutiva, función Coordinador y **Cerrado (CERRADO)**. |
+   | Varias actividades | **8104** libro, **8108** publicación, **8109** grupo | Un PDF con una sola tabla de 3 registros. La publicación muestra sus dos proyectos y sus estados; el libro no inventa proyectos. |
+   | Mixta | **8105** proyecto + **8104** libro | Un PDF con una tabla de 2 registros, incluido **En ejecución (EN_EJECUCION)** del proyecto. |
 
    También puedes seleccionar **8105 + 8111** para dos proyectos distintos.
 5. Usa **Limpiar selección** entre variantes. La selección se conserva al
    cambiar filtros o página, y puedes quitar elementos individualmente.
-6. Repite **Generar certificado** con la misma selección: recupera el mismo
-   identificador, fecha y contenido, sin otro certificado. El orden no importa,
-   incluso al volver a iniciar sesión. Una selección distinta crea otro
-   documento, aunque comparta algún elemento.
+6. Cierra la vista previa sin descargar y repite **Generar certificado** con la
+   misma selección: al descargar recuperas el mismo identificador, fecha y
+   contenido, sin otro certificado. El orden no importa, incluso al volver a
+   iniciar sesión. Una selección distinta crea otro documento, aunque comparta
+   algún elemento.
 
 No hay solicitud previa ni confirmación administrativa en este recorrido.
 La acción queda deshabilitada sin selección y durante el envío. Máximo 50
-participaciones distintas, propias y autorizadas. El PDF usa `research-demo-v5`,
-con un mismo identificador en todas sus páginas y aviso **SIN VALIDEZ
-INSTITUCIONAL**. No se exige proyecto liquidado: las reglas de elegibilidad
-institucionales siguen pendientes.
+participaciones distintas, propias y autorizadas. El PDF usa `research-demo-v6`:
+un párrafo de certificación con el docente y su departamento, una tabla ejecutiva
+de registros, totales por tipo, un mismo identificador en todas sus páginas y
+aviso **SIN VALIDEZ INSTITUCIONAL**. La vista previa muestra «VISTA PREVIA» y el
+marcador de firma pendiente; la descarga incluye la imagen sintética de firma.
+No se exige proyecto liquidado: las reglas de elegibilidad institucionales siguen
+pendientes.
 
 Las solicitudes históricas y sus endpoints siguen intactos, pero no aparecen
-como paso de este nuevo recorrido. El flujo externo conserva v4.
+como paso de este nuevo recorrido. El flujo externo también usa `research-demo-v6`.
 Detalles técnicos, pruebas y archivos: [entrega del tutor 1](tesis/entrega_tutor_1_h2.md).
 
 ## D. Flujo externo completo
 
 El exdocente **no inicia sesión**; no existe alias para la persona 7701.
 
-1. Inicia sesión como **Analista Uno — H2 sintético**
+1. Inicia sesión como **Andrea Salazar Mora — Analista · H2 sintético**
    (`analista-uno`), sin contraseña. Abre **Registrar caso externo**.
 2. Usa la identificación **`SYNTHETIC-EXT-1`** y consulta al solicitante.
-   Comprueba que el resultado sea **Exdocente Demo**, persona **7701**.
+   Comprueba que el resultado sea **Andrés Esteban Sánchez Herrera**, persona **7701**.
 3. Completa el remitente con un correo ficticio terminado en `.test`, una fecha
-   local no futura, asunto y resumen sintéticos. Selecciona solo las
-   participaciones **8301, 8302 y 8303**, pulsa **Registrar caso** y
-   **Confirmar registro** en el modal. Anota el ID de caso; no dependas de un ID fijo.
+   local no futura, asunto y resumen sintéticos. La fecha no puede superar la
+   fecha y hora actuales y el botón de registro permanece deshabilitado mientras
+   haya campos inválidos. Selecciona solo las participaciones **8301, 8302 y 8303**,
+   pulsa **Registrar caso** y **Confirmar registro** en el modal. Anota el ID del
+   caso; no dependas de un ID fijo.
 4. Pulsa **Listo → Atender caso**, o entra desde **Mis casos asignados**.
    El estado inicial es **ASIGNADO** y tú eres el analista responsable.
 5. Pulsa **Iniciar atención**: el caso pasa a **EN_REVISION**.
@@ -129,22 +139,30 @@ El exdocente **no inicia sesión**; no existe alias para la persona 7701.
 9. Como el **mismo analista**, registra una aclaración para 8302 con referencia
    y resumen sintéticos. Consulta el historial y confirma **EMITIR** en la
    segunda revisión: también queda **APROBADA**. No se borra el motivo original.
-10. Sal y entra como **Director administrativo — H2 sintético**
+10. Sal y entra como **Patricia Cevallos Núñez — Directora de Investigación · H2 sintético**
     (`director-demo`). En el menú **Dirección**, abre **Resumen de investigación**:
-    total **8**, finalizados **4**, en ejecución **4**, cinco departamentos:
+    total **8** proyectos, finalizados **4**, en ejecución **4**, cinco departamentos:
     **Computación (2), Mecánica (2), Eléctrica (2), Seguridad (1) y Exactas (1)**.
     La dona muestra cantidades y porcentajes: 25 % para cada departamento con
     dos proyectos y 12,5 % para cada uno con un proyecto (100 % en total).
+    Además, el panel muestra **producción por tipo** (proyectos, libros,
+    publicaciones, grupos y redes) con indicadores de cobertura (Q1–Q2, DOI,
+    ISBN, activos), una **tabla de producción por departamento** y las
+    distribuciones de **publicaciones por año y por cuartil**.
     El proyecto adicional 8811 está EN_EJECUCION; EN_CIERRE sigue soportado,
     pero no se utiliza en este fixture de presentación.
     Estos datos se cargan al iniciar el laboratorio H2; no se actualizan servicios
     ya abiertos ni se modifican las participaciones o certificados anteriores.
-    Luego abre **Pendientes de firma** y confirma las dos firmas simuladas,
-    una por solicitud, mediante **Confirmar firma → Confirmar firma simulada → Listo**.
+    Luego abre **Pendientes de firma** y pulsa **Revisar y firmar**: el diálogo
+    muestra los datos del caso, del solicitante, de la participación y el historial
+    de revisiones, junto con la vista previa del certificado sin firma adjunta.
+    Tras revisarlo, pulsa **Confirmar firma simulada → Listo** para cada solicitud.
     El director ya no registra correos, asigna casos ni actúa como analista.
 11. Vuelve como `analista-uno`, abre el caso y pulsa **Actualizar**.
-    8301 y 8302 están **EMITIDA** y ofrecen **Descargar PDF**. En sus historiales
-    aparece quién confirmó la firma simulada y cuándo.
+    8301 y 8302 están **EMITIDA** y ofrecen **Vista previa y descarga**: revisa
+    el PDF en el visor embebido y pulsa **Descargar PDF** para obtener la versión
+    final con la imagen de firma. En sus historiales aparece quién confirmó la
+    firma simulada y cuándo.
     Pulsa **Cerrar caso → Confirmar cierre**: pasa a **CERRADO**, con fecha.
 12. En el detalle deben verse tres solicitudes: 8301 **EMITIDA**, 8302
      **EMITIDA** y 8303 **DENEGADA** (resolución `NO_EMITIR`). El historial
@@ -154,7 +172,8 @@ El exdocente **no inicia sesión**; no existe alias para la persona 7701.
 
 8301–8303 son **IDs de participación**, no IDs fijos de solicitud. Usa los números
 de solicitud/caso que devuelve tu ejecución. La firma es solo una confirmación
-técnica H2: no incorpora firma electrónica, imagen de firma ni validez institucional.
+técnica H2: la imagen adjunta al PDF es un recurso sintético de demostración,
+no una firma electrónica criptográfica, y no otorga validez institucional.
 [Informe y pruebas de la entrega 2](tesis/entrega_tutor_2_h2.md).
 
 `recepcion-demo` fue retirado; no lo selecciones. Las identidades y permisos

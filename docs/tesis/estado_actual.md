@@ -1,6 +1,46 @@
 
 # Estado actual — Sistema de Certificados ESPE
 
+## Certificados v6, vista previa, firma y panel ampliado — H2 sintético, 2026-12-26
+
+- **Certificados internos y externos (`research-demo-v6`)**: párrafo «Se certifica que…»
+  con docente y departamento, tabla ejecutiva de registros (proyectos, libros,
+  publicaciones/artículos, grupos y redes) con características por categoría,
+  funciones, período y estado; totales por tipo; encabezado de tabla repetido en
+  cada página, filas sin cortar, ajuste de palabras y modo compacto desde 13
+  filas. La falta de firma se marca como «Firma por confirmar».
+- **Vista previa y firma**: `POST .../grouped-certificates/preview` no persiste ni
+  emite; `POST .../generate` emite y adjunta la imagen sintética de firma.
+  `GET .../requests/{requestId}/certificate-preview.pdf` y
+  `.../certificate.pdf` separan vista previa y descarga final del flujo externo.
+  La UI abre un diálogo con visor PDF embebido (vista previa) y descarga solo al
+  pulsar **Descargar PDF**. La firma interna corresponde al Director de
+  Investigación (`7602`); la externa conserva la confirmación del director.
+- **Bandeja del director**: al pulsar **Revisar y firmar** se consultan
+  `GET /private/director/pending-signatures/{caseId}/requests/{requestId}` y su
+  `preview.pdf`; se muestran caso, solicitante, participación, funciones, período,
+  aclaración, historial de revisiones y vista previa sin firma. La confirmación
+  mantiene la protección por `expectedReviewId`.
+- **Panel de dirección**: además de los tres KPI de proyectos y su dona, se añaden
+  las cinco categorías de producción (proyectos, libros, publicaciones, grupos y
+  redes) con indicadores de cobertura, la **producción por departamento**, las
+  **publicaciones por año** y por **cuartil**.
+- **Datos sintéticos ampliados**: nombres realistas de docentes y autoridades,
+  departamentos por persona, 12 publicaciones adicionales, 5 libros, 3 grupos y
+  2 redes con participaciones, además de los 8 proyectos existentes (sin cambiar
+  sus identificadores ni los escenarios previos). El departamento de las
+  categorías no-proyecto se atribuye por `PERSONA.departamento` y se cuenta por
+  actividad distinta.
+- **Validaciones preventivas**: fecha de recepción con máximo actual y validación
+  en vivo; correo `.test`, campos sin solo espacios, contadores de caracteres y
+  botones deshabilitados mientras el formulario es inválido; confirmación de
+  decisión y aclaración deshabilitadas hasta completar los campos obligatorios;
+  mensaje explicativo cuando el solicitante ya tiene solicitudes registradas.
+- **Configuración de pruebas**: `build.gradle` fija UTF-8 en compilación y JVM
+  para que los fixtures y literales acentuados se comporten igual en Windows y
+  Linux. Pruebas focalizadas nuevas: `GroupedCertificateV6LayoutTest` y
+  `directorSeesRelevantDetailAndUnsignedPreviewBeforeConfirmingSignature`.
+
 ## Campana de notificaciones — solo H2 sintético, 2026-12-13
 
 Se incorporan avisos derivados del flujo externo existente: pendientes de firma

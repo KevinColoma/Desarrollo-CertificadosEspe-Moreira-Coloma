@@ -139,8 +139,8 @@ class ExternalReviewServiceTest {
         byte[] bytes=pdf(7603).generate(12000,10000);
         try(var document=Loader.loadPDF(bytes)) {
             String text=new PDFTextStripper().getText(document);
-            assertThat(text).contains("Exdocente Demo","Proyecto integral","SYNTHETIC-EXT-LAB-10000")
-                    .doesNotContain("Analista Uno");
+            assertThat(text).contains("Andrés Esteban Sánchez Herrera","Proyecto integral","SYNTHETIC-EXT-LAB-10000")
+                    .doesNotContain("Andrea Belén Salazar Mora");
         }
         assertThat(bytes.length).isLessThanOrEqualTo(CertificatePdfGenerator.DEFAULT_MAX_BYTES);
     }

@@ -27,7 +27,7 @@ describe('Revisión individual externa', () => {
     reviews: [{ reviewId: 13000, analystId: 7603, reviewedAt: '2026-12-06T11:00:00', resolution: 'EMITIR', reason: 'Ensayo' }] };
   beforeEach(() => {
     session = new BehaviorSubject<SessionPermissions | null>({ revision: 1, permissions: [REVIEW, DOWNLOAD] });
-    api = jasmine.createSpyObj('ExternalReviewService', ['history', 'decide', 'download']);
+    api = jasmine.createSpyObj('ExternalReviewService', ['history', 'decide', 'download', 'preview']);
     auth = jasmine.createSpyObj('AuthService', ['isMockMode', 'expireMockSession', 'revokeMockPermission'], { sessionPermissions$: session });
     auth.isMockMode.and.returnValue(true); api.history.and.returnValue(of(empty)); api.decide.and.returnValue(of(issued));
     TestBed.configureTestingModule({
@@ -47,7 +47,7 @@ describe('Revisión individual externa', () => {
     expect(component.state).toBe('EMITIDA'); expect(resolved).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.textContent).toContain('EMITIR');
     expect(fixture.nativeElement.textContent).toContain('Ensayo');
-    expect(fixture.nativeElement.textContent).toContain('Descargar PDF');
+    expect(fixture.nativeElement.textContent).toContain('Vista previa y descarga');
     expect(fixture.nativeElement.textContent).not.toContain('Confirmar decisión');
   });
   it('exige motivo para observar o no emitir sin inventar reglas de elegibilidad', () => {
@@ -122,6 +122,25 @@ describe('Revisión individual externa', () => {
     api.history.and.returnValue(throwError(() => ({ status: 403 }))); component.open();
     expect(component.history).toBeUndefined(); expect(auth.revokeMockPermission).toHaveBeenCalledWith(1, REVIEW);
   });
+  it('abre la vista previa embebida y solo descarga el PDF final al pulsar Descargar PDF', fakeAsync(() => {
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:preview-external');
+    spyOn(URL, 'revokeObjectURL'); const click = spyOn(HTMLAnchorElement.prototype, 'click').and.stub();
+    spyOn(Blob.prototype, 'text').and.resolveTo('%PDF-');
+    api.preview.and.returnValue(of(new HttpResponse({ body: new Blob(['%PDF-preview'], { type: 'application/pdf' }),
+      headers: new HttpHeaders({ 'Content-Type': 'application/pdf' }) })));
+    api.download.and.returnValue(of(new HttpResponse({ body: new Blob(['%PDF-final'], { type: 'application/pdf' }),
+      headers: new HttpHeaders({ 'Content-Type': 'application/pdf' }) })));
+    decide(); component.openPreview(); flushMicrotasks(); fixture.detectChanges();
+    expect(api.preview).toHaveBeenCalledWith(12000, 10000);
+    expect(click).not.toHaveBeenCalled();
+    expect(component.downloadOpen).toBeTrue();
+    expect(component.previewUrl).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('iframe.pdf-preview-frame')).toBeTruthy();
+    component.download(); flushMicrotasks(); tick(1000);
+    expect(api.download).toHaveBeenCalledWith(12000, 10000);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(component.downloadOpen).toBeFalse();
+  }));
   it('descarga un PDF validado, usa nombre seguro y libera la URL', fakeAsync(() => {
     spyOn(URL, 'createObjectURL').and.returnValue('blob:external-preview');
     const revoke = spyOn(URL, 'revokeObjectURL'); const click = spyOn(HTMLAnchorElement.prototype, 'click').and.stub();

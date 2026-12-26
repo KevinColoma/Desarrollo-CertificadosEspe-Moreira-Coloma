@@ -19,6 +19,14 @@ java {
     }
 }
 
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(JavaExec).configureEach {
+    jvmArgs '-Dfile.encoding=UTF-8'
+}
+
 configurations {
     compileOnly {
         extendsFrom annotationProcessor
@@ -58,6 +66,7 @@ dependencies {
 }
 
 tasks.named('test') {
+    jvmArgs '-Dfile.encoding=UTF-8'
     useJUnitPlatform {
         excludeTags 'oracle-read-only', 'oracle-identity-read-only'
     }

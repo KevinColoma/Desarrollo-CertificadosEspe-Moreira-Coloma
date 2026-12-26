@@ -8,4 +8,9 @@ import java.util.Optional;
 public interface PersonIdentityReader {
 
     Optional<PersonIdentityDTO> findById(long personId);
+
+    /** Departamento registrado de la persona, si existe. No altera identidad ni roles. */
+    default Optional<String> findDepartment(long personId) {
+        return Optional.empty();
+    }
 }

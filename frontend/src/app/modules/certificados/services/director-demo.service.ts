@@ -7,7 +7,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { timeout } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { MockSessionClient } from 'src/app/core/auth/mock-session.client';
-import { DirectorDashboard, PendingSignature, PendingSignaturePage, SignatureReceipt } from '../interfaces/director-demo.interface';
+import { DirectorDashboard, PendingDetail, PendingSignature, PendingSignaturePage, SignatureReceipt } from '../interfaces/director-demo.interface';
 
 @Injectable({ providedIn: 'root' })
 export class DirectorDemoService {
@@ -19,6 +19,16 @@ export class DirectorDemoService {
   pending(page: number, size = 20) {
     return this.http.get<PendingSignaturePage>(`${this.url}/pending-signatures`,
       { withCredentials: true, params: new HttpParams().set('page', page).set('size', size) }).pipe(timeout(15000));
+  }
+  pendingDetail(caseId: number, requestId: number) {
+    return this.http.get<PendingDetail>(
+      `${this.url}/pending-signatures/${caseId}/requests/${requestId}`,
+      { withCredentials: true }).pipe(timeout(15000));
+  }
+  previewPending(caseId: number, requestId: number) {
+    return this.http.get(
+      `${this.url}/pending-signatures/${caseId}/requests/${requestId}/preview.pdf`,
+      { withCredentials: true, responseType: 'blob', observe: 'response' }).pipe(timeout(30000));
   }
   confirm(item: PendingSignature) {
     return this.session.withFreshCsrf(options => this.http.post<SignatureReceipt>(

@@ -9,6 +9,8 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import ec.edu.espe.sigi.certificates.core.dto.administration.DirectorDemoDTO.*;
 import ec.edu.espe.sigi.certificates.core.dto.error.ApiErrorDTO;
 import ec.edu.espe.sigi.certificates.core.exception.BusinessException;
+import ec.edu.espe.sigi.certificates.core.exception.PdfGenerationException;
+import ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException;
 import ec.edu.espe.sigi.certificates.core.service.administration.DirectorDemoService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.*;
@@ -38,7 +40,31 @@ public final class DirectorDemoController {
         catch(java.io.IOException ex) { throw new BusinessException("La confirmación solo admite el identificador entero de la revisión."); }
         return ok(service.confirm(caseId,requestId,input));
     }
+    @GetMapping("/pending-signatures/{caseId}/requests/{requestId}")
+    public ResponseEntity<PendingDetail> pendingDetail(@PathVariable long caseId, @PathVariable long requestId) {
+        return ok(service.pendingDetail(caseId, requestId));
+    }
+    @GetMapping("/pending-signatures/{caseId}/requests/{requestId}/preview.pdf")
+    public ResponseEntity<byte[]> preview(@PathVariable long caseId, @PathVariable long requestId) {
+        byte[] bytes = service.preview(caseId, requestId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
+                .contentLength(bytes.length).header("X-Content-Type-Options", "nosniff")
+                .header("X-Certificate-Document-Mode", "preview")
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename("vista-previa-firma-solicitud-" + requestId + ".pdf").build().toString())
+                .body(bytes);
+    }
     private <T> ResponseEntity<T> ok(T value) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value); }
+    @ExceptionHandler(ResourceNotFoundException.class)
+    ResponseEntity<ApiErrorDTO> notFound() {
+        return ResponseEntity.status(404).cacheControl(CacheControl.noStore())
+                .body(new ApiErrorDTO("Firma simulada", "No se encontró la solicitud externa.", List.of()));
+    }
+    @ExceptionHandler(PdfGenerationException.class)
+    ResponseEntity<ApiErrorDTO> pdfFailure() {
+        return ResponseEntity.status(503).cacheControl(CacheControl.noStore())
+                .body(new ApiErrorDTO("Firma simulada", "No se pudo generar la vista previa del certificado.", List.of()));
+    }
     @ExceptionHandler(DirectorDemoService.Conflict.class)
     ResponseEntity<ApiErrorDTO> conflict(DirectorDemoService.Conflict ex) {
         return ResponseEntity.status(409).cacheControl(CacheControl.noStore())

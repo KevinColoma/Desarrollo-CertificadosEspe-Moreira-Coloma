@@ -87,7 +87,7 @@ class AdministrativeFollowupHttpTest {
             var pdf=login("analista-uno").get(request(id)+"/certificate.pdf"); assertThat(pdf.statusCode()).isEqualTo(200);
             try(var document=Loader.loadPDF(pdf.body())) {
                 String text=new PDFTextStripper().getText(document).replaceAll("\\s+"," ");
-                assertThat(text).contains("Exdocente Demo").doesNotContain("Analista Uno");
+                assertThat(text).contains("Andrés Esteban Sánchez Herrera").doesNotContain("Andrea Belén Salazar Mora");
                 if(id==book) assertThat(text).contains("Libro integral sin proyecto","SYNTHETIC-ISBN");
             }
         }

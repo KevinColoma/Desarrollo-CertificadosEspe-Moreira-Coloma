@@ -83,6 +83,20 @@ public final class Sigi4cIdentityReadAdapter implements PersonIdentityReader {
         return Optional.of(new PersonIdentityDTO(person.id(), person.firstNames(), person.lastNames(), roles));
     }
 
+    @Override
+    public Optional<String> findDepartment(long personId) {
+        if (personId < 1 || personId > MAX_ID) {
+            throw new InvalidDataAccessApiUsageException("Invalid SIGI4C person identifier.");
+        }
+        var values = jdbc.query("SELECT DEPARTAMENTO FROM SIGI4C_OWNER.PERSONA WHERE ID_PERSONA = ?",
+                (rs, index) -> rs.getString("DEPARTAMENTO"), personId);
+        if (values.isEmpty()) {
+            return Optional.empty();
+        }
+        String department = values.get(0);
+        return department == null || department.isBlank() ? Optional.empty() : Optional.of(department.trim());
+    }
+
     private static Long id(ResultSet row, String column) throws SQLException {
         BigDecimal value = row.getBigDecimal(column);
         if (value == null) {

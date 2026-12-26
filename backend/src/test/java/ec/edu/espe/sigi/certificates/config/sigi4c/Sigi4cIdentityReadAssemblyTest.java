@@ -95,7 +95,7 @@ class Sigi4cIdentityReadAssemblyTest {
                                 .hasSingleBean(PlatformTransactionManager.class);
                         var catalog = new MockIdentityCatalog(Map.of("synthetic", 7101L));
                         var mockIdentity = new MockIdentityService(catalog, context.getBean(PersonIdentityReader.class));
-                        assertThat(mockIdentity.resolve("synthetic").orElseThrow().displayName()).isEqualTo("Docente Uno");
+                        assertThat(mockIdentity.resolve("synthetic").orElseThrow().displayName()).isEqualTo("Carlos Alberto Andrade Vega");
                         verifyNoInteractions(historicalService);
                         verify(historicalManager, never()).getTransaction(any());
                         verify(historicalManager, never()).commit(any());

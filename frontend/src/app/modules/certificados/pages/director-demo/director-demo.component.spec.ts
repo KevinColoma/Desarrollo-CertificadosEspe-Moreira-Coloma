@@ -4,6 +4,7 @@
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -13,7 +14,7 @@ import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { AuthService } from 'src/app/core/service/auth.service';
 import { SessionPermissions, VIEW_DIRECTOR_DASHBOARD, CONFIRM_EXTERNAL_SIGNATURE } from 'src/app/core/auth/auth.types';
 import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
-import { PendingSignature, SignatureReceipt } from '../../interfaces/director-demo.interface';
+import { PendingDetail, PendingSignature, SignatureReceipt } from '../../interfaces/director-demo.interface';
 import { DirectorDemoService } from '../../services/director-demo.service';
 import { DirectorDemoComponent } from './director-demo.component';
 import { NavigationStateDirective } from '../../components/module-navigation/navigation-state';
@@ -27,16 +28,31 @@ describe('Director demo H2', () => {
   let route: BehaviorSubject<{ mode: string }>;
   const item: PendingSignature = { caseId: 12000, requestId: 10000, reviewId: 13000, applicantName: 'Exdocente Demo',
     title: 'Proyecto integral', analystName: 'Analista Uno', reviewedAt: '2026-12-13T10:00:00' };
+  const detail: PendingDetail = {
+    caseInfo: { caseId: 12000, subject: 'Tres certificados', personId: 7701, applicantName: 'Exdocente Demo',
+      receivedAt: '2026-12-13T09:00:00', state: 'EN_REVISION', analystId: 7603, analystName: 'Analista Uno',
+      assignerId: 7603, assignedAt: '2026-12-13T09:05:00', startedAt: '2026-12-13T09:10:00' },
+    summary: 'Solicitud manual', request: { requestId: 10000, participationId: 8301, state: 'APROBADA',
+      category: 'PROYECTO', title: 'Proyecto integral', startDate: null, endDate: null, functions: [], clarification: null },
+    reviews: [{ reviewId: 13000, analystId: 7603, reviewedAt: '2026-12-13T10:00:00', resolution: 'EMITIR',
+      reason: 'Revisión manual' }],
+  };
   const receipt: SignatureReceipt = { caseId: 12000, requestId: 10000, reviewId: 13000, confirmedBy: 7602,
     confirmedAt: '2026-12-13T11:00:00', certificateId: 10000, identifier: 'SYNTHETIC-EXT-LAB-10000' };
+  const previewResponse = () => new HttpResponse({ body: new Blob(['%PDF-'], { type: 'application/pdf' }), status: 200,
+    headers: new HttpHeaders({ 'Content-Type': 'application/pdf' }) });
   beforeEach(() => {
     session = new BehaviorSubject<SessionPermissions | null>({ revision: 1, permissions: [VIEW_DIRECTOR_DASHBOARD, CONFIRM_EXTERNAL_SIGNATURE] });
     route = new BehaviorSubject({ mode: 'dashboard' });
-    api = jasmine.createSpyObj('DirectorDemoService', ['dashboard', 'pending', 'confirm']);
+    api = jasmine.createSpyObj('DirectorDemoService', ['dashboard', 'pending', 'pendingDetail', 'previewPending', 'confirm']);
     api.dashboard.and.returnValue(of({ totalProjects: 7, finishedProjects: 2, ongoingProjects: 3,
       departments: [{ department: 'Departamento de prueba', projects: 7 }] }));
     api.pending.and.returnValue(of({ content: [item], totalElements: 1, page: 0, size: 20 }));
+    api.pendingDetail.and.returnValue(of(detail));
+    api.previewPending.and.returnValue(of(previewResponse()));
     api.confirm.and.returnValue(of(receipt));
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:preview');
+    spyOn(URL, 'revokeObjectURL');
     auth = jasmine.createSpyObj('AuthService', ['isMockMode', 'expireMockSession', 'revokeMockPermission'], { sessionPermissions$: session });
     auth.isMockMode.and.returnValue(true);
     TestBed.configureTestingModule({
@@ -84,6 +100,23 @@ describe('Director demo H2', () => {
       expect(row.textContent).toContain(segments[index].department);
       expect(row.textContent).toContain(`${segments[index].percentage} %`);
     }
+  });
+  it('muestra las categorías ampliadas, la producción por departamento y las publicaciones por año y cuartil', () => {
+    api.dashboard.and.returnValue(of({ totalProjects: 8, finishedProjects: 4, ongoingProjects: 4,
+      departments: [{ department: 'Computación', projects: 8 }],
+      categories: [
+        { key: 'PROYECTOS', label: 'Proyectos de investigación', total: 8, details: [{ label: 'En ejecución', value: 4 }] },
+        { key: 'LIBROS', label: 'Libros', total: 7, details: [{ label: 'Con ISBN', value: 5 }] },
+      ],
+      productionByDepartment: [{ department: 'Computación', projects: 8, books: 2, publications: 3,
+        groups: 1, networks: 1, total: 15 }],
+      publicationsByYear: [{ year: 2025, count: 3 }], publicationsByQuartile: [{ quartile: 'Q1', count: 2 }] }));
+    component.load(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.category-kpi').length).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain('Producción por departamento');
+    expect(fixture.nativeElement.textContent).toContain('Publicaciones por año');
+    expect(fixture.nativeElement.textContent).toContain('Publicaciones por cuartil');
+    expect(fixture.nativeElement.textContent).toContain('Q1');
   });
   it('handles an empty dashboard without a misleading ring or invalid proportions', () => {
     api.dashboard.and.returnValue(of({ totalProjects: 0, finishedProjects: 0, ongoingProjects: 0, departments: [] }));

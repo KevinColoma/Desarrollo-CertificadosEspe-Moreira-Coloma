@@ -3,7 +3,7 @@
 <section class="card" [appNavigationState]="{busy: sending || retrying}">
   <div class="heading">
     <div><h1>{{ mode === 'dashboard' ? 'Resumen de investigación' : 'Certificados pendientes de firma' }}</h1>
-      <p class="text-color-secondary">{{ mode === 'dashboard' ? 'Indicadores calculados a partir de los proyectos del laboratorio H2.' : 'Confirma las decisiones favorables registradas por los analistas responsables.' }}</p></div>
+      <p class="text-color-secondary">{{ mode === 'dashboard' ? 'Indicadores del laboratorio H2 calculados a partir de sus datos sintéticos.' : 'Revisa la información y la vista previa antes de confirmar la firma.' }}</p></div>
     @if (allowed) { <button pButton label="Actualizar" icon="pi pi-refresh" [loading]="busy"
       [disabled]="busy || visible || closing || retrying" (click)="load()"></button> }
   </div>
@@ -45,7 +45,72 @@
         </div>
       } @else { <p>No hay proyectos registrados.</p> }
     </section>
+
+    @if (data.categories?.length) {
+      <section class="category-section" aria-labelledby="category-chart-title">
+        <h2 id="category-chart-title">Producción en investigación por tipo</h2>
+        <p class="text-color-secondary">Cada registro se cuenta una vez en su categoría. Los detalles muestran cobertura y calidad de los datos.</p>
+        <div class="category-kpis">
+          @for (category of data.categories; track category.key) {
+            <article class="category-kpi">
+              <span>{{ category.label }}</span>
+              <strong>{{ category.total }}</strong>
+              <ul>
+                @for (metric of category.details; track metric.label) {
+                  <li><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong></li>
+                }
+              </ul>
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @if (data.productionByDepartment?.length) {
+      <section class="data-section" aria-labelledby="production-department-title">
+        <h2 id="production-department-title">Producción por departamento</h2>
+        <p class="text-color-secondary">Un mismo registro puede contarse en más de un departamento cuando sus autores pertenecen a departamentos distintos.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Departamento</th><th>Proyectos</th><th>Libros</th><th>Publicaciones</th><th>Grupos</th><th>Redes</th><th>Total</th></tr></thead>
+          <tbody>
+            @for (row of data.productionByDepartment; track row.department) {
+              <tr><td>{{ row.department }}</td><td>{{ row.projects }}</td><td>{{ row.books }}</td>
+                <td>{{ row.publications }}</td><td>{{ row.groups }}</td><td>{{ row.networks }}</td>
+                <td><strong>{{ row.total }}</strong></td></tr>
+            }
+          </tbody>
+        </table></div>
+      </section>
+    }
+
+    @if (data.publicationsByYear?.length || data.publicationsByQuartile?.length) {
+      <section class="data-section two-columns" aria-label="Indicadores de publicaciones">
+        @if (data.publicationsByYear?.length) {
+          <div>
+            <h2>Publicaciones por año</h2>
+            <div class="table-scroll"><table>
+              <thead><tr><th>Año</th><th>Publicaciones</th></tr></thead>
+              <tbody>@for (row of data.publicationsByYear; track row.year) {
+                <tr><td>{{ row.year }}</td><td>{{ row.count }}</td></tr>
+              }</tbody>
+            </table></div>
+          </div>
+        }
+        @if (data.publicationsByQuartile?.length) {
+          <div>
+            <h2>Publicaciones por cuartil</h2>
+            <div class="table-scroll"><table>
+              <thead><tr><th>Cuartil</th><th>Publicaciones</th></tr></thead>
+              <tbody>@for (row of data.publicationsByQuartile; track row.quartile) {
+                <tr><td>{{ row.quartile }}</td><td>{{ row.count }}</td></tr>
+              }</tbody>
+            </table></div>
+          </div>
+        }
+      </section>
+    }
   }
+
   @if (allowed && signatures; as data) {
     <p>{{ data.totalElements }} solicitud(es) en estado APROBADA · pendiente de firma</p>
     <div class="table-scroll"><table><thead><tr><th>Solicitud / caso</th><th>Solicitante y actividad</th><th>Revisión favorable</th><th>Acción</th></tr></thead>
@@ -53,7 +118,7 @@
         <tr><td><strong>{{ item.requestId }}</strong><br />Caso {{ item.caseId }}</td>
           <td>{{ item.applicantName }}<br /><span class="text-color-secondary">{{ item.title }}</span></td>
           <td>{{ item.analystName }}<br />{{ item.reviewedAt | date:'dd/MM/yyyy HH:mm' }}</td>
-          <td><button pButton label="Confirmar firma" icon="pi pi-check" [disabled]="busy || visible || closing || retrying" (click)="open(item)"></button></td></tr>
+          <td><button pButton label="Revisar y firmar" icon="pi pi-check" [disabled]="busy || visible || closing || retrying" (click)="open(item)"></button></td></tr>
       } @empty { <tr><td colspan="4">No hay certificados pendientes de firma.</td></tr> }</tbody></table></div>
     <div class="actions">
       <button pButton label="Anterior" class="p-button-outlined" [disabled]="busy || page === 0 || visible || closing || retrying" (click)="paginate(-1)"></button>
@@ -62,14 +127,49 @@
     </div>
   }
 </section>
-<p-dialog header="Confirmar firma simulada" styleClass="certificate-dialog" [visible]="visible"
+<p-dialog header="Revisar y confirmar firma" styleClass="certificate-dialog" [visible]="visible"
   [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
   [closable]="!sending && !retrying" [closeOnEscape]="!sending && !retrying"
-  [style]="{width:'38rem', maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
+  [style]="{width:'52rem', maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
   (visibleChange)="!$event && close()" (onHide)="hidden()">
   @if (selected) {
-    <p class="dialog-intro">Solicitud <strong>{{ selected.requestId }}</strong> · Caso {{ selected.caseId }}</p>
-    <h3>{{ selected.applicantName }}</h3><p>{{ selected.title }}</p>
+    <p class="dialog-intro">Solicitud <strong>{{ selected.requestId }}</strong> · Caso {{ selected.caseId }} · Participación {{ detail?.request?.participationId ?? '—' }}</p>
+    <h3>{{ selected.applicantName }}</h3>
+    @if (detailLoading) { <p role="status">Cargando información de la solicitud…</p> }
+    @if (detail; as info) {
+      <dl class="review-grid">
+        <dt>Caso</dt><dd>{{ info.caseInfo.caseId }} · {{ info.caseInfo.state }}</dd>
+        <dt>Asunto</dt><dd>{{ info.caseInfo.subject || 'Sin asunto' }}</dd>
+        <dt>Solicitante</dt><dd>{{ info.caseInfo.applicantName }}</dd>
+        <dt>Analista responsable</dt><dd>{{ info.caseInfo.analystName || 'No registrado' }}</dd>
+        <dt>Recepcionado</dt><dd>{{ info.caseInfo.receivedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+        @if (info.summary) { <dt>Resumen del correo</dt><dd>{{ info.summary }}</dd> }
+      </dl>
+      <h4>Participación a certificar</h4>
+      <dl class="review-grid">
+        <dt>Tipo</dt><dd>{{ categoryLabel(info.request.category) }}</dd>
+        <dt>Registro</dt><dd>{{ info.request.title }}</dd>
+        <dt>Funciones</dt><dd>{{ info.request.functions.length ? info.request.functions.join(', ') : 'No registradas' }}</dd>
+        <dt>Período</dt><dd>{{ info.request.startDate ? (info.request.startDate | date:'dd/MM/yyyy') : 'No registrado' }}
+          — {{ info.request.endDate ? (info.request.endDate | date:'dd/MM/yyyy') : 'No registrado' }}</dd>
+        <dt>Estado</dt><dd>{{ info.request.state }}</dd>
+      </dl>
+      @if (info.request.clarification; as clarification) {
+        <h4>Aclaración recibida</h4>
+        <article class="review-history"><strong>{{ clarification.reference }}</strong> ·
+          {{ clarification.recordedAt | date:'dd/MM/yyyy HH:mm' }}<p>{{ clarification.summary }}</p></article>
+      }
+      <h4>Historial de revisiones</h4>
+      @for (review of info.reviews; track review.reviewId) {
+        <article class="review-history"><strong>{{ review.resolution }}</strong> ·
+          {{ review.reviewedAt | date:'dd/MM/yyyy HH:mm' }}<p>{{ review.reason || 'Sin justificación adicional' }}</p></article>
+      } @empty { <p>No hay revisiones registradas.</p> }
+    }
+    <h4>Vista previa del certificado (sin firma adjunta)</h4>
+    @if (previewLoading) { <p role="status">Preparando vista previa…</p> }
+    @if (previewUrl; as url) {
+      <iframe class="pdf-preview-frame" [src]="url" title="Vista previa del certificado pendiente de firma"></iframe>
+    }
     <p>Se registrará tu identidad de sesión y la fecha del servidor. La emisión y el PDF quedarán disponibles para el analista responsable.</p>
     @if (receipt) {
       <div class="dialog-summary"><strong>{{ receipt.identifier }}</strong><br />
@@ -80,6 +180,6 @@
   <ng-template pTemplate="footer">
     <button pButton [label]="receipt ? 'Listo' : 'Cancelar'" class="p-button-outlined" [disabled]="sending || retrying" (click)="close()"></button>
     @if (!receipt) { <button pButton [label]="retrying ? 'Reintentar la misma firma' : 'Confirmar firma simulada'"
-      icon="pi pi-check" [loading]="sending" [disabled]="sending || !allowed" (click)="confirm()"></button> }
+      icon="pi pi-check" [loading]="sending" [disabled]="sending || !allowed || detailLoading || !detail" (click)="confirm()"></button> }
   </ng-template>
 </p-dialog>

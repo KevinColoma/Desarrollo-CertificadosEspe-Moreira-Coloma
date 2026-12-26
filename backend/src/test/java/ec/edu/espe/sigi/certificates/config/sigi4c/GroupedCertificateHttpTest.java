@@ -49,9 +49,12 @@ class GroupedCertificateHttpTest {
         var actor = login("docente-carlos");
         var result = actor.generate(List.of(8111L));
         String text = pdf(result, 1);
-        assertThat(text).contains("Docente Uno", "Proyecto cerrado de demostracion", "Coordinador",
-                "Estado del proyecto: Cerrado.", "SYNTHETIC-GROUP-", "Página 1 de 1")
-                .doesNotContain("Liquidado", "LIQUIDADO", "Solicitud", "Analista");
+        assertThat(text).contains("Carlos Alberto Andrade Vega", "docente del departamento de Computación",
+                "Se certifica que", "Proyecto cerrado de demostracion", "Coordinador",
+                "Estado del proyecto: Cerrado.", "SYNTHETIC-GROUP-", "Página 1 de 1",
+                "Patricia Mónica Cevallos Núñez", "Director de Investigación",
+                "DOCUMENTO DE DEMOSTRACIÓN")
+                .doesNotContain("Liquidado", "LIQUIDADO", "Solicitud", "Analista", "VISTA PREVIA");
         assertThat(count("SOLICITUD_CERTIFICADO")).isEqualTo(requests);
         assertThat(count("CERTIFICADO")).isEqualTo(certificates);
         assertThat(result.headers().firstValue("cache-control").orElseThrow()).contains("no-store");
@@ -60,26 +63,21 @@ class GroupedCertificateHttpTest {
 
     @Test void includesSeveralActivitiesAndBothActualRelatedProjectsInOneDocument() throws Exception {
         var response = login("docente-carlos").generate(List.of(8104L, 8108L, 8109L));
-        String text = pdf(response, 3);
-        assertThat(text).contains("Libro integral sin proyecto", "Publicacion integral", "Grupo integral",
-                "ISBN: SYNTHETIC-ISBN", "DOI: SYNTHETIC-DOI", "Estado del proyecto: En ejecución",
-                "Estado del proyecto: Cerrado", "Proyecto integral", "Proyecto cerrado de demostracion",
-                "Elemento 1 de 3", "Elemento 2 de 3", "Elemento 3 de 3");
-        try (var doc = Loader.loadPDF(response.body())) {
-            var stripper = new PDFTextStripper();
-            stripper.setStartPage(1); stripper.setEndPage(1);
-            assertThat(stripper.getText(doc)).contains("Sin proyectos vinculados.")
-                    .doesNotContain("Estado del proyecto:", "Proyecto integral");
-        }
+        String text = pdf(response, 1);
+        assertThat(text).contains("Total de registros: 3", "Libro integral sin proyecto", "Publicacion integral",
+                "Grupo integral", "ISBN: SYNTHETIC-ISBN", "DOI: SYNTHETIC-DOI",
+                "Estado del proyecto: En ejecución", "Estado del proyecto: Cerrado",
+                "Proyecto integral", "Proyecto cerrado de demostracion",
+                "Sin proyectos vinculados.", "Proyectos vinculados:");
     }
 
     @Test void generatesSinglePdfForMixedSelectionAndReusesItInAnyOrderAfterRelogin() throws Exception {
         var first = login("docente-carlos").generate(List.of(8105L, 8104L));
-        String text = pdf(first, 2);
+        String text = pdf(first, 1);
         assertThat(text).contains("Libro integral sin proyecto", "Proyecto integral", "Estado del proyecto: En ejecución.");
         var second = login("docente-carlos").generate(List.of(8104L, 8105L));
         assertThat(second.headers().firstValue("X-Certificate-Id")).isEqualTo(first.headers().firstValue("X-Certificate-Id"));
-        assertThat(pdf(second, 2)).isEqualTo(text);
+        assertThat(pdf(second, 1)).isEqualTo(text);
         assertThat(selectionCount("8104,8105")).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM SIGI4C_OWNER.DEMO_GROUPED_CERTIFICATE_ITEM
@@ -89,8 +87,33 @@ class GroupedCertificateHttpTest {
 
     @Test void includesSeveralDistinctProjectsAndTheirStoredStates() throws Exception {
         var response = login("docente-carlos").generate(List.of(8105L, 8111L));
-        assertThat(pdf(response, 2)).contains("Proyecto integral", "Proyecto cerrado de demostracion",
-                "Estado del proyecto: En ejecución.", "Estado del proyecto: Cerrado.");
+        assertThat(pdf(response, 1)).contains("Total de registros: 2", "Proyecto integral",
+                "Proyecto cerrado de demostracion", "Estado del proyecto: En ejecución.",
+                "Estado del proyecto: Cerrado.");
+    }
+
+    @Test void previewsBeforeDownloadWithoutPersistingAndReturnsTheSignedPdfOnlyWhenGenerating() throws Exception {
+        long before = count("DEMO_GROUPED_CERTIFICATE");
+        var actor = login("docente-carlos");
+        var preview = actor.send(PATH.replace("/generate", "/preview"), "POST", "{\"participationIds\":[8104]}", actor.csrf());
+        assertThat(preview.statusCode()).isEqualTo(200);
+        assertThat(preview.headers().firstValue("X-Certificate-Document-Mode")).hasValue("preview");
+        assertThat(preview.headers().firstValue("content-disposition").orElseThrow()).contains("inline");
+        try (var pdf = Loader.loadPDF(preview.body())) {
+            String text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertThat(text).contains("VISTA PREVIA", "Firma pendiente de adjuntar en la descarga",
+                    "SIN VALIDEZ INSTITUCIONAL", "Libro integral sin proyecto");
+            assertThat(text).doesNotContain("DOCUMENTO DE DEMOSTRACIÓN");
+        }
+        assertThat(count("DEMO_GROUPED_CERTIFICATE")).isEqualTo(before);
+        var generated = actor.generate(List.of(8104L));
+        assertThat(generated.statusCode()).isEqualTo(200);
+        assertThat(count("DEMO_GROUPED_CERTIFICATE")).isEqualTo(before + 1);
+        try (var pdf = Loader.loadPDF(generated.body())) {
+            String text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertThat(text).contains("DOCUMENTO DE DEMOSTRACIÓN", "Patricia Mónica Cevallos Núñez",
+                    "Director de Investigación", "Fecha de firma:").doesNotContain("VISTA PREVIA");
+        }
     }
 
     @Test void preventsEmptyRepeatedForeignAndClientSuppliedDataWithoutPartialWrites() throws Exception {
@@ -136,7 +159,7 @@ class GroupedCertificateHttpTest {
             assertThat(ra.statusCode()).isEqualTo(200); assertThat(rb.statusCode()).isEqualTo(200);
             assertThat(ra.headers().firstValue("X-Certificate-Id")).isEqualTo(rb.headers().firstValue("X-Certificate-Id"));
             assertThat(selectionCount("8109,8110")).isEqualTo(1);
-            assertThat(pdf(ra, 2)).isEqualTo(pdf(rb, 2));
+            assertThat(pdf(ra, 1)).isEqualTo(pdf(rb, 1));
         } finally { pool.shutdownNow(); }
     }
 
@@ -154,9 +177,9 @@ class GroupedCertificateHttpTest {
         jdbc.update("UPDATE SIGI4C_OWNER.PROYECTO_INVESTIGACION SET estado='EN_CIERRE' WHERE id_proyecto=8802");
         try {
             var response = login("docente-carlos").generate(List.of(8111L, 8105L, 8110L));
-            assertThat(pdf(response, 3)).contains("Estado del proyecto: Cerrado").doesNotContain("Estado del proyecto: En cierre");
+            assertThat(pdf(response, 1)).contains("Estado del proyecto: Cerrado").doesNotContain("Estado del proyecto: En cierre");
             assertThat(selectionCount("8105,8110,8111")).isEqualTo(1);
-            assertThat(pdf(login("docente-carlos").generate(List.of(8110L, 8111L)), 2))
+            assertThat(pdf(login("docente-carlos").generate(List.of(8110L, 8111L)), 1))
                     .contains("Estado del proyecto: En cierre").doesNotContain("Estado del proyecto: Cerrado");
         } finally { jdbc.update("UPDATE SIGI4C_OWNER.PROYECTO_INVESTIGACION SET estado='CERRADO' WHERE id_proyecto=8802"); }
     }
@@ -190,7 +213,7 @@ class GroupedCertificateHttpTest {
     }
     private static void authenticate() {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                new MockPrincipal("docente-carlos", 7101, "Docente Uno", List.of("DOCENTE")), null,
+                new MockPrincipal("docente-carlos", 7101, "Carlos Alberto Andrade Vega", List.of("DOCENTE")), null,
                 List.of(new SimpleGrantedAuthority("VIEW_OWN_PARTICIPATIONS"),
                         new SimpleGrantedAuthority("GENERATE_OWN_GROUPED_CERTIFICATE"))));
     }

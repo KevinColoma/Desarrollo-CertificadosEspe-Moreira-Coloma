@@ -92,7 +92,9 @@ public class MockSecurityConfig {
         boolean registrationAvailable = commands.getIfAvailable() != null;
         var registration = routes.pattern(HttpMethod.POST, ApiConstants.OWN_CERTIFICATE_REQUESTS);
         boolean groupedAvailable = groupedCertificates.getIfAvailable() != null;
-        var groupedGeneration = routes.pattern(HttpMethod.POST, GroupedCertificateController.PATH + "/generate");
+        var groupedGeneration = new OrRequestMatcher(
+                routes.pattern(HttpMethod.POST, GroupedCertificateController.PATH + "/generate"),
+                routes.pattern(HttpMethod.POST, GroupedCertificateController.PATH + "/preview"));
         boolean receptionAvailable = receptions.getIfAvailable() != null;
         var receptionRoutes = new OrRequestMatcher(
                 routes.pattern(HttpMethod.GET, ReceptionController.PATH + "/applicant"),
@@ -108,7 +110,8 @@ public class MockSecurityConfig {
         boolean reviewsAvailable=externalReviews.getIfAvailable()!=null;
         var reviewRoutes=new OrRequestMatcher(routes.pattern(HttpMethod.GET,ExternalReviewController.PATH+"/reviews"),
                 routes.pattern(HttpMethod.POST,ExternalReviewController.PATH+"/reviews"));
-        var externalPdf=routes.pattern(HttpMethod.GET,ExternalReviewController.PATH+"/certificate.pdf");
+        var externalPdf=new OrRequestMatcher(routes.pattern(HttpMethod.GET,ExternalReviewController.PATH+"/certificate.pdf"),
+                routes.pattern(HttpMethod.GET,ExternalReviewController.PATH+"/certificate-preview.pdf"));
         boolean followupsAvailable=followups.getIfAvailable()!=null;
         var clarificationRoutes=new OrRequestMatcher(
                 routes.pattern(HttpMethod.GET,AdministrativeCaseController.PATH+AdministrativeFollowupController.CLARIFICATION),
@@ -118,6 +121,8 @@ public class MockSecurityConfig {
         String directorPath=ec.edu.espe.sigi.certificates.core.controller.administration.DirectorDemoController.PATH;
         var dashboard=routes.pattern(HttpMethod.GET,directorPath+"/dashboard");
         var signatures=new OrRequestMatcher(routes.pattern(HttpMethod.GET,directorPath+"/pending-signatures"),
+                routes.pattern(HttpMethod.GET,directorPath+"/pending-signatures/{caseId}/requests/{requestId}"),
+                routes.pattern(HttpMethod.GET,directorPath+"/pending-signatures/{caseId}/requests/{requestId}/preview.pdf"),
                 routes.pattern(HttpMethod.POST,directorPath+"/cases/{caseId}/requests/{requestId}/signature"));
         boolean notificationsAvailable=notifications.getIfAvailable()!=null;
         String notificationPath=ec.edu.espe.sigi.certificates.core.controller.administration.CertificateNotificationController.PATH;

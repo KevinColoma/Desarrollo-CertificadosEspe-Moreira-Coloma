@@ -32,7 +32,8 @@ public final class CertificatePdfGenerator {
     public static final int GROUPED_MAX_BYTES = 5 * 1_048_576;
     private static final String FONT = "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf";
     private static final Set<String> ELEMENTS = Set.of("html", "head", "meta", "title", "style", "body",
-            "main", "p", "h1", "table", "tbody", "tr", "th", "td", "footer", "br", "img", "span");
+            "main", "p", "h1", "table", "thead", "tbody", "tr", "th", "td", "footer", "br", "img",
+            "span", "div", "strong");
     private final CertificatePreviewRenderer renderer;
     private final int maxBytes;
 
@@ -65,8 +66,20 @@ public final class CertificatePdfGenerator {
         }
     }
 
+    public byte[] generateExternalPreview(CertificateDocumentMetadata metadata, CertificatePreviewContext context) {
+        try {
+            return generateHtml(renderer.renderExternalPreview(metadata, context), true, false);
+        } catch (Exception failure) {
+            throw new PdfGenerationException();
+        }
+    }
+
     // Solo HTML generado por el servidor y almacenado como snapshot H2, nunca cuerpo HTTP del cliente.
     public byte[] generateGroupedSnapshot(String html) {
+        return generateHtml(html, true, true);
+    }
+
+    public byte[] generateGroupedPreview(String html) {
         return generateHtml(html, true, true);
     }
 
@@ -90,7 +103,7 @@ public final class CertificatePdfGenerator {
             builder.toStream(output);
             builder.run();
             byte[] bytes = output.toByteArray();
-            validate(bytes, demoImages, grouped);
+            validate(bytes, demoImages, grouped, html);
             return bytes;
         } catch (Exception error) {
             // No propagar mensajes del parser/motor que puedan incluir metadatos privados.
@@ -128,7 +141,7 @@ public final class CertificatePdfGenerator {
         return document;
     }
 
-    private void validate(byte[] bytes, boolean demoImages, boolean grouped) throws Exception {
+    private void validate(byte[] bytes, boolean demoImages, boolean grouped, String html) throws Exception {
         if (bytes.length < 512 || bytes.length > (grouped ? GROUPED_MAX_BYTES : maxBytes)
                 || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) {
             throw new PdfGenerationException();
@@ -152,11 +165,16 @@ public final class CertificatePdfGenerator {
             }
             if (demoImages) {
                 int images = 0;
-                for (var name : pdf.getPage(0).getResources().getXObjectNames()) {
-                    if (pdf.getPage(0).getResources().getXObject(name) instanceof PDImageXObject) images++;
+                for (var page : pdf.getPages()) {
+                    for (var name : page.getResources().getXObjectNames()) {
+                        if (page.getResources().getXObject(name) instanceof PDImageXObject) images++;
+                    }
                 }
                 // El motor puede omitir un recurso fallido: no entregar una vista incompleta.
-                if (images != 3) throw new PdfGenerationException();
+                // Portada con tres activos; el fondo se repite por pagina y la firma (si existe) anade otro.
+                boolean signature = html.contains("sigi-preview:signature");
+                int expected = 3 + (pdf.getNumberOfPages() - 1) + (signature ? 1 : 0);
+                if (images < expected) throw new PdfGenerationException();
             }
         }
     }

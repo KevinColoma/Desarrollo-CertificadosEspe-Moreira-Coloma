@@ -73,7 +73,7 @@ class ExternalReviewHttpTest {
         assertThat(pdf.headers().firstValue("Cache-Control")).hasValue("no-store");
         assertThat(pdf.headers().firstValue("Content-Disposition").orElse("")).contains("attachment","solicitud-");
         try(var document=Loader.loadPDF(pdf.body())) {
-            assertThat(new PDFTextStripper().getText(document)).contains("Exdocente Demo","Proyecto integral").doesNotContain("Analista Uno");
+            assertThat(new PDFTextStripper().getText(document)).contains("Andrés Esteban Sánchez Herrera","Proyecto integral").doesNotContain("Andrea Belén Salazar Mora");
         }
         assertThat(analyst.get(path(8302)+"/certificate.pdf").statusCode()).isEqualTo(400);
         assertThat(analyst.get(path(8303)+"/certificate.pdf").statusCode()).isEqualTo(400);
