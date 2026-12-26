@@ -82,10 +82,13 @@ Disparadores: `push`/`pull_request` a `main`/`develop`, `schedule` semanal (lune
   El plan gratuito de SonarCloud solo permite análisis de la rama principal y PRs hacia
   ella; por eso la rama principal del proyecto en SonarCloud debe llamarse `develop`
   (si el proyecto se creó con `main`, borrar la rama corta `develop` y renombrar la rama
-  principal a `develop` en Branches). El quality gate evalúa el código nuevo respecto del
-  análisis anterior: el primer análisis de la rama principal reporta la deuda histórica
-  (bugs/vulnerabilidades heredadas y cobertura global) en el panel de SonarCloud y los
-  commits siguientes se evalúan por sus cambios.
+  principal a `develop` en Branches). El workflow envía
+  `sonar.projectVersion=${{ github.sha }}` para que la definición de código nuevo
+  **Previous version** (Administration → New Code en SonarCloud) avance en cada ejecución:
+  el primer análisis de la rama principal reporta la deuda histórica (bugs y
+  vulnerabilidades heredadas, cobertura global) en el panel de SonarCloud y las
+  ejecuciones siguientes evalúan solo los cambios del commit. El análisis excluye
+  `*.spec.ts` y los estilos/imágenes de plantilla en `frontend/src/assets/**`.
 
 ### Imágenes de contenedor
 
