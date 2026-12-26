@@ -1,12 +1,11 @@
 /**
- * Archivo: app-routing.module.ts.
- * Modulo: certificados.
- * Que hace: registra la pantalla de login y carga el modulo de negocio.
- * Descripcion: la raiz solo usa lazy loading; las rutas internas viven en el modulo.
+ * Archivo: app-routing.module.ts. Modulo: certificados.
+ * Registra login, cambio de clave y la carga diferida del modulo de negocio.
  */
 import { NgModule } from '@angular/core';
 import { ExtraOptions, RouterModule, Routes } from '@angular/router';
 import { LoginComponent } from './core/auth/login/login.component';
+import { ChangePasswordComponent } from './core/auth/change-password/change-password.component';
 import { AuthGuard } from './core/guards/auth.guard';
 import { AppLayoutComponent } from './layout/app.layout.component';
 import { NotFoundComponent } from './layout/not-found/not-found.component';
@@ -31,6 +30,11 @@ const routes: Routes = [
         pathMatch: 'full',
       },
       {
+        path: 'cambiar-clave',
+        component: ChangePasswordComponent,
+        data: { breadcrumb: 'Cambiar contraseña' },
+      },
+      {
         path: 'certificados',
         data: { breadcrumb: 'Certificados' },
         loadChildren: () =>
@@ -50,7 +54,6 @@ const routes: Routes = [
     ],
   },
 ];
-
 
 @NgModule({
   imports: [RouterModule.forRoot(routes, routerOptions)],

@@ -1,0 +1,52 @@
+/* Archivo: participation-portfolio.component.scss. Modulo: certificados. Adapta la tabla al layout SIGI. */
+.portfolio-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-block: 1.25rem;
+
+  > div {
+    flex: 1 1 12rem;
+    max-width: 18rem;
+  }
+
+  label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: .5rem;
+  }
+}
+
+.portfolio-table {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.portfolio-feedback,
+.function-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.function-tag {
+  background: var(--surface-100);
+  color: var(--text-color);
+  border: 1px solid var(--surface-border);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.period-end {
+  display: block;
+  color: var(--text-color-secondary);
+}
+
+@media (max-width: 575px) {
+  .portfolio-filters > div {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}

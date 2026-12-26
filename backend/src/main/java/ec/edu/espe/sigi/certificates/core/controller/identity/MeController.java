@@ -1,15 +1,17 @@
 /**
- * Archivo: MeController.java.
- * Modulo: certificados.
- * Que hace: devuelve el usuario y los roles del contexto de seguridad.
- * Descripcion: es el punto de integracion que luego reemplazara SIGI.
+ * Archivo: MeController.java. Modulo: certificados.
+ * Devuelve el usuario, roles y permisos efectivos del contexto de seguridad vigente.
  */
 package ec.edu.espe.sigi.certificates.core.controller.identity;
 
+import ec.edu.espe.sigi.certificates.core.dto.identity.LocalMeResponseDTO;
 import ec.edu.espe.sigi.certificates.core.dto.identity.MeResponseDTO;
+import ec.edu.espe.sigi.certificates.security.LocalPrincipal;
 import ec.edu.espe.sigi.certificates.security.SecurityUtils;
 import ec.edu.espe.sigi.certificates.utils.ApiConstants;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,7 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class MeController {
 
     @GetMapping
-    public ResponseEntity<MeResponseDTO> me() {
+    public ResponseEntity<?> me(Authentication authentication) {
+        if (authentication != null && authentication.getPrincipal() instanceof LocalPrincipal local) {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(new LocalMeResponseDTO(local.username(), local.displayName(), local.email(),
+                            local.roles(), local.permissions(), local.mustChangePassword()));
+        }
+
         return ResponseEntity.ok(new MeResponseDTO(
                 SecurityUtils.getUsername(),
                 SecurityUtils.getDisplayName(),
@@ -44,7 +52,7 @@ public class MeController {
             return null;
         }
         for (String key : keys) {
-            Object value = principal.getAttribute(key);
+            Object value = SecurityUtils.getPresentationAttribute(key);
             if (value != null && !value.toString().isBlank()) {
                 return value.toString().trim();
             }

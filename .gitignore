@@ -15,6 +15,19 @@ target/
 *.pem
 *.key
 
+# Respaldos logicos generados en local
+backend/backups/
+backups/
+
+# Reportes generados por los scripts de CI en ejecucion local
+gitleaks-report.json
+npm-audit-report.json
+npm-audit-policy.json
+npm-audit-full.json
+trivy-backend.json
+trivy-backend-policy.json
+semgrep-out/
+
 # IDE
 .idea/
 .vscode/

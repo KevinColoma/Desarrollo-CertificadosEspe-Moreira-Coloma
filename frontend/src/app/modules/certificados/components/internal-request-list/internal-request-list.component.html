@@ -1,0 +1,53 @@
+<!-- Archivo: internal-request-list.component.html. Modulo: certificados. Muestra las solicitudes propias sin depender del alta. -->
+<section class="card" aria-labelledby="internal-requests-title">
+  <h2 id="internal-requests-title">{{ issuedOnly() ? 'Mis certificados emitidos' : 'Mis solicitudes de certificados' }}</h2>
+  <button pButton type="button" [label]="open() ? 'Ocultar solicitudes' : 'Ver solicitudes'"
+    [attr.aria-expanded]="open()" aria-controls="internal-request-list"
+    (click)="toggle()"></button>
+  <button pButton type="button" class="p-button-text"
+    [label]="issuedOnly() ? 'Ver todas las solicitudes' : 'Ver certificados emitidos'"
+    [attr.aria-pressed]="issuedOnly()" (click)="toggleIssued()"></button>
+  <div id="internal-request-list" class="mt-3">
+    @if (open()) {
+      @if (state$ | async; as state) {
+        @switch (state.kind) {
+          @case ('loading') { <p role="status">Cargando solicitudes…</p> }
+          @case ('error') {
+            <p-message severity="error" [text]="state.message" />
+            <button pButton type="button" label="Reintentar consulta" (click)="showPage(state.page)"></button>
+          }
+          @case ('ready') {
+            <ul class="list-none p-0">
+              @for (item of state.result.items; track item.requestId) {
+                <li class="mb-3">
+                  <strong>Solicitud N.º {{ item.requestId }} · {{ labels[item.status] }}</strong>
+                  <div>Participación N.º {{ item.participationId }} · {{ formatDate(item.requestedAt, false) }}</div>
+                  @if (item.certificate; as certificate) {
+                    <div>Certificado: {{ certificate.identifier }}</div>
+                  }
+                  <button #detailButton pButton type="button" label="Ver detalle" class="p-button-text"
+                    [attr.aria-label]="'Ver detalle de solicitud ' + item.requestId"
+                    [disabled]="detailClosing()"
+                    (click)="openDetail(item.requestId, detailButton)"></button>
+                </li>
+              } @empty {
+                <li>{{ issuedOnly() ? 'No tienes certificados emitidos en esta página.' : 'No tienes solicitudes internas en esta página.' }}</li>
+              }
+            </ul>
+            @if (state.result.totalPages > 1) {
+              <div class="flex flex-wrap align-items-center gap-2">
+                <button pButton type="button" label="Anterior" [disabled]="state.result.page === 0"
+                  (click)="showPage(state.result.page - 1)"></button>
+                <span>Página {{ state.result.page + 1 }} de {{ state.result.totalPages }}</span>
+                <button pButton type="button" label="Siguiente" [disabled]="state.result.page + 1 >= state.result.totalPages"
+                  (click)="showPage(state.result.page + 1)"></button>
+              </div>
+            }
+          }
+        }
+      }
+    }
+  </div>
+  <app-internal-request-detail [requestId]="selectedId" [revision]="revision"
+    (closed)="closeDetail()" (hidden)="restoreFocus()" />
+</section>

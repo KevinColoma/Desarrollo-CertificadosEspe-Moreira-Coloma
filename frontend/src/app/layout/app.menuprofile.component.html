@@ -1,5 +1,6 @@
 <!-- Archivo: app.menuprofile.component.html. Modulo: certificados. Que hace: perfil del usuario en el menu. Descripcion: archivo del host de desarrollo del modulo. -->
-<div class="layout-menu-profile">
+<div class="layout-menu-profile"
+    [class.profile-theme-synced]="layoutService.config().menuTheme === layoutService.config().colorScheme">
     <button class="p-link border-noround" (click)="toggleMenu()" pTooltip="Profile"
         [tooltipDisabled]="isTooltipDisabled">
         <img *ngIf="globalUser$ | async as globalUser" [src]="globalUser.urlFoto" alt="avatar"
@@ -24,10 +25,16 @@
                 <span>Ver perfil completo</span>
             </button>
         </li>
+        <li pTooltip="Cambiar contraseña" [tooltipDisabled]="isTooltipDisabled">
+            <button class="p-link" type="button" (click)="changePassword()">
+                <i class="pi pi-key"></i>
+                <span>Cambiar contraseña</span>
+            </button>
+        </li>
         <li pTooltip="Logout" [tooltipDisabled]="isTooltipDisabled">
-            <button class="p-link" (click)="logout()">
+            <button class="p-link" type="button" (click)="logout()">
                 <i class="pi pi-power-off pi-fw"></i>
-                <span>Cerrar Sesión</span>
+                <span>Cerrar sesión</span>
             </button>
         </li>
     </ul>

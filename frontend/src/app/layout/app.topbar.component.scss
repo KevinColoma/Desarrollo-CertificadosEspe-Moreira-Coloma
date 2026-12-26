@@ -1,0 +1,68 @@
+/* Archivo: app.topbar.component.scss. Modulo: certificados. Ajusta el contraste del perfil en la barra ESPE. */
+.topbar-profile {
+    font-size: 0.875rem;
+    color: var(--text-color);
+}
+
+.topbar-profile-roles {
+    font-size: 0.75rem;
+    color: var(--text-color-secondary);
+}
+
+.topbar-profile-toggle {
+    display: none;
+}
+.mobile-notifications { display: none; }
+
+/* Sin interpolar colores; se conservan foco, ripple y controles responsive. */
+.topbar-profile,
+.topbar-profile-roles,
+.topbar-profile-toggle,
+.topbar-logout,
+.topbar-profile .pi,
+.topbar-logout .pi {
+    transition-property: none;
+}
+
+.topbar-espe-light {
+    .topbar-profile,
+    .topbar-profile-roles,
+    .topbar-profile-toggle,
+    .topbar-logout {
+        color: var(--topbar-item-text-color);
+    }
+
+    .topbar-profile-toggle:focus-visible,
+    .topbar-logout:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+    }
+}
+
+/* Evita el color intermedio al retirar topbar-espe-light antes de cargar el CSS.
+   light-dark sigue el color-scheme de la hoja cargada, sin cambiar la paleta. */
+:host-context(.layout-topbar-green) {
+    .topbar-profile,
+    .topbar-logout {
+        color: light-dark(var(--topbar-item-text-color), var(--text-color));
+    }
+    .topbar-profile-roles {
+        color: light-dark(var(--topbar-item-text-color), var(--text-color-secondary));
+    }
+}
+
+@media screen and (max-width: 991px) {
+    .desktop-notifications { display: none; }
+    .mobile-notifications { display: inline-flex; }
+    .topbar-espe-light .topbar-profile-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 2.5rem;
+        height: 2.5rem;
+
+        .pi {
+            font-size: 1.25rem;
+        }
+    }
+}

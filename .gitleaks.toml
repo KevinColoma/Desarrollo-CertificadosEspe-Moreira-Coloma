@@ -1,0 +1,17 @@
+# Configuracion de gitleaks para el repositorio.
+# Extiende las reglas por defecto y añade una allowlist muy acotada para un falso positivo
+# del prototipo historico (rama prototipoH2, commit 89f8705): un parametro de prueba
+# "filename=secret.pdf" en CertificateTechnicalPdfHttpTest.java.
+title = "SIGI certificados gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Falso positivo acotado del prototipo H2 historico en un fixture de pruebas"
+paths = [
+  '''backend/src/test/java/ec/edu/espe/sigi/certificates/config/sigi4c/CertificateTechnicalPdfHttpTest\.java''',
+]
+regexes = [
+  '''filename=secret\.pdf''',
+]

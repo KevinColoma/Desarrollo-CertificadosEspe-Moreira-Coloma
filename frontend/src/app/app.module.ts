@@ -20,6 +20,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { LoginComponent } from './core/auth/login/login.component';
+import { ChangePasswordComponent } from './core/auth/change-password/change-password.component';
 import { ApiInterceptorService } from './core/interceptor/api-interceptor.service';
 import { LoadingInterceptor } from './core/interceptor/loading.interceptor';
 import { AppLayoutModule } from './layout/app.layout.module';
@@ -29,6 +30,7 @@ import { AppLayoutModule } from './layout/app.layout.module';
   declarations: [
     AppComponent,
     LoginComponent,
+    ChangePasswordComponent,
   ],
   imports: [
     BrowserAnimationsModule,

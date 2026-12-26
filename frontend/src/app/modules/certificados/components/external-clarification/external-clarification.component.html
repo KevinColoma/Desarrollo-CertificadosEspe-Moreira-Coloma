@@ -1,0 +1,39 @@
+<section class="clarification" [appNavigationState]="{busy: busy || !!pending, dirty: expanded && editable && form.dirty}">
+  <h3>Aclaración · Solicitud {{ requestId }} · Participación {{ participationId }}</h3>
+  @if (allowed) {
+    <button pButton type="button" [label]="clarification ? 'Consultar aclaración' : 'Registrar aclaración'"
+      class="p-button-outlined" [disabled]="busy || !!pending" (click)="open()"></button>
+  }
+  @if (message) { <p role="status">{{ message }}</p> }
+  @if (busy) { <p role="status">Procesando…</p> }
+  <p-dialog [header]="'Aclaración · Solicitud ' + requestId" styleClass="certificate-dialog"
+    [visible]="expanded" [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
+    [closable]="!busy && !pending" [closeOnEscape]="!busy && !pending"
+    [style]="{width:'42rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
+    (visibleChange)="!$event && closeDialog()" (onHide)="closing = false">
+    <p class="dialog-intro">Participación {{ participationId }} · La revisión original se conserva en el historial.</p>
+    @if (message) { <p role="status" class="dialog-summary">{{ message }}</p> }
+    @if (busy) { <p role="status">Procesando…</p> }
+    @if (context) {
+    <p><strong>Motivo OBSERVAR original:</strong> {{ context.observedReason || 'Sin revisión observada' }}</p>
+    @if (clarification; as item) {
+      <p><strong>{{ item.reference }}</strong> · {{ item.recordedAt | date:'dd/MM/yyyy HH:mm:ss' }} · Registrado por {{ item.recordedBy }}</p>
+      <p class="summary">{{ item.summary }}</p>
+    }
+    @if (editable || pending) {
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <fieldset [disabled]="busy || !!pending">
+          <legend>Información recibida por correo</legend>
+          <label>Referencia del correo<input formControlName="reference" maxlength="120" aria-required="true" placeholder="CORREO-ACL-1" /><small>Hasta 120 caracteres.</small></label>
+          <label>Resumen de la aclaración<textarea formControlName="summary" rows="4" maxlength="700" aria-required="true"></textarea><small>Hasta 700 caracteres. No adjuntes datos reales.</small></label>
+          @if (form.touched && form.invalid) { <p role="alert">Completa la referencia y el resumen.</p> }
+        </fieldset>
+        <button pButton type="submit" [label]="pending ? 'Reintentar la misma aclaración' : 'Confirmar aclaración'"
+          [loading]="busy" [disabled]="busy || (!pending && editable && form.invalid)"></button>
+      </form>
+    }
+    }
+    <ng-template pTemplate="footer"><button pButton label="Cerrar" class="p-button-outlined"
+      [disabled]="busy || !!pending" (click)="closeDialog()"></button></ng-template>
+  </p-dialog>
+</section>

@@ -1,0 +1,91 @@
+<!-- Archivo: participation-detail.component.html. Modulo: certificados. Presenta el detalle y el seguimiento de solicitudes. -->
+@if (state$ | async; as state) {
+  <p-dialog header="Detalle de participación" closeAriaLabel="Cerrar detalle" styleClass="certificate-dialog"
+    [visible]="participationId !== null" [modal]="true" [draggable]="false" [resizable]="false"
+    [style]="dialogStyle" [blockScroll]="true"
+    (visibleChange)="!$event && close()" (onHide)="hidden.emit()">
+    @switch (state.kind) {
+      @case ('loading') {
+        <p role="status">Cargando detalle de la participación…</p>
+      }
+      @case ('error') {
+        <div class="detail-feedback" role="alert">
+          <p-message severity="error" [text]="state.message" />
+          @if (state.retryable) {
+            <button pButton type="button" label="Reintentar detalle" (click)="retry()"></button>
+          }
+        </div>
+      }
+      @case ('ready') {
+        <article class="participation-detail">
+          <h2>{{ state.detail.name }}</h2>
+          <dl class="detail-fields">
+            <div><dt>Categoría</dt><dd>{{ categoryLabels[state.detail.category] }}</dd></div>
+            <div><dt>Estado de participación</dt><dd>{{ statusLabels[state.detail.participationStatus] }}</dd></div>
+            <div><dt>Inicio de participación</dt><dd>{{ formatDate(state.detail.startDate, true) }}</dd></div>
+            <div><dt>Fin de participación</dt><dd>{{ formatDate(state.detail.endDate, true) }}</dd></div>
+            <div><dt>Observación</dt><dd>{{ state.detail.observation ?? 'No registrada' }}</dd></div>
+          </dl>
+
+          <h3>Funciones desempeñadas</h3>
+          <ul>
+            @for (item of state.detail.functions; track $index) {
+              <li>
+                <strong>{{ item.name }}</strong>
+                @if (item.description !== null) { <div class="detail-text">{{ item.description }}</div> }
+              </li>
+            } @empty {
+              <li>Sin funciones registradas.</li>
+            }
+          </ul>
+
+          @if (state.detail.activity; as activity) {
+            <h3>Actividad de investigación</h3>
+            <dl class="detail-fields">
+              <div><dt>Nombre de la actividad</dt><dd>{{ activity.name }}</dd></div>
+              <div><dt>Descripción</dt><dd>{{ activity.description ?? 'No registrada' }}</dd></div>
+            </dl>
+            <h3>Ficha de {{ categoryLabels[state.detail.category] | lowercase }}</h3>
+          } @else {
+            <h3>Proyecto de investigación</h3>
+          }
+
+          @if (state.fields; as fields) {
+            <dl class="detail-fields">
+              @for (field of fields; track field.label) {
+                <div><dt>{{ field.label }}</dt><dd>{{ field.value ?? 'No registrado' }}</dd></div>
+              }
+            </dl>
+          } @else {
+            <p>No hay ficha específica registrada para esta actividad.</p>
+          }
+
+          @if (state.detail.activity) {
+            <h3>Proyectos vinculados a la actividad</h3>
+            @for (project of state.detail.relatedProjects; track project.projectId) {
+              <h4>{{ project.name }}</h4>
+              <dl class="detail-fields">
+                <div><dt>Código</dt><dd>{{ project.code ?? 'No registrado' }}</dd></div>
+                <div><dt>Estado del proyecto</dt><dd>{{ project.status }}</dd></div>
+                <div><dt>Observación del vínculo</dt><dd>{{ project.linkObservation ?? 'No registrada' }}</dd></div>
+              </dl>
+            } @empty {
+              <p>Sin proyectos vinculados.</p>
+            }
+          }
+          <p class="text-sm text-color-secondary">Referencia de participación: {{ state.detail.participationId }}</p>
+          @if (session; as context) {
+            @if (context.permissions.includes(requestViewPermission)) {
+              @for (id of [state.detail.participationId]; track id) {
+                <app-participation-request [participationId]="id" [session]="context" />
+              }
+            }
+          }
+        </article>
+      }
+    }
+    <ng-template pTemplate="footer">
+      <button pButton type="button" label="Volver al listado" class="p-button-text" (click)="close()"></button>
+    </ng-template>
+  </p-dialog>
+}

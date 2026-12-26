@@ -1,6 +1,7 @@
 <!-- Archivo: app.sidebar.component.html. Modulo: certificados. Que hace: barra lateral del host. Descripcion: archivo del host de desarrollo del modulo. -->
 <div
     class="layout-sidebar"
+    [style.background]="layoutService.config().menuTheme === layoutService.config().colorScheme ? 'var(--surface-overlay)' : null"
     (mouseenter)="onMouseEnter()"
     (mouseleave)="onMouseLeave()"
 >

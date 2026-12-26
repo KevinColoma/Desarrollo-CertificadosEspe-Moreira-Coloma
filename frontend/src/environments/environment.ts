@@ -1,13 +1,13 @@
 export const environment = {
     production: false,
-    authMode: 'mock',
+    authMode: 'local',
     appApiUrl: '/api/v1.0',
     generalApiUrl: 'https://api-ufa-test.espe.edu.ec',
     userDataUri: '/api/v1.0/private/me',
-    mockUser: {
-        username: 'mock.user',
-        nombres: 'Usuario de prueba',
-        correo: 'mock.user@espe.edu.ec',
+    defaultUser: {
+        username: 'usuario',
+        nombres: '',
+        correo: '',
         urlFoto: 'assets/layout/images/Espe-logo100.png',
     },
     sso: {

@@ -5,6 +5,7 @@
  * Descripcion: archivo del host de desarrollo del modulo.
  */
 import { Component, ElementRef } from '@angular/core';
+import { Router } from '@angular/router';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { LayoutService } from './service/app.layout.service';
 import { AuthService } from '../core/service/auth.service';
@@ -44,9 +45,15 @@ export class AppMenuProfileComponent {
     constructor(
         public layoutService: LayoutService,
         public el: ElementRef,
-        public authService: AuthService
+        public authService: AuthService,
+        private readonly router: Router
     ) {
         this.globalUser$ = this.authService.globalUser$;
+    }
+
+    changePassword(): void {
+        this.layoutService.state.menuProfileActive = false;
+        void this.router.navigate(['/cambiar-clave']);
     }
 
     toggleMenu() {

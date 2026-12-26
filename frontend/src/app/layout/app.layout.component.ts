@@ -238,7 +238,7 @@ export class AppLayoutComponent implements OnDestroy, OnInit {
     }
 
     get containerClass() {
-        let styleClass: { [key: string]: any } = {
+        const styleClass: { [key: string]: any } = {
             'layout-overlay':
                 this.layoutService.config().menuMode === 'overlay',
             'layout-static': this.layoutService.config().menuMode === 'static',

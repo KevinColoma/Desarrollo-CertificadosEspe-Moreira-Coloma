@@ -1,6 +1,6 @@
 <!-- Archivo: app.menu.component.html. Modulo: certificados. Que hace: parte del host de desarrollo. Descripcion: archivo del host de desarrollo del modulo. -->
 <ul class="layout-menu">
-    <ng-container *ngFor="let appItem of appMenuItems; let i = index;">
+    <ng-container *ngFor="let appItem of appMenuItems$ | async; let i = index;">
         <li app-menuitem *ngIf="appItem" [item]="appItem" [index]="i"></li>
         <li *ngIf="!appItem" class="menu-separator"></li>
     </ng-container>

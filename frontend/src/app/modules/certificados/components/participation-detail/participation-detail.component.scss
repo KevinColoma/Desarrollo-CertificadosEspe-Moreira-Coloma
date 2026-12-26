@@ -1,0 +1,39 @@
+/* Archivo: participation-detail.component.scss. Modulo: certificados. Organiza los datos del dialogo SIGI. */
+.participation-detail {
+  overflow-wrap: anywhere;
+
+  h3 {
+    margin-block: 1.25rem .75rem;
+  }
+
+  ul {
+    padding-inline-start: 1.5rem;
+  }
+}
+
+.detail-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem 1rem;
+  margin: .75rem 0;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: .25rem 0 0;
+    white-space: pre-wrap;
+  }
+}
+
+.detail-text {
+  white-space: pre-wrap;
+}
+
+.detail-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}

@@ -25,13 +25,23 @@
     //box-shadow: 0 2px 5px 0 rgb(0 0 0 / 15%);
     border-bottom: 1px solid var(--surface-border);
 
+    // Mismos colores del menu, sincronizados con la hoja del tema ya cargada.
+    // El menu elegido de forma independiente conserva sus variables originales.
+    &.profile-theme-synced {
+        --menu-bg: var(--surface-overlay);
+        --menuitem-text-color: light-dark(#515C66, rgba(255, 255, 255, .87));
+        --root-menuitem-text-color: light-dark(#657380, rgba(255, 255, 255, .60));
+        --menuitem-hover-bg: light-dark(rgba(0, 0, 0, .04), hsla(0, 0%, 100%, .04));
+        --inline-menu-border-color: light-dark(#e4e4e4, hsla(0, 0%, 100%, .12));
+    }
+
     > button {
         display: flex;
         width: 100%;
         align-items: center;
         padding: 0.5rem 1.5rem;
         color: var(--menuitem-text-color);
-        transition: background-color var(--transition-duration);
+        transition-property: none;
 
         > span {
             display: flex;
@@ -54,13 +64,24 @@
         margin: 0;
         padding: 0;
 
+        > .profile-summary {
+            display: flex;
+            flex-direction: column;
+            gap: .35rem;
+            padding: .9rem 1.5rem;
+            color: var(--menuitem-text-color);
+            overflow-wrap: anywhere;
+
+            small { color: var(--root-menuitem-text-color); line-height: 1.5; }
+        }
+
         > li {
             > button {
                 width: 100%;
                 display: flex;
                 align-items: center;
                 padding: 0.75rem 1.5rem;
-                transition: background-color var(--transition-duration), box-shadow var(--transition-duration);
+                transition-property: none;
                 color: var(--menuitem-text-color);
 
                 > i {

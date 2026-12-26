@@ -1,0 +1,210 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  pinned-refs:
+    name: Pinned external references (CI)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Fail if actions or images are not pinned
+        run: node .github/scripts/check-pinned-refs.mjs
+
+  backend-tests:
+    name: Backend tests (Java 17)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            backend/**/*.gradle*
+            backend/gradle/wrapper/gradle-wrapper.properties
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+      - name: Run unit tests with JaCoCo coverage
+        run: ./gradlew --no-daemon test jacocoTestReport
+      - name: Upload backend coverage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-coverage
+          path: backend/build/reports/jacoco/test/jacocoTestReport.xml
+          if-no-files-found: error
+          retention-days: 7
+
+  frontend-tests:
+    name: Frontend tests and build (Angular 17, Node 22)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies from lockfile
+        run: npm ci --no-audit --no-fund
+      - name: Run unit tests with coverage
+        run: npx ng test --watch=false --browsers=ChromeHeadlessCI --code-coverage
+      - name: Build production bundle
+        run: npm run build -- --configuration production
+      - name: Upload frontend coverage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-coverage
+          path: |
+            frontend/coverage/sigi-certificados-web/lcov.info
+            frontend/coverage/sigi-certificados-web/cobertura-coverage.xml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload frontend production build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-dist
+          path: frontend/dist/sigi-certificados-web
+          if-no-files-found: error
+          retention-days: 7
+
+  lint:
+    name: Static analysis and lint
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            backend/**/*.gradle*
+            backend/gradle/wrapper/gradle-wrapper.properties
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: SpotBugs (backend bytecode analysis)
+        working-directory: backend
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon spotbugsMain
+      - name: Install frontend dependencies from lockfile
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: TypeScript type check
+        working-directory: frontend
+        run: |
+          npx tsc -p tsconfig.app.json --noEmit
+          npx tsc -p tsconfig.spec.json --noEmit
+      - name: ESLint (Angular)
+        working-directory: frontend
+        run: npm run lint
+
+  db-migrations:
+    name: Oracle migrations and startup smoke
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    services:
+      oracle:
+        image: gvenzl/oracle-xe:21-slim@sha256:ecdf4302ac3d134e1bac5ef6e0c223c2d0f4d4d2b6d551aa79b2346f1ab8f792
+        env:
+          ORACLE_PASSWORD: ci_oracle_password
+          APP_USER: CERTIFICADOS
+          APP_USER_PASSWORD: ci_app_password
+        ports:
+          - 1521:1521
+        options: >-
+          --shm-size=1g
+          --health-cmd "healthcheck.sh"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 30
+          --health-start-period 30s
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            backend/**/*.gradle*
+            backend/gradle/wrapper/gradle-wrapper.properties
+      - name: Build executable jar
+        working-directory: backend
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean bootJar
+      - name: Start API against ephemeral Oracle and verify Flyway + health
+        working-directory: backend
+        env:
+          SPRING_PROFILES_ACTIVE: local
+          APP_ENV: local
+          CERTIFICADOS_DB_HOST: 127.0.0.1
+          CERTIFICADOS_DB_PORT: "1521"
+          CERTIFICADOS_DB_SERVICE: XEPDB1
+          CERTIFICADOS_DB_USER: CERTIFICADOS
+          CERTIFICADOS_DB_PASSWORD: ci_app_password
+          APP_LOCAL_SEED_DEMO_USERS: "false"
+          APP_LOCAL_QUICK_ACCESS: "false"
+          # Credencial efimera solo para el arranque de prueba contra el Oracle del job.
+          APP_LOCAL_BOOTSTRAP_ADMIN_PASSWORD: ciLocal12345
+        run: |
+          set -euo pipefail
+          JAR=$(ls build/libs/*.jar | grep -v -- '-plain' | head -n 1)
+          java -Dfile.encoding=UTF-8 -jar "$JAR" > /tmp/api-ci.log 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "API healthy after $((i * 2)) seconds"
+              curl -fsS http://127.0.0.1:8080/actuator/health
+              exit 0
+            fi
+            if ! kill -0 "$APP_PID" 2>/dev/null; then
+              echo "API process exited before becoming healthy"
+              tail -n 100 /tmp/api-ci.log
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for a healthy API"
+          tail -n 100 /tmp/api-ci.log
+          exit 1

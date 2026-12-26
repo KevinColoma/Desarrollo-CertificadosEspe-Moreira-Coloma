@@ -5,6 +5,8 @@
  * Descripcion: archivo del host de desarrollo del modulo.
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
 
 import { NotFoundComponent } from './not-found.component';
 
@@ -14,7 +16,9 @@ describe('NotFoundComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [NotFoundComponent]
+      declarations: [NotFoundComponent],
+      imports: [ButtonModule],
+      providers: [provideRouter([])],
     })
     .compileComponents();
     

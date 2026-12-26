@@ -1,0 +1,25 @@
+/**
+ * Archivo: IdentityPermission.java. Modulo: certificados.
+ * Catalogo central de permisos funcionales del modulo (RBAC local y futuro mapeo SIGI).
+ */
+package ec.edu.espe.sigi.certificates.core.model.identity;
+
+public enum IdentityPermission {
+    VIEW_OWN_CONTEXT,
+    VIEW_OWN_PARTICIPATIONS,
+    VIEW_OWN_INTERNAL_REQUESTS,
+    CREATE_OWN_INTERNAL_REQUEST,
+    GENERATE_OWN_GROUPED_CERTIFICATE,
+    REGISTER_EXTERNAL_CASE,
+    VIEW_EXTERNAL_CASES,
+    VIEW_ASSIGNED_EXTERNAL_CASES,
+    ASSIGN_EXTERNAL_CASE,
+    START_ASSIGNED_EXTERNAL_CASE,
+    REVIEW_ASSIGNED_EXTERNAL_REQUEST,
+    DOWNLOAD_ASSIGNED_EXTERNAL_CERTIFICATE,
+    REGISTER_EXTERNAL_CLARIFICATION,
+    CLOSE_ASSIGNED_EXTERNAL_CASE,
+    CONFIRM_EXTERNAL_SIGNATURE,
+    VIEW_DIRECTOR_DASHBOARD,
+    ADMIN_PANEL
+}

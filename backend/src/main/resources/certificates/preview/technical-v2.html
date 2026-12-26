@@ -1,0 +1,59 @@
+<!-- Archivo: technical-v2.html. Modulo: certificados. Composicion general de laboratorio; no copia activos o contenido del certificado de referencia. -->
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>Vista previa técnica PDF — SIN VALIDEZ INSTITUCIONAL</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    body { font: 10pt TechnicalSans, sans-serif; color: #20372c; line-height: 1.35; margin: 0; }
+    main, footer { display: block; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { text-align: left; vertical-align: top; padding: 4pt 6pt; word-wrap: break-word; }
+    .header { border-top: 4pt solid #276347; border-bottom: 1pt solid #9db8a8; }
+    .logo { width: 26%; height: 48pt; text-align: center; border-right: 1pt solid #9db8a8; font-size: 8pt; color: #52665a; }
+    .heading { text-align: center; font-size: 12pt; }
+    .notice { background-color: #edf5ef; border: 1pt solid #276347; padding: 7pt; text-align: center; font-weight: bold; }
+    h1 { font-size: 19pt; text-align: center; margin: 18pt 0 12pt; }
+    .recipient { text-align: center; font-size: 13pt; margin: 8pt 0 14pt; }
+    .body { text-align: justify; margin: 12pt 6pt; }
+    .facts { border: 1pt solid #b1c6b9; margin: 12pt 0; }
+    .facts th { width: 27%; background-color: #f3f8f4; }
+    .facts td { border-bottom: 1pt solid #e0e9e3; }
+    .metadata { font-size: 8pt; color: #43564a; margin-top: 10pt; }
+    .metadata th { width: 27%; }
+    .signature { text-align: center; margin-top: 24pt; padding: 10pt 25pt; border-top: 1pt solid #9db8a8; font-size: 9pt; }
+    .watermark { position: fixed; bottom: 0; width: 100%; text-align: center; font-size: 8pt; border-top: 1pt solid #9db8a8; padding-top: 4pt; }
+    tr { page-break-inside: avoid; }
+  </style>
+</head>
+<body>
+  <main data-template-version="technical-v2">
+    <table class="header"><tbody><tr>
+      <td class="logo">Área reservada para<br />logotipo autorizado<br />No incorporado</td>
+      <td class="heading">SIGI · Certificados de investigación<br />DEMOSTRACIÓN H2<br />Encabezado institucional pendiente de aprobación</td>
+    </tr></tbody></table>
+    <p class="notice">EMISIÓN SIMULADA · SIN VALIDEZ INSTITUCIONAL</p>
+    <h1>VISTA PREVIA TÉCNICA<br />DE CERTIFICADO</h1>
+    <p class="recipient">Destinatario sintético: {{recipient}}</p>
+    <p class="body">{{body}}</p>
+    <table class="facts" aria-label="Datos actuales de laboratorio"><tbody>
+      <tr><th scope="row">Categoría</th><td>{{category}}</td></tr>
+      <tr><th scope="row">Actividad / proyecto</th><td>{{activity}}</td></tr>
+      <tr><th scope="row">Función</th><td>{{functions}}</td></tr>
+      <tr><th scope="row">Período</th><td>{{period}}</td></tr>
+      <tr><th scope="row">Datos específicos</th><td>{{details}}</td></tr>
+    </tbody></table>
+    <p>Lugar: no definido. Fecha de emisión registrada: {{issuedAt}}</p>
+    <table class="metadata" aria-label="Trazabilidad técnica"><tbody>
+      <tr><th scope="row">Identificador</th><td>{{identifier}}</td></tr>
+      <tr><th scope="row">Solicitud / participación</th><td>{{requestId}} / {{participationId}}</td></tr>
+      <tr><th scope="row">N.º de certificado</th><td>{{certificateId}}</td></tr>
+      <tr><th scope="row">Fecha de solicitud</th><td>{{requestedAt}}</td></tr>
+    </tbody></table>
+    <p class="signature">Área reservada para firma del director correspondiente<br />Sin firma · Identidad, imagen y uso pendientes de autorización</p>
+    <p>Contenido certificante, diseño institucional y verificación pendientes de aprobación. No hay QR ni firma electrónica criptográfica.</p>
+  </main>
+  <footer class="watermark">SIN VALIDEZ INSTITUCIONAL · Plantilla técnica general v2 · Laboratorio sintético</footer>
+</body>
+</html>

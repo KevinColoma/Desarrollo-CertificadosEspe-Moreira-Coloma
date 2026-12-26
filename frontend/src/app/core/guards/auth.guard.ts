@@ -1,15 +1,11 @@
 /**
- * Archivo: auth.guard.ts.
- * Modulo: certificados.
- * Que hace: protege las rutas que requieren sesion.
- * Descripcion: en modo mock valida el estado local; en modo WSO2 valida el token.
+ * Archivo: auth.guard.ts. Modulo: certificados.
+ * Protege las rutas que requieren sesion y fuerza el cambio de clave cuando corresponde.
  */
 import { Injectable } from '@angular/core';
-import { CanActivate, Router, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { OAuthService } from 'angular-oauth2-oidc';
-import { environment } from 'src/environments/environment';
 import { AuthService } from '../service/auth.service';
-
 
 @Injectable({ providedIn: 'root' })
 export class AuthGuard implements CanActivate {
@@ -21,9 +17,21 @@ export class AuthGuard implements CanActivate {
   ) {
   }
 
-  canActivate(): boolean | UrlTree | Promise<boolean | UrlTree> {
-    if (environment.authMode === 'mock') {
-      return this.auth.isLoggedIn() ? true : this.router.parseUrl('/login');
+  canActivate(route?: ActivatedRouteSnapshot, state?: RouterStateSnapshot): boolean | UrlTree | Promise<boolean | UrlTree> {
+    if (this.auth.isLocalMode()) {
+      return this.auth.whenAuthReady().then((valid) => {
+        if (!valid) {
+          return this.router.parseUrl('/login');
+        }
+        const url = (state?.url ?? '').split('?')[0];
+        if (this.auth.isPasswordChangeRequired() && url !== '/cambiar-clave') {
+          return this.router.parseUrl('/cambiar-clave');
+        }
+        if (!this.auth.isPasswordChangeRequired() && url === '/cambiar-clave') {
+          return this.router.parseUrl('/certificados');
+        }
+        return true;
+      });
     }
 
     return this.auth.whenAuthReady().then((authenticated) => {

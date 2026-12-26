@@ -1,0 +1,7 @@
+.clarification { border: 1px solid var(--surface-border); border-radius: .5rem; padding: 1.25rem; margin-top: 1rem; }
+h3 { font-size: 1.1rem; }
+fieldset { border: 1px solid var(--surface-border); border-radius: .4rem; margin: 1rem 0; }
+label { display: flex; flex-direction: column; gap: .5rem; margin: 1rem 0; }
+input, textarea { font: inherit; padding: .75rem; color: var(--text-color); background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: .4rem; width: 100%; }
+input:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.summary { white-space: pre-wrap; overflow-wrap: anywhere; }

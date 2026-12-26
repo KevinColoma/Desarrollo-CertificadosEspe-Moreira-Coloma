@@ -1,4 +1,4 @@
-<!-- Archivo: login.component.html. Modulo: certificados. Que hace: parte del host de desarrollo. Descripcion: archivo del host de desarrollo del modulo. -->
+<!-- Archivo: login.component.html. Modulo: certificados. Formulario de acceso local con credenciales. -->
 <div class="login-page">
   <p-card styleClass="login-card">
     <ng-template pTemplate="header">
@@ -9,26 +9,79 @@
       </div>
     </ng-template>
 
-    <div *ngIf="isMockMode; else ssoLoading" class="login-form">
-      <p class="login-hint">Acceso simulado para desarrollo. Selecciona un rol para continuar.</p>
+    <form *ngIf="isLocalMode; else ssoLoading" class="login-form" [formGroup]="loginForm" (ngSubmit)="ingresar()">
+      <p class="login-hint">Ingresa con tu usuario y contraseña del módulo.</p>
 
-      <label for="role">Rol</label>
-      <p-dropdown
-        inputId="role"
-        [options]="roles"
-        optionLabel="label"
-        optionValue="value"
-        [(ngModel)]="selectedRole"
-        styleClass="w-full"
-      ></p-dropdown>
+      <section *ngIf="quickAccounts.length" class="quick-access" aria-label="Acceso rápido local">
+        <p class="login-hint">Acceso rápido local: completa las credenciales iniciales.</p>
+        <div class="quick-accounts">
+          <button type="button" class="quick-account" *ngFor="let account of quickAccounts"
+                  (click)="fillAccount(account)">
+            <span class="quick-user">{{ account.username }}</span>
+            <small>{{ account.roleLabel }} · {{ account.displayName }}</small>
+          </button>
+        </div>
+        <p class="login-hint">Si ya cambiaste tu contraseña, escríbela manualmente.</p>
+      </section>
+
+      <label for="username">Usuario</label>
+      <input
+        id="username"
+        pInputText
+        type="text"
+        formControlName="username"
+        autocomplete="username"
+        maxlength="60"
+        placeholder="usuario.apellido"
+        class="w-full"
+      />
+      <small *ngIf="loginForm.controls.username.touched && loginForm.controls.username.invalid" class="text-red-600">
+        Ingresa un usuario válido (letras, números, punto, guion o guion bajo).
+      </small>
+
+      <label for="password">Contraseña</label>
+      <div class="password-field">
+        <input
+          id="password"
+          pInputText
+          [type]="showPassword ? 'text' : 'password'"
+          formControlName="password"
+          autocomplete="current-password"
+          maxlength="100"
+          placeholder="••••••••"
+          class="w-full"
+        />
+        <button
+          type="button"
+          class="password-toggle"
+          (click)="showPassword = !showPassword"
+          [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [attr.aria-pressed]="showPassword"
+        >
+          <i class="pi" [ngClass]="showPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
+        </button>
+      </div>
+      <small *ngIf="loginForm.controls.password.touched && loginForm.controls.password.invalid" class="text-red-600">
+        Ingresa tu contraseña.
+      </small>
+
+      <p *ngIf="checkingSession" class="login-hint" role="status">Comprobando la sesión…</p>
+      <p *ngIf="loginError || (sessionError$ | async) as message" class="text-red-600" role="alert">
+        {{ message }}
+      </p>
 
       <p-button
+        type="submit"
         label="Ingresar"
         icon="pi pi-sign-in"
         styleClass="w-full mt-3"
-        (onClick)="ingresar()"
+        [loading]="submitting"
+        [disabled]="checkingSession || submitting || loginForm.invalid"
       ></p-button>
-    </div>
+      <p class="login-hint mt-3">
+        La sesión es local del módulo; si olvidaste tu contraseña, solicita su restablecimiento al administrador.
+      </p>
+    </form>
 
     <ng-template #ssoLoading>
       <div class="login-form">

@@ -1,0 +1,20 @@
+/* Archivo: notification-bell.component.scss. Modulo: certificados.
+   Campana y panel responsive con tokens de la hoja de tema cargada, sin interpolaciones. */
+:host { display: inline-flex; align-items: center; }
+.notification-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: transparent; color: var(--topbar-item-text-color, var(--text-color)); cursor: pointer; }
+.notification-bell > i { font-size: 1.35rem; }
+.notification-count { position: absolute; top: 0; right: -.15rem; min-width: 1.15rem; padding: .1rem .25rem; border-radius: 1rem; font-size: .65rem; font-weight: 700; background: var(--surface-overlay); color: var(--primary-color); }
+.notification-panel { max-height: min(65vh, 32rem); overflow-y: auto; color: var(--text-color); }
+.notification-panel h2 { font-size: 1.15rem; margin: 0 0 1rem; padding-right: 1rem; }
+.notification-panel ul { list-style: none; padding: 0; margin: 0; }
+.notification-panel li { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem 0; }
+.notification-panel li + li { border-top: 1px solid var(--surface-border); }
+.notification-panel li > i { color: var(--primary-color); padding-top: .2rem; }
+.notification-panel li > div { min-width: 0; overflow-wrap: anywhere; }
+.notification-panel p { margin: 0 0 .5rem; line-height: 1.5; }
+.notification-panel small { color: var(--text-color-secondary); }
+.notification-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+.notification-link { padding: .25rem 0; border: 0; background: transparent; color: var(--primary-color); text-align: left; cursor: pointer; text-decoration: underline; font: inherit; font-size: .875rem; }
+.notification-link:disabled { opacity: .6; cursor: wait; }
+.notification-bell:focus-visible, .notification-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.notification-bell, .notification-bell *, .notification-panel, .notification-panel * { transition-property: none; }

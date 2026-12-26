@@ -1,0 +1,63 @@
+<!-- Archivo: research-demo-v4.html. Modulo: certificados. Propuesta academica con activos locales autorizados solo para la demostracion; no plantilla oficial ni firma. -->
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src sigi-preview:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>Certificado de participación — vista previa de demostración</title>
+  <style>
+    @page { size: A4; margin: 0; background-image: url('sigi-preview:background');
+      background-repeat: no-repeat; background-position: center; background-size: cover; }
+    body { font: 11.5pt TechnicalSans, sans-serif; color: #162019; line-height: 1.55; margin: 0; padding: 11mm 18mm 24mm; }
+    main, footer { display: block; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    td { vertical-align: middle; word-wrap: break-word; }
+    .header { border: 0.6pt solid #6d8874; font-size: 8pt; line-height: 1.4; }
+    .header td { padding: 4pt; text-align: center; }
+    .logo { width: 27%; border-right: 0.6pt solid #6d8874; }
+    .logo img { width: 40mm; height: auto; }
+    .header-title { width: 42%; font-weight: bold; letter-spacing: 0.4pt; }
+    .unit { border-left: 0.6pt solid #6d8874; }
+    .crest { text-align: center; margin: 5mm 0 3mm; line-height: 1; }
+    .crest img { width: 25mm; height: auto; }
+    .institution { text-align: center; font-size: 14pt; font-weight: bold; line-height: 1.3; margin: 4mm 0 2mm; }
+    .department { text-align: center; font-size: 12pt; font-weight: bold; line-height: 1.35; margin: 0 0 4mm; }
+    h1 { text-align: center; font-size: 24pt; font-weight: bold; letter-spacing: 1.3pt; margin: 9mm 0 8mm; }
+    .intro { text-align: center; margin: 0 0 3mm; }
+    .recipient { text-align: center; font-size: 15pt; font-weight: bold; line-height: 1.35; margin: 0 0 7mm; word-wrap: break-word; }
+    .body { text-align: justify; margin: 0 0 4mm; word-wrap: break-word; }
+    .participation { margin: 3mm 0; word-wrap: break-word; }
+    .details { font-size: 10pt; margin: 4mm 0; word-wrap: break-word; }
+    .date { text-align: right; margin: 9mm 0 0; font-size: 10.5pt; white-space: nowrap; }
+    .signature { page-break-inside: avoid; margin: 31mm auto 0; padding-top: 3mm; width: 78mm; text-align: center;
+      border-top: 0.6pt solid #4d6455; font-size: 9pt; line-height: 1.5; }
+    .footer { position: fixed; bottom: 12mm; left: 18mm; width: 174mm; text-align: center; font-size: 7.5pt; line-height: 1.5; color: #243a2c; }
+    .notice { border-top: 0.6pt solid #6d8874; padding-top: 2mm; font-size: 8.5pt; font-weight: bold; letter-spacing: 0.2pt; margin: 0; }
+    .reference { margin: 1mm 0 0; word-wrap: break-word; }
+  </style>
+</head>
+<body>
+  <main data-template-version="research-demo-v4">
+    <table class="header"><tbody><tr>
+      <td class="logo"><img src="sigi-preview:institution-logo" alt="Universidad de las Fuerzas Armadas ESPE, marca conmemorativa" /></td>
+      <td class="header-title">PARTICIPACIÓN EN INVESTIGACIÓN</td>
+      <td class="unit">UNIDAD DE GESTIÓN DE<br />LA INVESTIGACIÓN (UGI)</td>
+    </tr></tbody></table>
+    <p class="crest"><img src="sigi-preview:crest" alt="Escudo de la Universidad de las Fuerzas Armadas ESPE" /></p>
+    <p class="institution">UNIVERSIDAD DE LAS FUERZAS ARMADAS ESPE</p>
+    <p class="department">UNIDAD DE GESTIÓN DE LA INVESTIGACIÓN (UGI)</p>
+    <h1>CERTIFICADO</h1>
+    <p class="intro">A favor de:</p>
+    <p class="recipient">{{recipient}}</p>
+    <p class="body">{{body}}</p>
+    <p class="participation">Funciones desempeñadas: {{functions}}.</p>
+    <p class="participation">Período de participación. {{period}}</p>
+    <p class="details">{{details}}</p>
+    <p class="date">Sangolquí, {{emissionDate}}</p>
+    <p class="signature">Espacio reservado para firma<br />Nombre y cargo pendientes de confirmación</p>
+  </main>
+  <footer class="footer">
+    <p class="notice">VISTA PREVIA · DEMOSTRACIÓN · SIN VALIDEZ INSTITUCIONAL</p>
+    <p class="reference">{{identifier}} · Solicitud {{requestId}} · Participación {{participationId}} · Certificado {{certificateId}}<br />Página 1 de 1</p>
+  </footer>
+</body>
+</html>

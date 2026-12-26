@@ -4,7 +4,7 @@ export const environment = {
     appApiUrl: '/api/v1.0',
     generalApiUrl: 'https://api-ufa.espe.edu.ec',
     userDataUri: '/api/v1.0/private/me',
-    mockUser: {
+    defaultUser: {
         username: '',
         nombres: '',
         correo: '',

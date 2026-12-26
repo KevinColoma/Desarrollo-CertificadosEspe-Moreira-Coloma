@@ -1,31 +1,38 @@
 /**
- * Archivo: AuthModeGuard.java.
- * Modulo: certificados.
- * Que hace: impide arrancar con autenticacion simulada en produccion.
- * Descripcion: valida la combinacion APP_ENV=production con el perfil mock.
+ * Archivo: AuthModeGuard.java. Modulo: certificados.
+ * Valida que exista un unico perfil de autenticacion coherente con su modo configurado.
  */
 package ec.edu.espe.sigi.certificates.config;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
-import org.springframework.stereotype.Component;
 
-@Component
+@Configuration(proxyBeanMethods = false)
 public class AuthModeGuard {
 
-    public AuthModeGuard(
-            Environment environment,
-            @Value("${app.environment:local}") String appEnvironment) {
+    @Bean
+    static BeanFactoryPostProcessor verifyAuthMode(Environment environment) {
+        return beanFactory -> {
+            boolean local = environment.matchesProfiles("local");
+            boolean wso2 = environment.matchesProfiles("wso2");
+            String mode = environment.getProperty("app.auth.mode");
+            if (local == wso2 || !(local ? "local" : "wso2").equals(mode)) {
+                throw new IllegalStateException("Activate exactly one matching authentication profile: local or wso2.");
+            }
+            boolean production = "production".equalsIgnoreCase(environment.getProperty("app.environment"));
+            if (local && (production
+                    || !"local".equals(environment.getProperty("app.environment"))
+                    || !isLoopbackAddress(environment.getProperty("server.address", ""))
+                    || !"none".equals(environment.getProperty("server.forward-headers-strategy"))
+                    || environment.containsProperty("management.server.port"))) {
+                throw new IllegalStateException("Local authentication requires local mode, one loopback listener and no forwarded headers.");
+            }
+        };
+    }
 
-        boolean production = "production".equalsIgnoreCase(appEnvironment);
-        boolean mockProfile = environment.acceptsProfiles(Profiles.of("mock"));
-
-        if (production && mockProfile) {
-            throw new IllegalStateException(
-                    "El perfil mock no puede estar activo cuando APP_ENV=production. " +
-                            "Use --spring.profiles.active=wso2."
-            );
-        }
+    public static boolean isLoopbackAddress(String address) {
+        return "127.0.0.1".equals(address) || "::1".equals(address) || "0:0:0:0:0:0:0:1".equals(address);
     }
 }

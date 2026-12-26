@@ -223,7 +223,7 @@ export class LayoutService {
     }
 
     changeTheme() {
-        let { colorScheme, componentTheme } = this.config();
+        const { colorScheme, componentTheme } = this.config();
 
         const themeLink = <HTMLLinkElement>(
             document.getElementById('theme-link')
@@ -244,7 +244,7 @@ export class LayoutService {
 
     replaceThemeLink(href: string) {
         const id = 'theme-link';
-        let themeLink = <HTMLLinkElement>document.getElementById(id);
+        const themeLink = <HTMLLinkElement>document.getElementById(id);
         const cloneLinkElement = <HTMLLinkElement>themeLink.cloneNode(true);
 
         cloneLinkElement.setAttribute('href', href);

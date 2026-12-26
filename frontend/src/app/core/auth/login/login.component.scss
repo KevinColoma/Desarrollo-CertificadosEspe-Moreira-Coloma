@@ -8,7 +8,7 @@
   padding: 1rem;
 }
 
-.login-card {
+p-card {
   width: 100%;
   max-width: 420px;
 }
@@ -42,6 +42,66 @@
   margin: 0 0 0.5rem;
   color: var(--text-color-secondary);
   font-size: 0.9rem;
+}
+
+.quick-access {
+  border: 1px dashed var(--surface-border);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+
+.quick-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.quick-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  background: var(--surface-card);
+  color: var(--text-color);
+  cursor: pointer;
+  text-align: left;
+}
+
+.quick-account:hover {
+  border-color: var(--primary-color);
+}
+
+.quick-user {
+  font-weight: 600;
+}
+
+.quick-account small {
+  color: var(--text-color-secondary);
+}
+
+.password-field {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.password-toggle {
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  background: var(--surface-card);
+  color: var(--text-color-secondary);
+  padding: 0.5rem 0.6rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.password-toggle:hover {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
 }
 
 .w-full {
