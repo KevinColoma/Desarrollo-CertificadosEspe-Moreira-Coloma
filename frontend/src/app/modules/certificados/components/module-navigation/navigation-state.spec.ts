@@ -2,8 +2,9 @@
  * Archivo: navigation-state.spec.ts. Modulo: certificados.
  * Regreso determinista, registro de cambios y proteccion de salida.
  */
+import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CertificateNavigationState } from './navigation-state';
+import { CertificateNavigationState, NavigationStateDirective } from './navigation-state';
 
 describe('Protección compartida de navegación', () => {
   let state: CertificateNavigationState;
@@ -22,5 +23,13 @@ describe('Protección compartida de navegación', () => {
     expect(state.canLeave()).toBeFalse();
     confirm.and.returnValue(true); expect(state.canLeave()).toBeTrue();
     remove(); expect(state.dirty).toBeFalse();
+  });
+  it('previene el beforeunload cuando hay cambios pendientes', () => {
+    const injector = TestBed.inject(EnvironmentInjector);
+    const directive = runInInjectionContext(injector, () => new NavigationStateDirective());
+    directive.appNavigationState = { dirty: true };
+    const event = { preventDefault: jasmine.createSpy() } as unknown as BeforeUnloadEvent;
+    directive.beforeUnload(event);
+    expect(event.preventDefault).toHaveBeenCalled();
   });
 });

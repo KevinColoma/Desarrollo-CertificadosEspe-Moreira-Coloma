@@ -65,7 +65,7 @@
         Ingresa tu contraseña.
       </small>
 
-      <p *ngIf="checkingSession" class="login-hint" role="status">Comprobando la sesión…</p>
+      <output *ngIf="checkingSession" class="login-hint">Comprobando la sesión…</output>
       <p *ngIf="loginError || (sessionError$ | async) as message" class="text-red-600" role="alert">
         {{ message }}
       </p>

@@ -28,7 +28,7 @@ export class NavigationStateDirective implements OnDestroy {
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent) {
     if (this.appNavigationState.busy || this.appNavigationState.dirty) {
-      event.preventDefault(); event.returnValue = '';
+      event.preventDefault();
     }
   }
   ngOnDestroy() { this.remove(); }

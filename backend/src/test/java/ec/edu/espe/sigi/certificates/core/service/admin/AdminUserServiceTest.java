@@ -206,6 +206,49 @@ class AdminUserServiceTest {
     }
 
     @Test
+    void createUserPersistsAccountAndAudits() {
+        when(repository.personExists(7505L)).thenReturn(true);
+        when(repository.personAlreadyHasUser(7505L)).thenReturn(false);
+        when(accounts.usernameExists("nuevo.usuario", null)).thenReturn(false);
+        when(repository.roleExists(1L)).thenReturn(true);
+        when(repository.findRoles()).thenReturn(List.of(
+                new AdminUserRepository.RoleRow(1L, "DOCENTE", "Docente", List.of())));
+        when(accounts.create(any())).thenReturn(44L);
+        when(repository.findUsers()).thenReturn(List.of(
+                new AdminUserRepository.UserRow(44L, 7505L, "Persona", "ID", null, "nuevo.usuario",
+                        "ACTIVO", true, 0, null, null, List.of())));
+
+        var created = service.createUser(new AdminUserDTO.CreateUserRequest(
+                7505L, "nuevo.usuario", "Demo2026*", true, List.of(1L)), "admin", "127.0.0.1");
+
+        assertEquals("nuevo.usuario", created.username());
+        verify(repository).replacePersonRoles(7505L, List.of(1L));
+        verify(audit).record("admin", null, "USUARIO_CREADO", "USUARIO", "44",
+                "Cuenta nuevo.usuario creada para persona 7505", "127.0.0.1");
+    }
+
+    @Test
+    void updateRolesAndStatusTouchExistingAccounts() {
+        when(accounts.findById(9L)).thenReturn(Optional.of(account(9L, 7101L, "otro.usuario")));
+        when(repository.roleExists(1L)).thenReturn(true);
+        when(repository.findRoles()).thenReturn(List.of(
+                new AdminUserRepository.RoleRow(1L, "DOCENTE", "Docente", List.of())));
+        when(repository.findUsers()).thenReturn(List.of(
+                new AdminUserRepository.UserRow(9L, 7101L, "Persona", "ID", null, "otro.usuario",
+                        "ACTIVO", false, 0, null, null, List.of())));
+        when(accounts.updateStatus(eq(9L), eq("INACTIVO"), any(java.time.LocalDateTime.class))).thenReturn(1);
+
+        service.updateRoles(9L, List.of(1L), "admin", "127.0.0.1");
+        service.updateStatus(9L, "inactivo", "admin", "127.0.0.1");
+
+        verify(repository).replacePersonRoles(7101L, List.of(1L));
+        verify(audit).record("admin", null, "USUARIO_ROLES_ACTUALIZADOS", "USUARIO", "9",
+                "Roles asignados: [1]", "127.0.0.1");
+        verify(audit).record("admin", null, "USUARIO_ESTADO_ACTUALIZADO", "USUARIO", "9",
+                "Estado INACTIVO", "127.0.0.1");
+    }
+
+    @Test
     void listRolesIncludesAssignedPersons() {
         when(repository.findPermissions()).thenReturn(List.of());
         when(repository.countAssignmentsByRole()).thenReturn(java.util.Map.of(1L, 3L));

@@ -127,7 +127,12 @@ export class ParticipationPortfolioComponent implements OnChanges {
     const size = event.rows != null && this.pageSizes.includes(event.rows) ? event.rows : this.query.size;
     const sortField = event.sortField === 'name' || event.sortField === 'startDate'
       ? event.sortField : this.query.sortField;
-    const direction = event.sortOrder === 1 ? 'asc' : event.sortOrder === -1 ? 'desc' : this.query.direction;
+    let direction = this.query.direction;
+    if (event.sortOrder === 1) {
+      direction = 'asc';
+    } else if (event.sortOrder === -1) {
+      direction = 'desc';
+    }
     const resetPage = size !== this.query.size || sortField !== this.query.sortField || direction !== this.query.direction;
     const first = event.first ?? this.query.page * size;
     const page = resetPage ? 0 : Math.floor(first / size);

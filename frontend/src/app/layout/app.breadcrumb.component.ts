@@ -37,7 +37,7 @@ export class AppBreadcrumbComponent {
     private addBreadcrumb(route: ActivatedRouteSnapshot, parentUrl: string[], breadcrumbs: Breadcrumb[]) {
         const routeUrl = parentUrl.concat(route.url.map(url => url.path));
         const breadcrumb = route.data['breadcrumb'];
-        const parentBreadcrumb = route.parent && route.parent.data ? route.parent.data['breadcrumb'] : null;
+        const parentBreadcrumb = route.parent?.data['breadcrumb'] ?? null;
 
         if (breadcrumb && breadcrumb !== parentBreadcrumb) {
             breadcrumbs.push({

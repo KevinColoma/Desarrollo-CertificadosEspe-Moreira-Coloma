@@ -32,7 +32,7 @@ export class AppMenuitemComponent implements OnInit, OnDestroy {
   key: string = '';
   private routerSubscription?: Subscription;
 
-  constructor(private router: Router) {}
+  constructor(private readonly router: Router) {}
 
   ngOnInit() {
     this.key = this.parentKey ? `${this.parentKey}-${this.index}` : String(this.index);
@@ -109,11 +109,9 @@ export class AppMenuitemComponent implements OnInit, OnDestroy {
     if (this.item.items && this.item.items.length > 0) {
       event.preventDefault();
       this.active = !this.active;
-    } else {
-      if (this.item.routerLink) {
-        event.preventDefault();
-        this.router.navigate([this.item.routerLink]);
-      }
+    } else if (this.item.routerLink) {
+      event.preventDefault();
+      void this.router.navigate([this.item.routerLink]);
     }
   }
 

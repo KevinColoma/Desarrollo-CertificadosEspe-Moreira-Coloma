@@ -30,7 +30,7 @@ public class CorsConfig {
                 .toList();
         boolean local = environment.matchesProfiles("local");
         if (local && origins.stream().anyMatch(origin ->
-                !origin.matches("https?://(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::[0-9]{1,5})?"))) {
+                !origin.matches("https?://(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::\\d{1,5})?"))) {
             throw new IllegalStateException("Local CORS origins must be loopback addresses.");
         }
 

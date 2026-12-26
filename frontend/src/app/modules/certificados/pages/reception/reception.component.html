@@ -44,7 +44,7 @@
             <h3>{{ applicant.name }} <small>· {{ applicant.personId }}</small></h3>
             <p>Participaciones disponibles: {{ applicant.participations.length }}</p>
             <div class="table-scroll">
-              <table><thead><tr><th>Seleccionar</th><th>Participación</th><th>Categoría</th><th>Actividad</th></tr></thead>
+              <table><thead><tr><th scope="col">Seleccionar</th><th scope="col">Participación</th><th scope="col">Categoría</th><th scope="col">Actividad</th></tr></thead>
                 <tbody>
                   @for (item of applicant.participations; track item.participationId) {
                     <tr><td><input type="checkbox" [attr.aria-label]="'Seleccionar participación ' + item.participationId"
@@ -56,8 +56,8 @@
               </table>
             </div>
             @if (!applicant.participations.length) {
-              <p role="status">Este solicitante ya tiene solicitudes registradas para todas sus participaciones.
-                Puedes revisar tus casos en <a routerLink="/certificados/casos">Mis casos asignados</a>.</p>
+              <output>Este solicitante ya tiene solicitudes registradas para todas sus participaciones.
+                Puedes revisar tus casos en <a routerLink="/certificados/casos">Mis casos asignados</a>.</output>
             }
           }
         </fieldset>
@@ -65,18 +65,18 @@
           icon="pi pi-save" [loading]="busy" [disabled]="busy || (!retrying && (!applicant || !selected.length || form.invalid))"></button>
       </form>
     } @else {
-      <div role="status" class="confirmation"><i class="pi pi-check-circle"></i> Caso {{ result.caseId }} registrado con {{ result.requests.length }} solicitudes.</div>
+      <output class="confirmation" style="display: block;"><i class="pi pi-check-circle"></i> Caso {{ result.caseId }} registrado con {{ result.requests.length }} solicitudes.</output>
       <dl><dt>Solicitante</dt><dd>{{ result.applicantName }} · {{ result.personId }}</dd>
         <dt>Estado del caso</dt><dd>{{ result.state }}</dd>
         <dt>Remitente</dt><dd>{{ result.sender }}</dd><dt>Asunto</dt><dd>{{ result.subject }}</dd>
         <dt>Recepción (Sangolquí)</dt><dd>{{ result.receivedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
         <dt>Resumen</dt><dd class="summary">{{ result.summary }}</dd></dl>
-      <div class="table-scroll"><table><thead><tr><th>Solicitud</th><th>Participación</th><th>Estado</th></tr></thead>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Solicitud</th><th scope="col">Participación</th><th scope="col">Estado</th></tr></thead>
         <tbody>@for (request of result.requests; track request.requestId) {
           <tr><td>{{ request.requestId }}</td><td>{{ request.participationId }}</td><td>{{ request.state }}</td></tr>
         }</tbody></table></div>
       <div class="actions">
-        <a pButton [routerLink]="['/certificados/casos', result.caseId]" label="Atender caso" icon="pi pi-arrow-right"></a>
+        <a pButton [routerLink]="['/certificados/casos', result.caseId]" label="Atender caso" aria-label="Atender caso" icon="pi pi-arrow-right"></a>
         <button pButton type="button" label="Actualizar detalle" icon="pi pi-refresh" [disabled]="busy" (click)="refresh()"></button>
         <button pButton type="button" label="Nuevo registro" class="p-button-outlined" [disabled]="busy" (click)="newRegistration()"></button>
       </div>

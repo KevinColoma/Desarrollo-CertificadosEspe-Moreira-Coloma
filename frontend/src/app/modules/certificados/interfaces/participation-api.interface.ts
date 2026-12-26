@@ -6,7 +6,6 @@ export type ParticipationCategory = 'PROYECTO' | 'LIBRO' | 'PUBLICACION' | 'GRUP
 export type ParticipationStatus = 'REGISTRADA' | 'COMPLETADA' | 'ABANDONADA' | 'ANULADA';
 export type ParticipationSortField = 'startDate' | 'name' | 'participationId';
 export type SortDirection = 'asc' | 'desc';
-export type LocalDateTimeText = string;
 
 export interface ParticipationQuery {
   readonly category: ParticipationCategory | null;
@@ -21,8 +20,8 @@ interface ParticipationFields {
   participationId: number;
   name: string;
   participationStatus: ParticipationStatus;
-  startDate: LocalDateTimeText | null;
-  endDate: LocalDateTimeText | null;
+  startDate: string | null;
+  endDate: string | null;
 }
 
 export interface ParticipationSummaryResponseDTO extends ParticipationFields {
@@ -58,9 +57,9 @@ interface DirectProjectDTO {
   code: string | null;
   name: string;
   status: string;
-  startDate: LocalDateTimeText | null;
-  endDate: LocalDateTimeText | null;
-  settlementDate: LocalDateTimeText | null;
+  startDate: string | null;
+  endDate: string | null;
+  settlementDate: string | null;
   statusObservation: string | null;
 }
 
@@ -71,13 +70,13 @@ interface ActivityDetails {
     publisher: string | null;
     edition: string | null;
     language: string | null;
-    publicationDate: LocalDateTimeText | null;
+    publicationDate: string | null;
   };
   PUBLICACION: {
     publicationId: number;
     doi: string | null;
     journal: string | null;
-    publicationDate: LocalDateTimeText | null;
+    publicationDate: string | null;
     sjr: number | null;
     quartile: string | null;
     hIndex: number | null;

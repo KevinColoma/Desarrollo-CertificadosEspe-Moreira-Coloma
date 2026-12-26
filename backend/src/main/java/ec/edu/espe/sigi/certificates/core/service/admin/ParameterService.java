@@ -128,7 +128,7 @@ public class ParameterService {
                 }
                 yield Integer.toString(length);
             }
-            case "PLANTILLA_ACTIVA" -> {
+            case ACTIVE_TEMPLATE_KEY -> {
                 String code = value.toUpperCase(Locale.ROOT);
                 if (!templates.existsTemplateCode(code)) {
                     throw new BusinessException("La plantilla indicada no existe en la sección Plantilla.");

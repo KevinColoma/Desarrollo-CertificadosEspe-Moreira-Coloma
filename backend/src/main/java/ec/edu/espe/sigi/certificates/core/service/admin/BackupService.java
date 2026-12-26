@@ -102,6 +102,7 @@ public class BackupService {
         }
     }
 
+    @SuppressWarnings("java:S6218") // DTO de descarga: no se compara por contenido.
     public record BackupFile(String fileName, byte[] content) {
     }
 

@@ -5,7 +5,6 @@
  * Descripcion: archivo del host de desarrollo del modulo.
  */
 import {
-    AfterViewInit,
     Component,
     ElementRef,
     OnDestroy,

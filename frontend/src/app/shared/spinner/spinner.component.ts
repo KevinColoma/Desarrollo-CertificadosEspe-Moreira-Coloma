@@ -14,7 +14,7 @@ import { SpinnerService } from './spinner.service';
 })
 export class SpinnerComponent implements OnInit {
   isLoading: boolean = false;
-  constructor(private spinnerService: SpinnerService) { }
+  constructor(private readonly spinnerService: SpinnerService) { }
 
   ngOnInit(): void {
     this.spinnerService.loading$.subscribe((isLoading) => {

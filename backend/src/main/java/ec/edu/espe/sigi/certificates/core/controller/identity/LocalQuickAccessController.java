@@ -5,6 +5,7 @@
 package ec.edu.espe.sigi.certificates.core.controller.identity;
 
 import ec.edu.espe.sigi.certificates.core.dto.identity.QuickAccessDTO;
+import ec.edu.espe.sigi.certificates.core.model.identity.UserAccount;
 import ec.edu.espe.sigi.certificates.core.repository.identity.UserAccountRepository;
 import ec.edu.espe.sigi.certificates.utils.ApiConstants;
 import org.springframework.beans.factory.annotation.Value;
@@ -67,7 +68,7 @@ public class LocalQuickAccessController {
 
     private void add(List<QuickAccessDTO.Account> result, String username, String password) {
         accounts.findByUsername(username)
-                .filter(account -> account.isActive())
+                .filter(UserAccount::isActive)
                 .ifPresent(account -> {
                     String role = account.roles().isEmpty() ? "" : account.roles().get(0);
                     result.add(new QuickAccessDTO.Account(account.username(), account.displayName(), role,

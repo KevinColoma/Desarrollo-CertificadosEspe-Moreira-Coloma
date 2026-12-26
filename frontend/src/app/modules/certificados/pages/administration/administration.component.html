@@ -8,7 +8,7 @@
     <p-button label="Actualizar datos" icon="pi pi-refresh" severity="secondary" (onClick)="refreshAll()"></p-button>
   </header>
 
-  <p *ngIf="feedbackSuccess" class="admin-feedback admin-success" role="status">{{ feedbackSuccess }}</p>
+  <output *ngIf="feedbackSuccess" class="admin-feedback admin-success">{{ feedbackSuccess }}</output>
   <p *ngIf="feedbackError" class="admin-feedback admin-error" role="alert">{{ feedbackError }}</p>
 
   <p-tabView>
@@ -96,13 +96,13 @@
       <p-table [value]="users" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
           <tr>
-            <th>Usuario</th>
-            <th>Persona</th>
-            <th>Roles</th>
-            <th>Estado</th>
-            <th>Cambio de clave</th>
-            <th>Último acceso</th>
-            <th>Acciones</th>
+            <th scope="col">Usuario</th>
+            <th scope="col">Persona</th>
+            <th scope="col">Roles</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Cambio de clave</th>
+            <th scope="col">Último acceso</th>
+            <th scope="col">Acciones</th>
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-user>
@@ -132,31 +132,33 @@
         <article class="admin-card">
           <h4>Crear usuario</h4>
           <form [formGroup]="userForm" class="admin-form">
-            <label>Buscar persona (nombre o cédula)</label>
+            <label for="adminPersonSearch">Buscar persona (nombre o cédula)</label>
             <div class="admin-inline">
-              <input pInputText type="text" [(ngModel)]="personSearch" [ngModelOptions]="{ standalone: true }"
+              <input pInputText type="text" id="adminPersonSearch" [(ngModel)]="personSearch" [ngModelOptions]="{ standalone: true }"
                      placeholder="Ej. Andrade" class="w-full" />
               <p-button label="Buscar" icon="pi pi-search" (onClick)="searchPersons()"></p-button>
             </div>
             <p-dropdown formControlName="personId" [options]="availablePersons" optionLabel="fullName"
                         optionValue="personId" placeholder="Selecciona la persona" styleClass="w-full"></p-dropdown>
-            <label>Usuario</label>
-            <input pInputText type="text" formControlName="username" placeholder="nombre.apellido" class="w-full" />
-            <label>Contraseña inicial</label>
+            <label for="adminUsername">Usuario</label>
+            <input pInputText type="text" id="adminUsername" formControlName="username" placeholder="nombre.apellido" class="w-full" />
+            <label for="adminPassword">Contraseña inicial</label>
             <div class="password-field">
-              <input pInputText [type]="showUserPassword ? 'text' : 'password'" formControlName="password"
+              <input pInputText [type]="showUserPassword ? 'text' : 'password'" id="adminPassword" formControlName="password"
                      placeholder="Mínimo 8 caracteres" class="w-full" />
               <button type="button" class="password-toggle" (click)="showUserPassword = !showUserPassword"
                       [attr.aria-label]="showUserPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
                 <i class="pi" [ngClass]="showUserPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
               </button>
             </div>
-            <label class="admin-check">
-              <p-checkbox formControlName="mustChangePassword" [binary]="true"></p-checkbox>
+            <div class="admin-check">
+              <p-checkbox formControlName="mustChangePassword" [binary]="true" inputId="adminMustChange"
+                          ariaLabel="Exigir cambio de contraseña en el primer acceso"></p-checkbox>
               <span>Exigir cambio de contraseña en el primer acceso</span>
-            </label>
-            <label>Roles iniciales</label>
-            <p-multiSelect formControlName="roleIds" [options]="roles" optionLabel="label" optionValue="id"
+            </div>
+            <span class="field-label">Roles iniciales</span>
+            <p-multiSelect formControlName="roleIds" inputId="adminRoles" ariaLabel="Roles iniciales"
+                           [options]="roles" optionLabel="label" optionValue="id"
                            placeholder="Selecciona roles" display="chip" styleClass="w-full"></p-multiSelect>
             <p-button label="Crear usuario" icon="pi pi-user-plus" (onClick)="createUser()"></p-button>
           </form>
@@ -167,15 +169,16 @@
           <div class="role-create">
             <span class="role-create-title">Crear rol</span>
             <form [formGroup]="newRoleForm" class="admin-inline">
-              <input pInputText type="text" formControlName="name" placeholder="NOMBRE_ROL" maxlength="50" />
+              <input pInputText type="text" formControlName="name" placeholder="NOMBRE_ROL" maxlength="50"
+                     aria-label="Nombre del rol" />
               <input pInputText type="text" formControlName="description" placeholder="Descripción (opcional)"
-                     maxlength="255" class="w-full" />
+                     maxlength="255" class="w-full" aria-label="Descripción del rol" />
               <p-button label="Crear rol" icon="pi pi-plus" severity="secondary" (onClick)="createRole()"></p-button>
             </form>
           </div>
           <form [formGroup]="roleEditForm" class="admin-form">
-            <label>Rol</label>
-            <p-dropdown formControlName="roleId" [options]="roles" optionLabel="label" optionValue="id"
+            <span class="field-label">Rol</span>
+            <p-dropdown formControlName="roleId" ariaLabel="Rol" [options]="roles" optionLabel="label" optionValue="id"
                         placeholder="Selecciona un rol" styleClass="w-full"></p-dropdown>
 
             <ng-container *ngIf="roleEditForm.controls.roleId.value !== null">
@@ -186,9 +189,9 @@
               <p-table [value]="permissions" styleClass="p-datatable-sm permission-table">
                 <ng-template pTemplate="header">
                   <tr>
-                    <th class="permission-check-col">Asignar</th>
-                    <th>Permiso</th>
-                    <th class="permission-info-col">Detalle</th>
+                    <th scope="col" class="permission-check-col">Asignar</th>
+                    <th scope="col">Permiso</th>
+                    <th scope="col" class="permission-info-col">Detalle</th>
                   </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-permission>
@@ -219,7 +222,7 @@
 
           <p-table [value]="roles" styleClass="p-datatable-sm mt-3">
             <ng-template pTemplate="header">
-              <tr><th>Rol</th><th>Permisos</th><th>Personas / usuarios</th><th>Acciones</th></tr>
+              <tr><th scope="col">Rol</th><th scope="col">Permisos</th><th scope="col">Personas / usuarios</th><th scope="col">Acciones</th></tr>
             </ng-template>
             <ng-template pTemplate="body" let-role>
               <tr>
@@ -243,7 +246,7 @@
       <p-table [value]="signers" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
           <tr>
-            <th>Persona</th><th>Cargo</th><th>Vigencia</th><th>Estado</th><th>Imagen</th><th>Registro</th><th>Acciones</th>
+            <th scope="col">Persona</th><th scope="col">Cargo</th><th scope="col">Vigencia</th><th scope="col">Estado</th><th scope="col">Imagen</th><th scope="col">Registro</th><th scope="col">Acciones</th>
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-signer>
@@ -268,20 +271,20 @@
       <article class="admin-card mt-3">
         <h4>Registrar nuevo firmante</h4>
         <form [formGroup]="signerForm" class="admin-form">
-          <label>Buscar persona</label>
+          <label for="adminSignerSearch">Buscar persona</label>
           <div class="admin-inline">
-            <input pInputText type="text" [(ngModel)]="signerSearch" [ngModelOptions]="{ standalone: true }"
+            <input pInputText type="text" id="adminSignerSearch" [(ngModel)]="signerSearch" [ngModelOptions]="{ standalone: true }"
                    placeholder="Ej. Cevallos" class="w-full" />
             <p-button label="Buscar" icon="pi pi-search" (onClick)="searchSignerPersons()"></p-button>
           </div>
           <p-dropdown formControlName="personId" [options]="signerPersons" optionLabel="fullName"
                       optionValue="personId" placeholder="Selecciona la persona" styleClass="w-full"></p-dropdown>
-          <label>Cargo</label>
-          <input pInputText type="text" formControlName="position" placeholder="Director de Investigación" class="w-full" />
-          <label>Fecha de inicio de vigencia</label>
-          <input pInputText type="date" formControlName="startDate" class="w-full" />
-          <label>Imagen de la firma (PNG o JPEG, máximo 5 MB)</label>
-          <input type="file" accept="image/png,image/jpeg" (change)="onSignerFileSelected($event)" />
+          <label for="adminSignerPosition">Cargo</label>
+          <input pInputText type="text" id="adminSignerPosition" formControlName="position" placeholder="Director de Investigación" class="w-full" />
+          <label for="adminSignerStartDate">Fecha de inicio de vigencia</label>
+          <input pInputText type="date" id="adminSignerStartDate" formControlName="startDate" class="w-full" />
+          <label for="adminSignerImage">Imagen de la firma (PNG o JPEG, máximo 5 MB)</label>
+          <input type="file" id="adminSignerImage" accept="image/png,image/jpeg" (change)="onSignerFileSelected($event)" />
           <small *ngIf="signerFileName">{{ signerFileName }}</small>
           <p-button label="Registrar firmante" icon="pi pi-id-card" (onClick)="createSigner()"></p-button>
         </form>
@@ -293,7 +296,7 @@
     <p-tabPanel header="Plantilla">
       <p-table [value]="templates" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
-          <tr><th>Código</th><th>Nombre</th><th>Versión</th><th>Estado</th><th>Tamaño</th><th>Actualización</th><th></th></tr>
+          <tr><th scope="col">Código</th><th scope="col">Nombre</th><th scope="col">Versión</th><th scope="col">Estado</th><th scope="col">Tamaño</th><th scope="col">Actualización</th><th scope="col"></th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-template>
           <tr [class.admin-selected]="template.id === selectedTemplateId">
@@ -310,10 +313,10 @@
 
       <form *ngIf="selectedTemplateId !== null" [formGroup]="templateForm" class="admin-form mt-3">
         <h4>{{ templateName }} <small>({{ templateCode }})</small></h4>
-        <label>Versión</label>
-        <input pInputText type="text" formControlName="version" maxlength="30" class="w-full admin-version" />
-        <label>Contenido HTML (debe conservar {{ '{{content}}' }}, {{ '{{footerNotice}}' }}, {{ '{{identifier}}' }} y {{ '{{density}}' }})</label>
-        <textarea pInputTextarea formControlName="content" rows="16" class="w-full admin-code"></textarea>
+        <label for="adminTemplateVersion">Versión</label>
+        <input pInputText type="text" id="adminTemplateVersion" formControlName="version" maxlength="30" class="w-full admin-version" />
+        <label for="adminTemplateContent">Contenido HTML (debe conservar {{ '{{content}}' }}, {{ '{{footerNotice}}' }}, {{ '{{identifier}}' }} y {{ '{{density}}' }})</label>
+        <textarea pInputTextarea id="adminTemplateContent" formControlName="content" rows="16" class="w-full admin-code"></textarea>
         <p-button label="Guardar plantilla" icon="pi pi-save" (onClick)="saveTemplate()"></p-button>
       </form>
     </p-tabPanel>
@@ -321,15 +324,15 @@
     <!-- ============================== Catalogos ============================== -->
     <p-tabPanel header="Catálogos">
       <div class="admin-inline">
-        <label>Catálogo</label>
-        <p-dropdown [options]="catalogs" optionLabel="name" optionValue="code"
+        <span class="field-label">Catálogo</span>
+        <p-dropdown ariaLabel="Catálogo" [options]="catalogs" optionLabel="name" optionValue="code"
                     [ngModel]="selectedCatalogCode" [ngModelOptions]="{ standalone: true }"
                     (ngModelChange)="selectCatalog($event)" placeholder="Selecciona un catálogo"></p-dropdown>
       </div>
 
       <p-table *ngIf="selectedCatalog" [value]="selectedCatalog.items" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
-          <tr><th>Código</th><th>Valor</th><th>Orden</th><th>Estado</th><th></th></tr>
+          <tr><th scope="col">Código</th><th scope="col">Valor</th><th scope="col">Orden</th><th scope="col">Estado</th><th scope="col"></th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-item>
           <tr>
@@ -349,14 +352,14 @@
         <article class="admin-card">
           <h4>{{ editingItemId !== null ? 'Editar ítem' : 'Agregar o actualizar ítem' }}</h4>
           <form [formGroup]="catalogForm" class="admin-form">
-            <label>Código</label>
-            <input pInputText type="text" formControlName="code" placeholder="MAYUSCULAS_123" class="w-full" />
-            <label>Valor</label>
-            <input pInputText type="text" formControlName="value" class="w-full" />
-            <label>Orden</label>
-            <input pInputText type="number" formControlName="order" min="0" class="w-full" />
-            <label *ngIf="editingItemId !== null">Estado</label>
-            <p-dropdown *ngIf="editingItemId !== null" formControlName="status"
+            <label for="adminCatalogCode">Código</label>
+            <input pInputText type="text" id="adminCatalogCode" formControlName="code" placeholder="MAYUSCULAS_123" class="w-full" />
+            <label for="adminCatalogValue">Valor</label>
+            <input pInputText type="text" id="adminCatalogValue" formControlName="value" class="w-full" />
+            <label for="adminCatalogOrder">Orden</label>
+            <input pInputText type="number" id="adminCatalogOrder" formControlName="order" min="0" class="w-full" />
+            <span *ngIf="editingItemId !== null" class="field-label">Estado</span>
+            <p-dropdown *ngIf="editingItemId !== null" ariaLabel="Estado" formControlName="status"
                         [options]="['ACTIVO', 'INACTIVO']" styleClass="w-full"></p-dropdown>
             <div class="admin-inline">
               <p-button [label]="editingItemId !== null ? 'Guardar cambios' : 'Agregar ítem'" icon="pi pi-save"
@@ -369,8 +372,8 @@
         <article class="admin-card">
           <h4>Importar CSV</h4>
           <form [formGroup]="importForm" class="admin-form">
-            <label>Filas CODIGO,VALOR,ORDEN (máximo 500)</label>
-            <textarea pInputTextarea formControlName="csv" rows="8" class="w-full admin-code"
+            <label for="adminCatalogCsv">Filas CODIGO,VALOR,ORDEN (máximo 500)</label>
+            <textarea pInputTextarea id="adminCatalogCsv" formControlName="csv" rows="8" class="w-full admin-code"
                       placeholder="CODIGO,VALOR,ORDEN&#10;NUEVO,Nuevo valor,10"></textarea>
             <p-button label="Importar" icon="pi pi-upload" (onClick)="importCatalog()"></p-button>
           </form>
@@ -410,7 +413,7 @@
                           (ngModelChange)="onParameterBooleanChange(parameter.key, $event)"
                           styleClass="w-full"></p-dropdown>
               <input *ngIf="parameter.type !== 'BOOLEANO' && parameter.key !== 'PLANTILLA_ACTIVA'"
-                     pInputText [type]="parameter.type === 'NUMERO' ? 'number' : 'text'"
+                     pInputText [attr.aria-label]="parameter.label" [type]="parameter.type === 'NUMERO' ? 'number' : 'text'"
                      [value]="parameterEdits[parameter.key] ?? parameter.value"
                      (input)="onParameterInput(parameter.key, $event)" maxlength="500" min="0" class="w-full" />
               <p-button label="Guardar" icon="pi pi-save" severity="secondary"
@@ -430,7 +433,7 @@
       </div>
       <p-table *ngIf="notifications" [value]="notifications.notices" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
-          <tr><th>Solicitud</th><th>Caso</th><th>Solicitante</th><th>Analista</th><th>Identificador</th><th>Firmado</th><th>Leído</th></tr>
+          <tr><th scope="col">Solicitud</th><th scope="col">Caso</th><th scope="col">Solicitante</th><th scope="col">Analista</th><th scope="col">Identificador</th><th scope="col">Firmado</th><th scope="col">Leído</th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-notice>
           <tr>
@@ -452,8 +455,8 @@
     <!-- ============================== Auditoria ============================== -->
     <p-tabPanel header="Auditoría">
       <form [formGroup]="auditForm" class="admin-inline" (ngSubmit)="searchAudit()">
-        <input pInputText type="text" formControlName="action" placeholder="Acción (ej. LOGIN_OK)" />
-        <input pInputText type="text" formControlName="username" placeholder="Usuario" />
+        <input pInputText type="text" formControlName="action" aria-label="Acción" placeholder="Acción (ej. LOGIN_OK)" />
+        <input pInputText type="text" formControlName="username" aria-label="Usuario" placeholder="Usuario" />
         <label class="audit-date-label">Desde
           <input pInputText type="date" formControlName="from" />
         </label>
@@ -464,7 +467,7 @@
       </form>
       <p-table *ngIf="auditPage" [value]="auditPage.items" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
-          <tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Entidad</th><th>ID</th><th>Detalle</th><th>IP</th></tr>
+          <tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Entidad</th><th scope="col">ID</th><th scope="col">Detalle</th><th scope="col">IP</th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-entry>
           <tr>
@@ -498,7 +501,7 @@
       </div>
       <p-table [value]="backups" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
-          <tr><th>Archivo</th><th>Tamaño</th><th>Generado</th><th>Usuario</th><th>Estado</th><th></th></tr>
+          <tr><th scope="col">Archivo</th><th scope="col">Tamaño</th><th scope="col">Generado</th><th scope="col">Usuario</th><th scope="col">Estado</th><th scope="col"></th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-backup>
           <tr>

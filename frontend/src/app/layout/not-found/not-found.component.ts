@@ -13,10 +13,10 @@ import { Router } from '@angular/router';
   styleUrl: './not-found.component.scss'
 })
 export class NotFoundComponent {
-  constructor(private router: Router) { }
+  constructor(private readonly router: Router) { }
 
   goHome() {
-    this.router.navigate(['/']);
+    void this.router.navigate(['/']);
   }
 
 }

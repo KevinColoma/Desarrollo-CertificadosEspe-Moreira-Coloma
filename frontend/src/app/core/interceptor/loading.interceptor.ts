@@ -19,7 +19,7 @@ import { SpinnerService } from 'src/app/shared/spinner/spinner.service';
 @Injectable()
 export class LoadingInterceptor implements HttpInterceptor {
 
-  constructor(private spinnerService: SpinnerService) {}
+  constructor(private readonly spinnerService: SpinnerService) {}
 
   intercept(
     req: HttpRequest<any>,

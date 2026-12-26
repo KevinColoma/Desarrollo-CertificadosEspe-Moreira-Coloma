@@ -6,7 +6,7 @@
     (visibleChange)="!$event && close()" (onHide)="hidden.emit()">
     @switch (state.kind) {
       @case ('loading') {
-        <p role="status">Cargando detalle de la participación…</p>
+        <output>Cargando detalle de la participación…</output>
       }
       @case ('error') {
         <div class="detail-feedback" role="alert">

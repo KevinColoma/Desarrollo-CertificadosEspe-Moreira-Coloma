@@ -73,7 +73,7 @@ public class LocalAuthService {
             throw new AuthFailureException(HttpStatus.FORBIDDEN, "La cuenta está inactiva. Contacta al administrador.");
         }
         if (account.isLocked(now)) {
-            long minutes = Math.max(1, Duration.between(now, account.lockedUntil()).toMinutes() + 1);
+            long minutes = Math.max(1, Duration.between(now.atZone(ZONE), account.lockedUntil().atZone(ZONE)).toMinutes() + 1);
             audit.record(username, account.idPersona(), "LOGIN_BLOQUEADO", "USUARIO",
                     Long.toString(account.idUsuario()), "Cuenta bloqueada temporalmente", ip);
             throw new AuthFailureException(HttpStatus.LOCKED,

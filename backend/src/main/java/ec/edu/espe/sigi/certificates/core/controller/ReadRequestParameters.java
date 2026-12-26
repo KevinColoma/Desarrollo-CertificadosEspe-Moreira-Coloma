@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 public final class ReadRequestParameters {
 
-    private static final Pattern DIGITS = Pattern.compile("[0-9]+");
+    private static final Pattern DIGITS = Pattern.compile("\\d+");
     private static final long MAX_ORACLE_ID = 9_999_999_999L;
 
     private ReadRequestParameters() {

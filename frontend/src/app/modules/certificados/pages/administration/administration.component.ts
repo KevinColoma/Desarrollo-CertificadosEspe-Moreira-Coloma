@@ -117,7 +117,7 @@ export class AdministrationComponent implements OnInit {
   catalogForm = new FormGroup({
     code: new FormControl<string>('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/^[A-Za-z0-9_]{1,60}$/)],
+      validators: [Validators.required, Validators.pattern(/^\w{1,60}$/)],
     }),
     value: new FormControl<string>('', {
       nonNullable: true,
@@ -245,9 +245,12 @@ export class AdministrationComponent implements OnInit {
 
   togglePermission(permissionId: number, checked: boolean): void {
     const current = this.roleEditForm.controls.permissionIds.value ?? [];
-    const next = checked
-      ? (current.includes(permissionId) ? current : [...current, permissionId])
-      : current.filter(id => id !== permissionId);
+    let next: number[];
+    if (!checked) {
+      next = current.filter(id => id !== permissionId);
+    } else {
+      next = current.includes(permissionId) ? current : [...current, permissionId];
+    }
     this.roleEditForm.controls.permissionIds.setValue(next);
   }
 
@@ -466,7 +469,7 @@ export class AdministrationComponent implements OnInit {
 
   onSignerFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files && input.files.length ? input.files[0] : null;
+    const file = input.files?.length ? input.files[0] : null;
     if (!file) {
       return;
     }
@@ -482,7 +485,9 @@ export class AdministrationComponent implements OnInit {
     reader.onload = () => {
       this.signerFileName = `${file.name} (${Math.round(file.size / 1024)} KB)`;
       this.signerForm.controls.contentType.setValue(file.type);
-      this.signerForm.controls.imageBase64.setValue(String(reader.result ?? ''));
+      if (typeof reader.result === 'string') {
+        this.signerForm.controls.imageBase64.setValue(reader.result);
+      }
     };
     reader.onerror = () => this.feedbackError = 'No se pudo leer la imagen seleccionada.';
     reader.readAsDataURL(file);

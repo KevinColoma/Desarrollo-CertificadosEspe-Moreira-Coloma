@@ -10,7 +10,7 @@
     [style]="{width:'min(26rem, calc(100vw - 2rem))'}" (onShow)="opened = true" (onHide)="opened = false">
     <section [id]="panelId" class="notification-panel" aria-label="Notificaciones internas">
       <h2>Notificaciones</h2>
-      @if (state.error || actionError) { <p role="status">{{ actionError || state.error }}</p> }
+      @if (state.error || actionError) { <output>{{ actionError || state.error }}</output> }
       <ul>
         @for (item of state.items; track item.requestId) {
           <li>

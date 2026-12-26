@@ -19,7 +19,7 @@
 
   // Item activo (ruta actual)
   &.menuitem-current {
-    background: var(--primary-color, #3B82F6); // Usa tu color de tema
+    background: var(--primary-color, #1D4ED8); // Usa tu color de tema
     color: white;
     font-weight: 600;
 
@@ -32,7 +32,7 @@
     }
 
     &:hover {
-      background: var(--primary-color, #3B82F6);
+      background: var(--primary-color, #1D4ED8);
       opacity: 0.9;
     }
   }

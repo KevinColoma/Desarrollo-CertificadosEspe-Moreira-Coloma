@@ -231,13 +231,15 @@ export class LayoutService {
         const themeLinkHref = themeLink.getAttribute('href')!;
         const newHref = themeLinkHref
             .split('/')
-            .map((el) =>
-                el == this._config.componentTheme
-                    ? (el = componentTheme)
-                    : el == `theme-${this._config.colorScheme}`
-                        ? (el = `theme-${colorScheme}`)
-                        : el
-            )
+            .map((el) => {
+                if (el === this._config.componentTheme) {
+                    return componentTheme;
+                }
+                if (el === `theme-${this._config.colorScheme}`) {
+                    return `theme-${colorScheme}`;
+                }
+                return el;
+            })
             .join('/');
         this.replaceThemeLink(newHref);
     }

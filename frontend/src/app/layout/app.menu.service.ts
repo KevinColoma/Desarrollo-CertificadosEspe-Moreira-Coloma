@@ -13,11 +13,11 @@ import { MenuChangeEvent } from './api/menuchangeevent';
 })
 export class MenuService {
 
-    private menuSource = new Subject<MenuChangeEvent>();
-    private resetSource = new Subject();
+    private readonly menuSource = new Subject<MenuChangeEvent>();
+    private readonly resetSource = new Subject();
 
-    menuSource$ = this.menuSource.asObservable();
-    resetSource$ = this.resetSource.asObservable();
+    readonly menuSource$ = this.menuSource.asObservable();
+    readonly resetSource$ = this.resetSource.asObservable();
 
     onMenuStateChange(event: MenuChangeEvent) {
         this.menuSource.next(event);

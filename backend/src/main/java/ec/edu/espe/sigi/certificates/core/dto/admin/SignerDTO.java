@@ -21,6 +21,7 @@ public final class SignerDTO {
                                 String imageBase64) {
     }
 
+    @SuppressWarnings("java:S6218") // DTO de imagen: no se compara por contenido.
     public record Active(long id, long personId, String name, String position, LocalDate startDate,
                          String contentType, byte[] image) {
     }

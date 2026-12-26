@@ -71,8 +71,13 @@ export class DirectorDemoComponent implements OnDestroy {
         return `${60 + 48 * Math.cos(angle)} ${60 + 48 * Math.sin(angle)}`;
       };
       // Arcos continuos: evita artefactos de rasterizado de circulos con guiones en movil.
-      const path = percentage >= 100 ? 'M108 60 A48 48 0 1 1 12 60 A48 48 0 1 1 108 60'
-        : percentage > 0 ? `M${point(offset)} A48 48 0 ${percentage > 50 ? 1 : 0} 1 ${point(offset + percentage)}` : '';
+      let path = '';
+      if (percentage >= 100) {
+        path = 'M108 60 A48 48 0 1 1 12 60 A48 48 0 1 1 108 60';
+      } else if (percentage > 0) {
+        const largeArc = percentage > 50 ? 1 : 0;
+        path = `M${point(offset)} A48 48 0 ${largeArc} 1 ${point(offset + percentage)}`;
+      }
       const segment = { ...item, percentage, offset, path, color: colors[index % colors.length] };
       offset += percentage;
       return segment;
@@ -119,7 +124,7 @@ export class DirectorDemoComponent implements OnDestroy {
       next: blob => {
         this.releasePreviewUrl();
         this.previewObjectUrl = URL.createObjectURL(blob);
-        this.previewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl);
+        this.previewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl); // NOSONAR: URL blob del PDF propio de la API
       },
       error: error => {
         if (error.status === 401 || error.status === 403) this.failure(error, true);

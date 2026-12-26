@@ -84,8 +84,13 @@ export class ParticipationRequestComponent implements OnInit {
     ).subscribe({
       next: ({ request, created }) => {
         this.request.set(request);
-        this.notice.set(!created ? 'La solicitud ya estaba registrada.'
-          : request.status === 'EMITIDA' ? 'Solicitud registrada. Certificado emitido.' : 'Solicitud registrada.');
+        if (!created) {
+          this.notice.set('La solicitud ya estaba registrada.');
+        } else if (request.status === 'EMITIDA') {
+          this.notice.set('Solicitud registrada. Certificado emitido.');
+        } else {
+          this.notice.set('Solicitud registrada.');
+        }
       },
       error: (error: unknown) => {
         if (httpStatus(error) === 401) {

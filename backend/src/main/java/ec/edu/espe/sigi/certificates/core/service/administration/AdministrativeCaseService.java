@@ -76,7 +76,9 @@ public class AdministrativeCaseService {
         });
     }
     private Detail requiredDetail(Scope scope,long id) {
-        var result=repository.detail(scope,id); if(result==null) throw notFound(); return result;
+        var result=repository.detail(scope,id);
+        if(result==null) throw notFound();
+        return result;
     }
     private ResourceNotFoundException notFound() { return new ResourceNotFoundException("No se encontró el caso disponible para este usuario."); }
     private LocalDateTime now() { return LocalDateTime.ofInstant(clock.instant(),ZoneId.of("America/Guayaquil")); }

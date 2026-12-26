@@ -5,6 +5,7 @@
 package ec.edu.espe.sigi.certificates.core.service.admin;
 
 import ec.edu.espe.sigi.certificates.core.dto.admin.OverviewDTO;
+import ec.edu.espe.sigi.certificates.core.dto.admin.SignerDTO;
 import ec.edu.espe.sigi.certificates.core.dto.admin.TemplateDTO;
 import ec.edu.espe.sigi.certificates.core.repository.admin.AdminOverviewRepository;
 import ec.edu.espe.sigi.certificates.core.repository.administration.JdbcDirectorDemoRepository;
@@ -47,9 +48,9 @@ public class AdminOverviewService {
                 sessionTimeout,
                 template.map(TemplateDTO.Detail::code).orElse("(plantilla de classpath)"),
                 template.map(TemplateDTO.Detail::version).orElse("v6"),
-                signer.map(s -> s.name()).orElse("Sin firmante activo"),
-                signer.map(s -> s.position()).orElse("—"),
-                signer.map(s -> s.startDate()).orElse(null));
+                signer.map(SignerDTO.Active::name).orElse("Sin firmante activo"),
+                signer.map(SignerDTO.Active::position).orElse("—"),
+                signer.map(SignerDTO.Active::startDate).orElse(null));
         var counters = repository.counters(directorRepository.pendingCount());
         return new OverviewDTO(system, counters);
     }

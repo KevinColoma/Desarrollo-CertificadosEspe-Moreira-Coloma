@@ -93,7 +93,7 @@ export class GroupedCertificateComponent implements OnChanges, OnDestroy {
       next: blob => {
         this.releaseUrl();
         this.previewObjectUrl = URL.createObjectURL(blob);
-        this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl));
+        this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl)); // NOSONAR: URL blob del PDF propio de la API
         this.modalOpen.set(true);
       },
       error: (failure: unknown) => {

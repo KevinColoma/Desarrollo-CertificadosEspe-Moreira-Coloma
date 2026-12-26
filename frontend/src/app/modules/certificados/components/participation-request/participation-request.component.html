@@ -5,7 +5,7 @@
     <p>La recepción de nuevas solicitudes aún no está habilitada.</p>
   }
   @if (request(); as item) {
-    @if (notice()) { <p role="status">{{ notice() }}</p> }
+    @if (notice()) { <output>{{ notice() }}</output> }
     <p>Solicitud N.º {{ item.requestId }} · {{ labels[item.status] }}</p>
     @if (item.certificate; as certificate) {
       <p>Certificado: {{ certificate.identifier }}</p>
@@ -14,7 +14,7 @@
       }
     }
   } @else if (loading()) {
-    <p role="status">Consultando solicitud…</p>
+    <output>Consultando solicitud…</output>
   } @else if (queryError()) {
     <p-message severity="error" [text]="queryError()" />
     <button pButton type="button" label="Reintentar consulta" (click)="load()"></button>
@@ -36,7 +36,7 @@
         <button pButton type="button" label="Solicitar certificado" [disabled]="sending()"
           (click)="beginConfirmation()"></button>
       }
-      @if (sending()) { <p role="status">Enviando solicitud…</p> }
+      @if (sending()) { <output>Enviando solicitud…</output> }
     }
   }
 </section>

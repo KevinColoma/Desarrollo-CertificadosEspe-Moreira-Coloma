@@ -26,6 +26,7 @@ import static ec.edu.espe.sigi.certificates.core.model.identity.IdentityPermissi
 
 // Sin @Service: solo se compone explicitamente desde el host sintetico.
 public final class GroupedCertificateService {
+    @SuppressWarnings("java:S6218") // DTO de respuesta: no se compara por contenido.
     public record Generated(long id, byte[] pdf) {}
     private final GroupedCertificateRepository repository;
     private final ParticipationQueryService portfolio;

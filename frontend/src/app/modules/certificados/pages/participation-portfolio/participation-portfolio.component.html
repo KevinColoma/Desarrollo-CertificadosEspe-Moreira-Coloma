@@ -6,7 +6,7 @@
     <section class="surface-50 border-round p-3 mb-3" aria-label="Selección para certificado">
       <h2>Seleccionar participaciones</h2>
       <p>Marca proyectos o actividades para incluirlos en un solo certificado. La selección se conserva al filtrar o cambiar de página (máximo 50).</p>
-      <p role="status">{{ selectedIds.length }} participación(es) seleccionada(s).</p>
+      <output>{{ selectedIds.length }} participación(es) seleccionada(s).</output>
       @if (selectedItems.length) {
         <ul>
           @for (item of selectedItems; track item.participationId) {
@@ -43,7 +43,7 @@
   @if (state$ | async; as state) {
     @switch (state.kind) {
       @case ('loading') {
-        <p role="status">Cargando participaciones…</p>
+        <output>Cargando participaciones…</output>
       }
       @case ('error') {
         <div class="portfolio-feedback" role="alert">
@@ -53,11 +53,11 @@
         </div>
       }
       @case ('ready') {
-        <p role="status">Participaciones encontradas: {{ state.result.totalElements }}</p>
+        <output>Participaciones encontradas: {{ state.result.totalElements }}</output>
       }
     }
 
-    <div class="portfolio-table" role="region" aria-label="Tabla de participaciones" tabindex="0"
+    <section class="portfolio-table" aria-label="Tabla de participaciones"
       [attr.aria-busy]="state.kind === 'loading'">
       <p-table
         [value]="state.kind === 'ready' ? state.result.items : state.kind === 'loading' ? displayedItems : []"
@@ -130,7 +130,7 @@
           }
         </ng-template>
       </p-table>
-    </div>
+    </section>
   }
 </section>
 

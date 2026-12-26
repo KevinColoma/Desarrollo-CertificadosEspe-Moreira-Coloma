@@ -12,18 +12,23 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class AuthModeGuard {
 
+    private static final String LOCAL_PROFILE = "local";
+
+    private AuthModeGuard() {
+    }
+
     @Bean
     static BeanFactoryPostProcessor verifyAuthMode(Environment environment) {
         return beanFactory -> {
-            boolean local = environment.matchesProfiles("local");
+            boolean local = environment.matchesProfiles(LOCAL_PROFILE);
             boolean wso2 = environment.matchesProfiles("wso2");
             String mode = environment.getProperty("app.auth.mode");
-            if (local == wso2 || !(local ? "local" : "wso2").equals(mode)) {
+            if (local == wso2 || !(local ? LOCAL_PROFILE : "wso2").equals(mode)) {
                 throw new IllegalStateException("Activate exactly one matching authentication profile: local or wso2.");
             }
             boolean production = "production".equalsIgnoreCase(environment.getProperty("app.environment"));
             if (local && (production
-                    || !"local".equals(environment.getProperty("app.environment"))
+                    || !LOCAL_PROFILE.equals(environment.getProperty("app.environment"))
                     || !isLoopbackAddress(environment.getProperty("server.address", ""))
                     || !"none".equals(environment.getProperty("server.forward-headers-strategy"))
                     || environment.containsProperty("management.server.port"))) {

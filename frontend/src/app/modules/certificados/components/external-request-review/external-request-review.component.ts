@@ -90,6 +90,16 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
     if (this.editable && this.form.dirty && !confirmDiscardChanges()) return;
     this.expanded = false; this.closing = true;
   }
+  private validationMessage(resolution: string | null, reason: string): string {
+    if (!resolution) {
+      return 'Selecciona una resolución.';
+    }
+    if (resolution !== 'EMITIR' && !reason.trim()) {
+      return 'El motivo es obligatorio para OBSERVAR y NO_EMITIR.';
+    }
+    return 'Revisa la resolución y el motivo (máximo 1000 caracteres).';
+  }
+
   submit() {
     if (this.busy || this.caseState !== 'EN_REVISION' || !this.canReview || !this.permitted(REVIEW_ASSIGNED_EXTERNAL_REQUEST)) return;
     if (!this.pending) {
@@ -98,10 +108,7 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
       if (!this.editable || this.form.invalid || !value.resolution
           || (value.resolution !== 'EMITIR' && !value.reason.trim())) {
         this.messageSeverity = 'warn';
-        this.message = !value.resolution ? 'Selecciona una resolución.'
-          : value.resolution !== 'EMITIR' && !value.reason.trim()
-            ? 'El motivo es obligatorio para OBSERVAR y NO_EMITIR.'
-            : 'Revisa la resolución y el motivo (máximo 1000 caracteres).';
+        this.message = this.validationMessage(value.resolution, value.reason);
         return;
       }
       this.pending = { resolution: value.resolution, reason: value.reason.trim() };
@@ -129,7 +136,7 @@ export class ExternalRequestReviewComponent implements OnChanges, OnDestroy {
       next: blob => {
         this.releasePreviewUrl();
         this.previewObjectUrl = URL.createObjectURL(blob);
-        this.previewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl);
+        this.previewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl); // NOSONAR: URL blob del PDF propio de la API
         this.downloadOpen = true;
       },
       error: error => {

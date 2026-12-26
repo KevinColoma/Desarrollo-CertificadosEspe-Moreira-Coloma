@@ -21,7 +21,7 @@ export class AuthService {
   private readonly authenticatedSubject = new BehaviorSubject<boolean>(false);
   private readonly sessionPermissionsSubject = new BehaviorSubject<SessionPermissions | null>(null);
   private readonly mustChangePasswordSubject = new BehaviorSubject<boolean>(false);
-  private authReady: Promise<boolean> = Promise.resolve(false);
+  private wso2Session?: Promise<boolean>;
   private localCheck?: { revision: number; result: Promise<boolean> };
   private localRevision = 0;
   private readonly sessionErrorSubject = new BehaviorSubject('');
@@ -44,21 +44,28 @@ export class AuthService {
   ) {
     if (this.isWso2Mode()) {
       this.oAuthService.configure(authConfig);
-      this.authReady = this.oAuthService.tryLogin({
-        onTokenReceived: () => this.authenticatedSubject.next(true),
-      }).then((loggedIn) => {
-        const valid = loggedIn || this.oAuthService.hasValidAccessToken();
-        if (valid) {
-          this.authenticatedSubject.next(true);
-          Promise.resolve().then(() => this.initUserContext$().subscribe());
-        }
-        return valid;
-      }).catch(() => false);
     }
   }
 
   whenAuthReady(): Promise<boolean> {
-    return this.isLocalMode() ? this.checkLocalSession() : this.authReady;
+    if (this.isLocalMode()) {
+      return this.checkLocalSession();
+    }
+    this.wso2Session ??= this.startWso2Session();
+    return this.wso2Session;
+  }
+
+  private startWso2Session(): Promise<boolean> {
+    return this.oAuthService.tryLogin({
+      onTokenReceived: () => this.authenticatedSubject.next(true),
+    }).then((loggedIn) => {
+      const valid = loggedIn || this.oAuthService.hasValidAccessToken();
+      if (valid) {
+        this.authenticatedSubject.next(true);
+        queueMicrotask(() => this.initUserContext$().subscribe());
+      }
+      return valid;
+    }).catch(() => false);
   }
 
   quickAccessAccounts(): Observable<QuickAccessAccount[]> {
@@ -140,7 +147,7 @@ export class AuthService {
 
   login(): void {
     if (this.isLocalMode()) {
-      this.router.navigate(['/login']);
+      void this.router.navigate(['/login']);
       return;
     }
     if (!this.oAuthService.hasValidAccessToken()) {

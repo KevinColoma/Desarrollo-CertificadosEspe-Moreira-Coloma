@@ -12,15 +12,15 @@
     }
   </div>
   @if (state === 'APROBADA') { <p-message severity="info" text="Decisión favorable registrada · pendiente de firma simulada del director. Todavía no hay PDF emitido." /> }
-  @if (busy) { <p role="status">Procesando…</p> }
-  @if (message && !expanded) { <div role="status" class="my-3"><p-message [severity]="messageSeverity" [text]="message" /></div> }
+  @if (busy) { <output>Procesando…</output> }
+  @if (message && !expanded) { <output class="my-3" style="display: block;"><p-message [severity]="messageSeverity" [text]="message" /></output> }
   <p-dialog [header]="'Revisión · Solicitud ' + requestId" styleClass="certificate-dialog"
     [visible]="expanded" [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
     [closable]="!busy && !pending" [closeOnEscape]="!busy && !pending"
     [style]="{width:'46rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
     (visibleChange)="!$event && closeDialog()" (onHide)="closing = false">
     <p class="dialog-intro">Participación {{ participationId }} · Caso {{ caseId }} · {{ state === 'APROBADA' ? 'Pendiente de firma' : state }}</p>
-    @if (busy) { <p role="status">Procesando…</p> }
+    @if (busy) { <output>Procesando…</output> }
     @if (message) { <div [attr.role]="messageSeverity === 'warn' || messageSeverity === 'error' ? 'alert' : 'status'" class="my-3">
       <p-message [severity]="messageSeverity" [text]="message" /></div> }
     @if (editable || pending) {
@@ -73,7 +73,7 @@
     @if (previewUrl) {
       <iframe class="pdf-preview-frame" [src]="previewUrl" title="Vista previa del certificado externo en PDF"></iframe>
     }
-    @if (busy) { <p role="status">Procesando…</p> }
+    @if (busy) { <output>Procesando…</output> }
     @if (message) { <p-message [severity]="messageSeverity" [text]="message" /> }
     <ng-template pTemplate="footer">
       <button pButton type="button" label="Cerrar" class="p-button-outlined" [disabled]="busy" (click)="closePreview()"></button>

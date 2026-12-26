@@ -11,7 +11,7 @@
     @if (open()) {
       @if (state$ | async; as state) {
         @switch (state.kind) {
-          @case ('loading') { <p role="status">Cargando solicitudes…</p> }
+          @case ('loading') { <output>Cargando solicitudes…</output> }
           @case ('error') {
             <p-message severity="error" [text]="state.message" />
             <button pButton type="button" label="Reintentar consulta" (click)="showPage(state.page)"></button>

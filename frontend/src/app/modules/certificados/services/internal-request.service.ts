@@ -54,7 +54,7 @@ export class InternalRequestService {
       timeout(15_000),
       takeUntil(obsoleteSession$),
       map(({ body, status }) => {
-        if (!body || body.participationId !== participationId || (status !== 201 && status !== 200)) {
+        if (body?.participationId !== participationId || (status !== 201 && status !== 200)) {
           throw new Error('Unexpected internal request response.');
         }
         return { request: body, created: status === 201 };

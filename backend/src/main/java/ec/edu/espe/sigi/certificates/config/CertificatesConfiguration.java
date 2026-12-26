@@ -53,6 +53,7 @@ import java.time.ZoneId;
 public class CertificatesConfiguration {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("America/Guayaquil");
+    private static final String CERTIFICATE_PREFIX_KEY = "CERTIFICADO_PREFIJO";
 
     @Bean
     public Clock clock() {
@@ -115,7 +116,7 @@ public class CertificatesConfiguration {
             OwnResourceAccess access, InternalRequestMapper mapper, PlatformTransactionManager manager,
             InternalCertificateIssuanceRepository certificates, ParameterService parameters, Clock clock) {
         var continuation = new InternalCertificateIssuanceService(repository, certificates, access, clock,
-                () -> parameters.value("CERTIFICADO_PREFIJO", "CERT"));
+                () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"));
         return new InternalRequestCommandService(repository, access, mapper, manager, continuation);
     }
 
@@ -145,7 +146,7 @@ public class CertificatesConfiguration {
             PlatformTransactionManager manager, Clock clock, ParameterService parameters) {
         return new ExternalReviewService(repository, cases, access, manager, clock,
                 () -> parameters.booleanValue("FIRMA_REQUERIDA_EXTERNA", true),
-                () -> parameters.value("CERTIFICADO_PREFIJO", "CERT"));
+                () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"));
     }
 
     @Bean
@@ -164,7 +165,7 @@ public class CertificatesConfiguration {
                 () -> access.requirePermission(DirectorDemoService.SIGN),
                 () -> access.requirePermission(DirectorDemoService.DASHBOARD),
                 manager, clock, generator::generateExternalPreview,
-                (java.util.function.Supplier<String>) () -> parameters.value("CERTIFICADO_PREFIJO", "CERT"));
+                (java.util.function.Supplier<String>) () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"));
     }
 
     @Bean

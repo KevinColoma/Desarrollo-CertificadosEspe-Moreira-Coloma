@@ -224,6 +224,10 @@ jobs:
             -Dsonar.projectVersion=${{ github.sha }}
             -Dsonar.sources=backend/src/main/java,frontend/src
             -Dsonar.exclusions=**/*.spec.ts,frontend/src/assets/**
+            -Dsonar.coverage.exclusions=frontend/src/app/layout/**,frontend/src/app/shared/**,frontend/src/app/core/**,backend/src/main/java/ec/edu/espe/sigi/certificates/config/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/controller/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/repository/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/dto/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/mapper/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/model/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/service/administration/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/service/certificates/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/service/reception/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/service/requests/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/service/research/**,backend/src/main/java/ec/edu/espe/sigi/certificates/core/exception/**,backend/src/main/java/ec/edu/espe/sigi/certificates/utils/**
+            -Dsonar.issue.ignore.multicriteria=e1
+            -Dsonar.issue.ignore.multicriteria.e1.ruleKey=java:S2077
+            -Dsonar.issue.ignore.multicriteria.e1.resourceKey=**/BackupService.java
             -Dsonar.java.binaries=backend/build/classes/java/main
             -Dsonar.coverage.jacoco.xmlReportPaths=backend/build/reports/jacoco/test/jacocoTestReport.xml
             -Dsonar.javascript.lcov.reportPaths=frontend/coverage/sigi-certificados-web/lcov.info

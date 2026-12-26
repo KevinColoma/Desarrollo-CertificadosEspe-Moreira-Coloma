@@ -18,11 +18,11 @@
 
         <h5>Scenes</h5>
         <div class="flex flex-wrap p-2 surface-100 gap-2 border-round-lg">
-            <button pButton (click)="changeScene(item)" class="bg-transparent border-none relative p-0"
+            <button pButton (click)="changeScene(item)" [attr.aria-label]="item.sceneName" class="bg-transparent border-none relative p-0"
                 *ngFor="let item of scenes" style="flex: 0 0 48%;" [pTooltip]="item.sceneName" tooltipPosition="top" >
                 <div *ngIf="selectedScene() === item.sceneName" class="absolute w-full h-full flex justify-content-center align-items-center"
                     style="background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(3.56688px)">
-                    <svg width="25" height="26" viewBox="0 0 25 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <svg width="25" height="26" viewBox="0 0 25 26" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
                         <rect x="0.520691" y="0.770691" width="24.4586" height="24.4586" rx="12.2293" fill="var(--primary-color)" />
                         <g clip-path="url(#clip0_1_16289)">
                             <path
@@ -37,7 +37,7 @@
                         </defs>
                     </svg>
                 </div>
-                <svg width="110" height="44.5" viewBox="0 0 110 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <svg width="110" height="44.5" viewBox="0 0 110 56" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
                     <g clip-path="url(#clip0_1_23714)">
                         <rect x="0.5" width="109.5" height="56" rx="6" [attr.fill]="item.colorSchemeColor" />
                         <rect width="109.5" height="10.5" transform="translate(0.5)"

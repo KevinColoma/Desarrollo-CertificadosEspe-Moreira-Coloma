@@ -9,11 +9,11 @@
     @if (allowed) { <button pButton type="button" label="Actualizar" icon="pi pi-refresh" [loading]="busy" [disabled]="busy || !!pending" (click)="load()"></button> }
   </div>
   @if (!allowed) { <p>No tienes acceso a esta bandeja administrativa.</p> }
-  @if (message) { <p role="status" class="message">{{ message }}</p> }
+  @if (message) { <output class="message">{{ message }}</output> }
   @if (allowed && cases) {
     <p>{{ cases.totalElements }} caso(s) disponibles</p>
     <div class="table-scroll"><table>
-      <thead><tr><th>Caso</th><th>Asunto y solicitante</th><th>Recepción</th><th>Estado</th><th>Analista</th><th>Detalle</th></tr></thead>
+      <thead><tr><th scope="col">Caso</th><th scope="col">Asunto y solicitante</th><th scope="col">Recepción</th><th scope="col">Estado</th><th scope="col">Analista</th><th scope="col">Detalle</th></tr></thead>
       <tbody>@for (item of cases.content; track item.caseId) {
         <tr><td>{{ item.caseId }}</td><td><strong>{{ item.subject || 'Sin asunto' }}</strong><br />{{ item.applicantName }}</td>
           <td>{{ item.receivedAt | date:'dd/MM/yyyy HH:mm' }}</td><td><p-tag [value]="item.state" /></td>
@@ -43,7 +43,7 @@
     </dl>
     <p class="summary">{{ detail.summary }}</p>
     <h3>Solicitudes individuales</h3>
-    <div class="table-scroll"><table><thead><tr><th>Solicitud</th><th>Participación</th><th>Actividad</th><th>Funciones y período</th><th>Estado</th></tr></thead>
+    <div class="table-scroll"><table><thead><tr><th scope="col">Solicitud</th><th scope="col">Participación</th><th scope="col">Actividad</th><th scope="col">Funciones y período</th><th scope="col">Estado</th></tr></thead>
       <tbody>@for (request of detail.requests; track request.requestId) {
         <tr><td>{{ request.requestId }}</td><td>{{ request.participationId }}</td><td>{{ request.category }}<br />{{ request.title }}</td>
           <td>{{ request.functions.join(', ') || 'Sin función registrada' }}<br />
@@ -97,7 +97,7 @@
     <div class="dialog-summary"><strong>{{ detail.requests.length }} solicitudes resueltas</strong><br />
       Se conservarán las revisiones, las aclaraciones y las descargas disponibles.</div>
     <p>El servidor comprobará otra vez que no haya solicitudes pendientes, incluidas las firmas.</p>
-    @if (message) { <p role="status">{{ message }}</p> }
+    @if (message) { <output>{{ message }}</output> }
   }
   <ng-template pTemplate="footer">
     <button pButton label="Cancelar" class="p-button-outlined" [disabled]="busy || !!pending" (click)="cancelClose()"></button>

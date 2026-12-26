@@ -31,6 +31,9 @@ public class AdminUserService {
     private static final String USERNAME_PATTERN = "[a-z0-9._-]{3,60}";
     private static final String TEMP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     private static final ZoneId ZONE = ZoneId.of("America/Guayaquil");
+    private static final String USER_ENTITY = "USUARIO";
+    private static final String SUPERADMIN_ROLE = "SUPERADMIN";
+    private static final String ROLE_NOT_FOUND = "Rol no encontrado.";
 
     private final UserAccountRepository accounts;
     private final AdminUserRepository repository;
@@ -91,7 +94,7 @@ public class AdminUserService {
         if (!roleIds.isEmpty()) {
             repository.replacePersonRoles(request.personId(), roleIds);
         }
-        audit.record(actor, null, "USUARIO_CREADO", "USUARIO", Long.toString(id),
+        audit.record(actor, null, "USUARIO_CREADO", USER_ENTITY, Long.toString(id),
                 "Cuenta " + username + " creada para persona " + request.personId(), ip);
         return findUserView(id);
     }
@@ -108,7 +111,7 @@ public class AdminUserService {
             throw new BusinessException("No puedes quitarte a ti mismo el acceso de administración.");
         }
         repository.replacePersonRoles(account.idPersona(), ids);
-        audit.record(actor, null, "USUARIO_ROLES_ACTUALIZADOS", "USUARIO", Long.toString(userId),
+        audit.record(actor, null, "USUARIO_ROLES_ACTUALIZADOS", USER_ENTITY, Long.toString(userId),
                 "Roles asignados: " + ids, ip);
         return findUserView(userId);
     }
@@ -128,7 +131,7 @@ public class AdminUserService {
         if (accounts.updateStatus(userId, status, now()) != 1) {
             throw new ResourceNotFoundException("Usuario no encontrado.");
         }
-        audit.record(actor, null, "USUARIO_ESTADO_ACTUALIZADO", "USUARIO", Long.toString(userId),
+        audit.record(actor, null, "USUARIO_ESTADO_ACTUALIZADO", USER_ENTITY, Long.toString(userId),
                 "Estado " + status, ip);
         return findUserView(userId);
     }
@@ -147,7 +150,7 @@ public class AdminUserService {
         if (accounts.updatePassword(userId, passwordEncoder.encode(password), true) != 1) {
             throw new ResourceNotFoundException("Usuario no encontrado.");
         }
-        audit.record(actor, null, "USUARIO_CLAVE_RESTABLECIDA", "USUARIO", Long.toString(userId),
+        audit.record(actor, null, "USUARIO_CLAVE_RESTABLECIDA", USER_ENTITY, Long.toString(userId),
                 "Contraseña restablecida con cambio obligatorio", ip);
         return new AdminUserDTO.ResetPasswordResult(account.username(), temporary);
     }
@@ -175,7 +178,7 @@ public class AdminUserService {
         long id = repository.createRole(name, description == null || description.isBlank() ? null : description);
         audit.record(actor, null, "ROL_CREADO", "ROL", Long.toString(id), "Rol " + name + " creado", ip);
         return listRoles().stream().filter(role -> role.id() == id).findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException(ROLE_NOT_FOUND));
     }
 
     public List<AdminUserDTO.RoleView> listRoles() {
@@ -195,8 +198,8 @@ public class AdminUserService {
     @Transactional
     public void deleteRole(long roleId, String actor, String ip) {
         var role = repository.findRoles().stream().filter(item -> item.id() == roleId).findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado."));
-        if ("SUPERADMIN".equals(role.name())) {
+                .orElseThrow(() -> new ResourceNotFoundException(ROLE_NOT_FOUND));
+        if (SUPERADMIN_ROLE.equals(role.name())) {
             throw new BusinessException("El rol SUPERADMIN no se puede eliminar.");
         }
         long assigned = repository.countRoleAssignments(roleId);
@@ -209,7 +212,7 @@ public class AdminUserService {
                 throw new BusinessException("El rol " + role.name()
                         + " tiene personas asignadas y no se puede eliminar.");
             }
-            throw new ResourceNotFoundException("Rol no encontrado.");
+            throw new ResourceNotFoundException(ROLE_NOT_FOUND);
         }
         audit.record(actor, null, "ROL_ELIMINADO", "ROL", Long.toString(roleId),
                 "Rol " + role.name() + " eliminado", ip);
@@ -219,7 +222,7 @@ public class AdminUserService {
     public AdminUserDTO.RoleView updateRolePermissions(long roleId, List<Long> permissionIds,
                                                        String actor, String ip) {
         if (!repository.roleExists(roleId)) {
-            throw new ResourceNotFoundException("Rol no encontrado.");
+            throw new ResourceNotFoundException(ROLE_NOT_FOUND);
         }
         if (permissionIds == null) {
             throw new BusinessException("Indica la lista de permisos del rol.");
@@ -234,7 +237,7 @@ public class AdminUserService {
                 .filter(p -> "ADMIN_PANEL".equals(p.code())).findFirst()
                 .orElseThrow(() -> new IllegalStateException("Permiso ADMIN_PANEL no configurado."));
         boolean superAdmin = repository.findRoles().stream()
-                .anyMatch(role -> role.id() == roleId && "SUPERADMIN".equals(role.name()));
+                .anyMatch(role -> role.id() == roleId && SUPERADMIN_ROLE.equals(role.name()));
         if (superAdmin && !isActorSuperAdmin()) {
             throw new BusinessException("Solo un SUPERADMIN puede modificar los permisos del rol SUPERADMIN.");
         }
@@ -245,23 +248,23 @@ public class AdminUserService {
         audit.record(actor, null, "ROL_PERMISOS_ACTUALIZADOS", "ROL", Long.toString(roleId),
                 "Permisos asignados: " + ids, ip);
         return listRoles().stream().filter(role -> role.id() == roleId).findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException(ROLE_NOT_FOUND));
     }
 
     private void requireCanManage(UserAccount account) {
-        if (account.roles().contains("SUPERADMIN") && !isActorSuperAdmin()) {
+        if (account.roles().contains(SUPERADMIN_ROLE) && !isActorSuperAdmin()) {
             throw new BusinessException("Solo un SUPERADMIN puede administrar cuentas SUPERADMIN.");
         }
     }
 
     private boolean isSuperAdminRole(long roleId) {
         return repository.findRoles().stream()
-                .anyMatch(role -> role.id() == roleId && "SUPERADMIN".equals(role.name()));
+                .anyMatch(role -> role.id() == roleId && SUPERADMIN_ROLE.equals(role.name()));
     }
 
     private static boolean isActorSuperAdmin() {
         return SecurityUtils.localPrincipal()
-                .map(principal -> principal.roles().contains("SUPERADMIN"))
+                .map(principal -> principal.roles().contains(SUPERADMIN_ROLE))
                 .orElse(false);
     }
 
@@ -273,8 +276,7 @@ public class AdminUserService {
                 .filter(p -> "ADMIN_PANEL".equals(p.code())).mapToLong(AdminUserDTO.PermissionView::id)
                 .findFirst().orElse(-1);
         return repository.findRoles().stream()
-                .filter(role -> roleIds.contains(role.id()) && role.permissionIds().contains(adminPanelId))
-                .findAny().isPresent();
+                .anyMatch(role -> roleIds.contains(role.id()) && role.permissionIds().contains(adminPanelId));
     }
 
     private List<Long> validateRoleIds(List<Long> roleIds) {

@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Repository
 public class AdminOverviewRepository {
@@ -54,7 +55,7 @@ public class AdminOverviewRepository {
 
     public LocalDateTime serverTime() {
         Timestamp value = jdbc.queryForObject("SELECT LOCALTIMESTAMP FROM DUAL", Timestamp.class);
-        return value == null ? LocalDateTime.now() : value.toLocalDateTime();
+        return value == null ? LocalDateTime.now(ZoneId.of("America/Guayaquil")) : value.toLocalDateTime();
     }
 
     public String databaseProduct() {

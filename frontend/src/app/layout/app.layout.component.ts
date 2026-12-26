@@ -12,7 +12,7 @@ import {
     ViewChild,
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter, Subscription, switchMap } from 'rxjs';
+import { filter, Subscription } from 'rxjs';
 import { MenuService } from './app.menu.service';
 import { AppSidebarComponent } from './app.sidebar.component';
 import { AppTopbarComponent } from './app.topbar.component';
@@ -190,12 +190,7 @@ export class AppLayoutComponent implements OnDestroy, OnInit {
             document.body.classList.remove('blocked-scroll');
         } else {
             document.body.className = document.body.className.replace(
-                new RegExp(
-                    '(^|\\b)' +
-                    'blocked-scroll'.split(' ').join('|') +
-                    '(\\b|$)',
-                    'gi'
-                ),
+                new RegExp(String.raw`(^|\b)blocked-scroll(\b|$)`, 'gi'),
                 ' '
             );
         }
