@@ -1,0 +1,30 @@
+export const environment = {
+    production: true,
+    authMode: 'wso2',
+    appApiUrl: '/api/v1.0',
+    generalApiUrl: 'https://api-ufa.espe.edu.ec',
+    userDataUri: '/api/v1.0/private/me',
+    mockUser: {
+        username: '',
+        nombres: '',
+        correo: '',
+        urlFoto: '',
+    },
+    // Ajustar estos valores al SSO institucional de produccion definido por SIGI.
+    sso: {
+        serverUrl: 'https://loginnonprod.espe.edu.ec',
+        clientId: 'F_13VTNPdVHPSstUZtYmldfl2UYa',
+        requireHttps: false,
+        issuer: '/oauth2endpoints/token',
+        redirectUri: window.location.origin,
+        postredirectUrL: window.location.origin,
+        scope: 'openid profile email',
+        logout: '/oidc/logout',
+        tokenEndpoint: '/oauth2endpoints/token',
+        userinfoEndpoint: '/oauth2/userinfo',
+        authorizationEndpoint: '/oauth2/authorize',
+        jwksEndpoint: '/oauth2/jwks',
+        showDebugInformation: false,
+        responseType: 'id_token token',
+    },
+};

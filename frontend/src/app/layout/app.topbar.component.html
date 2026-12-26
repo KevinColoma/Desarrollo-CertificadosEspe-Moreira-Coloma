@@ -1,0 +1,94 @@
+<!-- Archivo: app.topbar.component.html. Modulo: certificados. Que hace: barra superior del host. Descripcion: archivo del host de desarrollo del modulo. -->
+<div
+    class="layout-topbar"
+    [ngClass]="{
+        'border-bottom-none': layoutService.config().topbarTheme !== 'light',
+    }"
+>
+    <div class="layout-topbar-start">
+        <a class="layout-topbar-logo" routerLink="/">
+            <img
+                alt="Logo Espe"
+                src="/assets/layout/images/Espe-logo100.png"
+                width="100%"
+            />
+        </a>
+        <a
+            #menuButton
+            class="layout-menu-button"
+            (click)="onMenuButtonClick()"
+            pRipple
+        >
+            <i class="pi pi-angle-right"></i>
+        </a>
+        <a
+            #mobileMenuButton
+            class="layout-topbar-mobile-button"
+            (click)="toggleTheme()"
+            pRipple
+        >
+            <i
+                style="font-size: 1.5rem"
+                [ngClass]="
+                    layoutService.config().colorScheme === 'dark'
+                        ? 'pi pi-sun'
+                        : 'pi pi-moon'
+                "
+            ></i>
+        </a>
+    </div>
+
+    <div class="layout-topbar-end" style="gap: 1rem;">
+
+        <!-- Toggle de tema -->
+        <a
+            style="cursor: pointer"
+            class="layout-topbar-action flex align-items-center gap-2"
+            (click)="toggleTheme()"
+            pRipple
+        >
+            <i
+                style="font-size: 1.5rem"
+                [ngClass]="
+                    layoutService.config().colorScheme === 'dark'
+                        ? 'pi pi-sun'
+                        : 'pi pi-moon'
+                "
+            ></i>
+            <span>
+                {{
+                    layoutService.config().colorScheme === "dark"
+                        ? "Modo claro"
+                        : "Modo oscuro"
+                }}
+            </span>
+        </a>
+
+        <!-- Usuario activo + roles -->
+        <div *ngIf="authService.globalUser$ | async as user"
+             class="flex align-items-center gap-2"
+             style="font-size: 0.875rem; color: var(--text-color);">
+            <i class="pi pi-user" style="font-size: 1.1rem;"></i>
+            <div class="flex flex-column" style="line-height: 1.3;">
+                <span class="font-semibold">{{ user.nombres }}</span>
+                <span style="font-size: 0.75rem; color: var(--text-color-secondary);">
+                    {{ (authService.roles$ | async)?.join(', ') }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Cerrar sesión -->
+        <a
+            style="cursor: pointer"
+            class="layout-topbar-action flex align-items-center gap-1"
+            (click)="logout()"
+            pRipple
+            pTooltip="Cerrar sesión"
+            tooltipPosition="bottom"
+        >
+            <i class="pi pi-sign-out" style="font-size: 1.25rem;"></i>
+            <span>Salir</span>
+        </a>
+
+    </div>
+</div>

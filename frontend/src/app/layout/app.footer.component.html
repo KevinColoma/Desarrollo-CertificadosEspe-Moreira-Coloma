@@ -1,0 +1,14 @@
+<!-- Archivo: app.footer.component.html. Modulo: certificados. Que hace: pie de pagina. Descripcion: archivo del host de desarrollo del modulo. -->
+<div class="layout-footer">
+    <a id="footerlogolink" class="flex align-items-center">
+        <img id="footer-logo" style="height: auto; width: 1.5em" [src]="'assets/layout/images/logo.png'"
+            alt="posedion-layout" class="mr-2" />
+        Universidad de las Fuerzas Armadas ESPE
+    </a>
+    
+    <div class="social-icons flex align-items-center">
+        <img alt="miespe" style="height: auto; width: 1.5em;" 
+             src="assets/layout/images/MiESPE-favicon.png" class="mr-2" />
+        versión {{ version }} &copy; {{ test | date : "yyyy" }}, ESPE - UTIC.
+    </div>
+</div>

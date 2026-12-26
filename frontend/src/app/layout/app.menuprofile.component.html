@@ -1,0 +1,74 @@
+<!-- Archivo: app.menuprofile.component.html. Modulo: certificados. Que hace: perfil del usuario en el menu. Descripcion: archivo del host de desarrollo del modulo. -->
+<div class="layout-menu-profile">
+    <button class="p-link border-noround" (click)="toggleMenu()" pTooltip="Profile"
+        [tooltipDisabled]="isTooltipDisabled">
+        <img *ngIf="globalUser$ | async as globalUser" [src]="globalUser.urlFoto" alt="avatar"
+            style="width: 32px; height: 32px; border-radius: 25px;">
+        <span>
+            <strong *ngIf="globalUser$ | async as globalUser">{{ globalUser.nombres }}
+            </strong>
+            <!-- <small>Webmaster</small> -->
+        </span>
+        <i class="layout-menu-profile-toggler pi pi-fw"
+            [ngClass]="{'pi-angle-down': menuProfilePosition === 'start' || isHorizontal, 'pi-angle-up': menuProfilePosition === 'end' && !isHorizontal}"></i>
+    </button>
+
+    <ul *ngIf="menuProfileActive" [@menu]="isHorizontal ? 'overlay' : 'inline'">
+        <li *ngIf="globalUser$ | async as user" class="profile-summary">
+            <strong>{{ user.nombres }}</strong>
+            <small>{{ user.correo || user.username }}</small>
+        </li>
+        <li pTooltip="perfil" [tooltipDisabled]="isTooltipDisabled">
+            <button class="p-link" type="button" (click)="openProfile()">
+                <i class="pi pi-user"></i>
+                <span>Ver perfil completo</span>
+            </button>
+        </li>
+        <li pTooltip="Logout" [tooltipDisabled]="isTooltipDisabled">
+            <button class="p-link" (click)="logout()">
+                <i class="pi pi-power-off pi-fw"></i>
+                <span>Cerrar Sesión</span>
+            </button>
+        </li>
+    </ul>
+</div>
+
+<p-dialog
+    header="Perfil del usuario"
+    [(visible)]="profileDialogVisible"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    appendTo="body"
+    [baseZIndex]="2000"
+    [style]="{ width: 'min(44rem, 95vw)' }"
+    [contentStyle]="{ 'max-height': '70vh', 'overflow-y': 'auto' }"
+>
+    <ng-container *ngIf="globalUser$ | async as user">
+        <div class="flex align-items-center gap-3 mb-4">
+            <p-avatar
+                [image]="user.urlFoto"
+                [label]="user.urlFoto ? undefined : user.nombres?.charAt(0)"
+                shape="circle"
+                size="xlarge"
+            ></p-avatar>
+            <div class="flex flex-column gap-1">
+                <span class="text-xl font-bold">{{ user.nombres || 'Sin nombre' }}</span>
+                <span class="text-color-secondary">{{ user.username || 'Sin usuario' }}</span>
+                <span class="text-color-secondary">{{ (authService.roles$ | async)?.join(', ') }}</span>
+            </div>
+        </div>
+        <div class="grid">
+            <div class="col-12 md:col-6"><strong>Código institucional</strong><div>{{ user.institutionalId || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Identificación</strong><div>{{ user.identification || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Correo institucional</strong><div>{{ user.correo || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Correo personal</strong><div>{{ user.personalEmail || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Tipo de persona</strong><div>{{ user.personType || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Ubicación</strong><div>{{ user.location || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Grado</strong><div>{{ user.degree || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Escalafón</strong><div>{{ user.escalafon || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Nacionalidad</strong><div>{{ user.nationality || 'No disponible' }}</div></div>
+            <div class="col-12 md:col-6"><strong>Sexo</strong><div>{{ user.gender || 'No disponible' }}</div></div>
+        </div>
+    </ng-container>
+</p-dialog>

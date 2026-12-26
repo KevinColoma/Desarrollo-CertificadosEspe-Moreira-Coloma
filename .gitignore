@@ -1,0 +1,25 @@
+# Dependencias y artefactos
+node_modules/
+dist/
+.angular/
+build/
+target/
+.gradle/
+*.class
+*.jar
+
+# Entornos y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Sistema
+.DS_Store
+Thumbs.db

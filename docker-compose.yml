@@ -1,0 +1,21 @@
+services:
+  oracle:
+    image: gvenzl/oracle-xe:21-slim
+    container_name: sigi-certificados-oracle
+    environment:
+      ORACLE_PASSWORD: oracle
+      APP_USER: CERTIFICADOS
+      APP_USER_PASSWORD: CERTIFICADOS
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  oracle-data:

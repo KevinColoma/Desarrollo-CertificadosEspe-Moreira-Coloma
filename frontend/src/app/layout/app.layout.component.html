@@ -1,0 +1,23 @@
+<!-- Archivo: app.layout.component.html. Modulo: certificados. Que hace: estructura visual del host. Descripcion: archivo del host de desarrollo del modulo. -->
+<div class="layout-container" [ngClass]="containerClass">
+
+    <app-topbar></app-topbar>
+    <app-sidebar></app-sidebar>
+
+    <div class="layout-content-wrapper">
+        <app-breadcrumb></app-breadcrumb>
+         <app-spinner *ngIf="spinnerService.loading$ | async"></app-spinner>
+
+        <div class="layout-content">
+            
+            <router-outlet></router-outlet>
+        </div>
+
+        <app-footer></app-footer>
+    </div>
+    <app-config></app-config>
+    <div *ngIf="layoutService.state.staticMenuMobileActive" class="layout-mask"></div>
+</div>
+<p-toast></p-toast>
+<p-confirmDialog></p-confirmDialog>
+
