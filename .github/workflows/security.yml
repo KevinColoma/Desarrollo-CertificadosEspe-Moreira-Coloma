@@ -221,6 +221,7 @@ jobs:
           args: >-
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectVersion=${{ github.sha }}
             -Dsonar.sources=backend/src/main/java,frontend/src
             -Dsonar.exclusions=**/*.spec.ts,frontend/src/assets/**
             -Dsonar.java.binaries=backend/build/classes/java/main
