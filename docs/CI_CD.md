@@ -31,10 +31,10 @@ Los pipelines de calidad y seguridad se ejecutan en `push` y `pull_request` haci
   1. **Pinned external references (CI)**: falla si alguna action no está fijada por SHA de
      40 hex o alguna imagen Docker de los workflows no está fijada por digest (existe un
      job equivalente en Security para cubrir también ese workflow).
-  2. **Backend tests (Java 17)**: `./gradlew --no-daemon test jacocoTestReport` (35 tests
+  2. **Backend tests (Java 17)**: `./gradlew --no-daemon test jacocoTestReport` (39 tests
      unitarios, sin base de datos) y subida de `jacocoTestReport.xml` (7 días).
   3. **Frontend tests and build (Angular 17, Node 22)**: `npm ci`, Karma con
-     `ChromeHeadlessCI --code-coverage` (268 specs), build `--configuration production`,
+     `ChromeHeadlessCI --code-coverage` (271 specs), build `--configuration production`,
      artefactos de cobertura (`lcov.info`, `cobertura-coverage.xml`) y `dist` (7 días).
   4. **Static analysis and lint**: SpotBugs (backend) + `tsc --noEmit` (app y specs) +
      Angular ESLint (`npm run lint`). No se ejecuta `prettier --check` porque el código
@@ -87,8 +87,16 @@ Disparadores: `push`/`pull_request` a `main`/`develop`, `schedule` semanal (lune
   **Previous version** (Administration → New Code en SonarCloud) avance en cada ejecución:
   el primer análisis de la rama principal reporta la deuda histórica (bugs y
   vulnerabilidades heredadas, cobertura global) en el panel de SonarCloud y las
-  ejecuciones siguientes evalúan solo los cambios del commit. El análisis excluye
-  `*.spec.ts` y los estilos/imágenes de plantilla en `frontend/src/assets/**`.
+  ejecuciones siguientes evalúan solo los cambios del commit. La **cobertura** (no el
+  análisis estático) excluye además las capas host e infraestructura sin pruebas
+  unitarias: `frontend/src/app/layout/**`, `shared/**`, `core/**`,
+  `app-routing.module.ts`, y en backend `config/**`, `core/controller/**`,
+  `core/repository/**`, `core/dto/**`, `core/mapper/**`, `core/model/**`, los servicios
+  de flujo (`administration`, `certificates`, `reception`, `requests`, `research`),
+  `core/exception/**` y `utils/**`. La deuda histórica restante en SonarCloud son
+  code smells de refactorización (complejidad ciclomática, constructores con muchos
+  parámetros, URIs y literales duplicados en código legado); el quality gate evalúa el
+  código nuevo y el análisis de bugs/vulnerabilidades sigue cubriendo todo el código.
 
 ### Imágenes de contenedor
 

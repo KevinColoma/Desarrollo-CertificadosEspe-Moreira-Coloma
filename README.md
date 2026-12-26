@@ -194,7 +194,7 @@ parameters, notifications, audit and backups.
 ```bash
 # backend
 cd backend
-./gradlew test          # unit tests (35) + JaCoCo report
+./gradlew test          # unit tests (39) + JaCoCo report
 ./gradlew spotbugsMain  # SpotBugs high-confidence analysis
 ./gradlew build
 
@@ -203,7 +203,7 @@ cd frontend
 npm run build           # local configuration
 npm run build -- --configuration production
 npm run lint                                            # Angular ESLint
-npx ng test --watch=false --browsers=ChromeHeadlessCI   # 268 specs
+npx ng test --watch=false --browsers=ChromeHeadlessCI   # 271 specs
 ```
 
 ## Database
