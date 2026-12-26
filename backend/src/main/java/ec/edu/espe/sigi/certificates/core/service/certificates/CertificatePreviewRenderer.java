@@ -29,6 +29,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class CertificatePreviewRenderer {
+    private static final String DIV_CLOSE = "</div>";
+    private static final String CATEGORY_PROJECT = "PROYECTO";
+    private static final String CATEGORY_BOOK = "LIBRO";
+    private static final String CATEGORY_PUBLICATION = "PUBLICACION";
+    private static final String CATEGORY_GROUP = "GRUPO";
+    private static final String CATEGORY_NETWORK = "RED";
+    private static final String LABEL_BOOK = "Libro";
+    private static final String LABEL_GROUP = "Grupo de investigación";
+    private static final String LABEL_NETWORK = "Red de investigación";
+    private static final String LABEL_PUBLICATION = "Publicación";
+    private static final String NO_DATA = "Datos específicos no registrados";
+    private static final String NOT_REGISTERED = "No registrado";
 
     private static final String TEMPLATE = "/certificates/preview/metadata-v1.html";
     private static final Pattern TOKEN = Pattern.compile("\\{\\{([a-zA-Z]+)\\}\\}");
@@ -68,11 +80,11 @@ public final class CertificatePreviewRenderer {
         }
         var values = new HashMap<>(metadataValues(metadata));
         String subject = switch (p.category()) {
-            case "PROYECTO" -> "el proyecto de investigación";
-            case "LIBRO" -> "el libro";
-            case "PUBLICACION" -> "la publicación";
-            case "GRUPO" -> "el grupo de investigación";
-            case "RED" -> "la red de investigación";
+            case CATEGORY_PROJECT -> "el proyecto de investigación";
+            case CATEGORY_BOOK -> "el libro";
+            case CATEGORY_PUBLICATION -> "la publicación";
+            case CATEGORY_GROUP -> "el grupo de investigación";
+            case CATEGORY_NETWORK -> "la red de investigación";
             default -> throw new IllegalArgumentException("Unknown preview category.");
         };
         values.put("recipient", context.recipientName());
@@ -153,7 +165,7 @@ public final class CertificatePreviewRenderer {
                     .append("<p class=\"signed-date\">Fecha de firma: ")
                     .append(escape(DATE.format(signer.signedAt()))).append("</p>");
         }
-        content.append("</div>");
+        content.append(DIV_CLOSE);
         content.append("<p class=\"reference\">Documento de demostración · ")
                 .append(escape(identifier)).append(" · ").append(items.size()).append(" registro(s)</p>")
                 .append("</div></main>");
@@ -180,11 +192,11 @@ public final class CertificatePreviewRenderer {
 
     private static String v6CategoryLabel(String category) {
         return switch (category) {
-            case "PROYECTO" -> "Proyecto";
-            case "LIBRO" -> "Libro";
-            case "PUBLICACION" -> "Publicación (artículo)";
-            case "GRUPO" -> "Grupo de investigación";
-            case "RED" -> "Red de investigación";
+            case CATEGORY_PROJECT -> "Proyecto";
+            case CATEGORY_BOOK -> LABEL_BOOK;
+            case CATEGORY_PUBLICATION -> "Publicación (artículo)";
+            case CATEGORY_GROUP -> LABEL_GROUP;
+            case CATEGORY_NETWORK -> LABEL_NETWORK;
             default -> throw new IllegalArgumentException("Unknown preview category.");
         };
     }
@@ -201,10 +213,10 @@ public final class CertificatePreviewRenderer {
     private static String v6Plural(String label) {
         return switch (label) {
             case "Proyecto" -> "proyectos";
-            case "Libro" -> "libros";
+            case LABEL_BOOK -> "libros";
             case "Publicación (artículo)" -> "publicaciones (artículos)";
-            case "Grupo de investigación" -> "grupos de investigación";
-            case "Red de investigación" -> "redes de investigación";
+            case LABEL_GROUP -> "grupos de investigación";
+            case LABEL_NETWORK -> "redes de investigación";
             default -> label.toLowerCase(Locale.ROOT);
         };
     }
@@ -212,11 +224,11 @@ public final class CertificatePreviewRenderer {
     private static String v6Row(int position, ParticipationDetailResponseDTO item, boolean alternate) {
         var functions = item.functions().isEmpty() ? "No registradas"
                 : item.functions().stream().map(Function::name).collect(Collectors.joining("; "));
-        var participation = "<div class=\"line\">Funciones: " + escape(functions) + "</div>"
+        var participation = "<div class=\"line\">Funciones: " + escape(functions) + DIV_CLOSE
                 + "<div class=\"line\">Período: "
-                + escape("Inicio: " + date(item.startDate()) + " · Fin: " + date(item.endDate())) + "</div>"
+                + escape("Inicio: " + date(item.startDate()) + " · Fin: " + date(item.endDate())) + DIV_CLOSE
                 + "<div class=\"line\">Estado de la participación: "
-                + escape(present(item.participationStatus()).replace('_', ' ')) + "</div>";
+                + escape(present(item.participationStatus()).replace('_', ' ')) + DIV_CLOSE;
         return "<tr" + (alternate ? " class=\"alt\"" : "") + "><td class=\"num\">" + position + "</td>"
                 + "<td>" + escape(v6CategoryLabel(item.category())) + "</td>"
                 + "<td><div class=\"record-title\">" + escape(item.name()) + "</div></td>"
@@ -226,7 +238,7 @@ public final class CertificatePreviewRenderer {
     private static String v6Features(ParticipationDetailResponseDTO item) {
         var category = item.category();
         var html = new StringBuilder();
-        if ("PROYECTO".equals(category)) {
+        if (CATEGORY_PROJECT.equals(category)) {
             var project = item.directProject();
             if (project == null || item.activity() != null) throw new IllegalArgumentException("Preview project mismatch.");
             line(html, "Código del proyecto: " + present(project.code()));
@@ -235,24 +247,24 @@ public final class CertificatePreviewRenderer {
             if (item.directProject() != null) throw new IllegalArgumentException("Preview activity mismatch.");
             var activity = item.activity();
             if (activity == null || activity.categoryDetails() == null) {
-                line(html, "Datos específicos no registrados");
+                line(html, NO_DATA);
             } else {
                 var d = activity.categoryDetails();
-                if ("LIBRO".equals(category) && d instanceof BookDetails b) {
+                if (CATEGORY_BOOK.equals(category) && d instanceof BookDetails b) {
                     line(html, "ISBN: " + present(b.isbn()));
                     line(html, "Editorial: " + present(b.publisher()) + optional("Edición", b.edition())
                             + optional("Idioma", b.language()));
                     if (b.publicationDate() != null) line(html, "Fecha de publicación: " + date(b.publicationDate()));
-                } else if ("PUBLICACION".equals(category) && d instanceof PublicationDetails p) {
+                } else if (CATEGORY_PUBLICATION.equals(category) && d instanceof PublicationDetails p) {
                     line(html, "Revista: " + present(p.journal()));
                     line(html, "DOI: " + present(p.doi()) + optional("ISSN", p.issn()));
                     line(html, "Cuartil: " + present(p.quartile()) + optional("SJR", p.sjr())
                             + optional("Índice H", p.hIndex()));
                     if (p.publicationDate() != null) line(html, "Fecha de publicación: " + date(p.publicationDate()));
-                } else if ("GRUPO".equals(category) && d instanceof GroupDetails g) {
+                } else if (CATEGORY_GROUP.equals(category) && d instanceof GroupDetails g) {
                     line(html, "Código del grupo: " + present(g.code()));
                     line(html, "Estado institucional: " + present(g.institutionalStatus()));
-                } else if ("RED".equals(category) && d instanceof NetworkDetails n) {
+                } else if (CATEGORY_NETWORK.equals(category) && d instanceof NetworkDetails n) {
                     line(html, "Alcance de la red: " + present(n.scope()));
                     line(html, "Estado institucional: " + present(n.institutionalStatus()));
                 } else {
@@ -272,23 +284,12 @@ public final class CertificatePreviewRenderer {
     }
 
     private static void line(StringBuilder html, String text) {
-        html.append("<div class=\"line\">").append(escape(text)).append("</div>");
-    }
-
-    private static String categoryLabel(String category) {
-        return switch (category) {
-            case "PROYECTO" -> "Proyecto de investigación";
-            case "LIBRO" -> "Libro";
-            case "PUBLICACION" -> "Publicación";
-            case "GRUPO" -> "Grupo de investigación";
-            case "RED" -> "Red de investigación";
-            default -> throw new IllegalArgumentException("Unknown category.");
-        };
+        html.append("<div class=\"line\">").append(escape(text)).append(DIV_CLOSE);
     }
 
     private static String projectStatus(String status) {
-        if (status == null || status.isBlank()) return "No registrado";
-        String label = switch (status) {
+        if (status == null || status.isBlank()) return NOT_REGISTERED;
+        return switch (status) {
             case "EN_EJECUCION" -> "En ejecución";
             case "EN_CIERRE" -> "En cierre";
             case "EN_PROCESO_DE_BAJA" -> "En proceso de baja";
@@ -299,17 +300,6 @@ public final class CertificatePreviewRenderer {
             case "OTRO" -> "Otro";
             default -> status.replace('_', ' ');
         };
-        return label;
-    }
-
-    private static String projectSummary(ParticipationDetailResponseDTO item) {
-        return item.directProject() != null
-                ? "Estado del proyecto: " + projectStatus(item.directProject().status()) + "."
-                : item.relatedProjects().isEmpty() ? "Sin proyectos vinculados."
-                : "Proyectos vinculados: " + item.relatedProjects().stream().map(project ->
-                        project.name() + " · Código: " + present(project.code())
-                                + " · Estado del proyecto: " + projectStatus(project.status()))
-                        .collect(Collectors.joining("; ")) + ".";
     }
 
     private static Map<String, String> metadataValues(CertificateDocumentMetadata metadata) {
@@ -329,13 +319,18 @@ public final class CertificatePreviewRenderer {
     }
 
     private static String present(Object value) {
-        return value == null || value.toString().isBlank() ? "No registrado" : value.toString();
+        return value == null || value.toString().isBlank() ? NOT_REGISTERED : value.toString();
     }
 
     private static String date(LocalDateTime value) {
-        return value == null ? "No registrado" : DATE.format(value)
-                + (value.toLocalTime().equals(java.time.LocalTime.MIDNIGHT) ? ""
-                : " a las " + value.toLocalTime().format(DateTimeFormatter.ISO_LOCAL_TIME));
+        if (value == null) {
+            return NOT_REGISTERED;
+        }
+        String formatted = DATE.format(value);
+        if (value.toLocalTime().equals(java.time.LocalTime.MIDNIGHT)) {
+            return formatted;
+        }
+        return formatted + " a las " + value.toLocalTime().format(DateTimeFormatter.ISO_LOCAL_TIME);
     }
 
     private static String optional(String label, Object value) {
@@ -343,29 +338,29 @@ public final class CertificatePreviewRenderer {
     }
 
     private static String categoryDetails(String category, DirectProject project, Activity activity) {
-        if ("PROYECTO".equals(category)) {
+        if (CATEGORY_PROJECT.equals(category)) {
             if (project == null || activity != null) throw new IllegalArgumentException("Preview project mismatch.");
             return "Código del proyecto: " + present(project.code());
         }
         if (project != null) throw new IllegalArgumentException("Preview activity mismatch.");
-        if (activity == null) return "Datos específicos no registrados";
+        if (activity == null) return NO_DATA;
         var d = activity.categoryDetails();
-        if (d == null) return "Datos específicos no registrados";
-        if ("LIBRO".equals(category) && d instanceof BookDetails b) {
+        if (d == null) return NO_DATA;
+        if (CATEGORY_BOOK.equals(category) && d instanceof BookDetails b) {
             return "ISBN: " + present(b.isbn()) + " · Editorial: " + present(b.publisher())
                     + optional("Edición", b.edition()) + optional("Idioma", b.language())
-                    + (b.publicationDate() == null ? "" : optional("Publicación", date(b.publicationDate())));
+                    + (b.publicationDate() == null ? "" : optional(LABEL_PUBLICATION, date(b.publicationDate())));
         }
-        if ("PUBLICACION".equals(category) && d instanceof PublicationDetails p) {
+        if (CATEGORY_PUBLICATION.equals(category) && d instanceof PublicationDetails p) {
             return "DOI: " + present(p.doi()) + " · Revista: " + present(p.journal())
                     + optional("ISSN", p.issn())
-                    + (p.publicationDate() == null ? "" : optional("Publicación", date(p.publicationDate())))
+                    + (p.publicationDate() == null ? "" : optional(LABEL_PUBLICATION, date(p.publicationDate())))
                     + optional("SJR", p.sjr()) + optional("Cuartil", p.quartile()) + optional("Índice H", p.hIndex());
         }
-        if ("GRUPO".equals(category) && d instanceof GroupDetails g) {
+        if (CATEGORY_GROUP.equals(category) && d instanceof GroupDetails g) {
             return "Código del grupo: " + present(g.code()) + optional("Estado del grupo", g.institutionalStatus());
         }
-        if ("RED".equals(category) && d instanceof NetworkDetails n) {
+        if (CATEGORY_NETWORK.equals(category) && d instanceof NetworkDetails n) {
             return "Alcance de la red: " + present(n.scope()) + optional("Estado de la red", n.institutionalStatus());
         }
         throw new IllegalArgumentException("Preview category mismatch.");
