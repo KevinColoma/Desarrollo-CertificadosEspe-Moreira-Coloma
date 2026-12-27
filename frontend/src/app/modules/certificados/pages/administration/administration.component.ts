@@ -62,6 +62,7 @@ export class AdministrationComponent implements OnInit {
     { label: 'Activado', value: 'true' },
     { label: 'Desactivado', value: 'false' },
   ];
+  readonly multiSelectOverlayOptions = { autoZIndex: true, baseZIndex: 12000 };
   readonly userStatusOptions = [
     { label: 'Todos los estados', value: 'TODOS' },
     { label: 'Activo', value: 'ACTIVO' },

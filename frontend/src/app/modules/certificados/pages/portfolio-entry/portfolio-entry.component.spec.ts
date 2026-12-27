@@ -160,7 +160,7 @@ describe('PortfolioEntryComponent', () => {
     fixture = TestBed.createComponent(PortfolioEntryComponent);
     fixture.detectChanges();
     await confirmContext({ ...teacher, permissions: [VIEW_ASSIGNED_EXTERNAL_CASES, REGISTER_EXTERNAL_CASE] });
-    expect(fixture!.nativeElement.textContent).toContain('Gestión de solicitudes externas');
+    expect(fixture!.nativeElement.textContent).toContain('Analista');
     expect(fixture!.nativeElement.querySelector('a[href="/certificados/recepcion"]')).not.toBeNull();
     expect(fixture!.nativeElement.querySelector('a[href="/certificados/casos"]')).not.toBeNull();
     expect(fixture!.nativeElement.textContent).toContain('Mis casos asignados');

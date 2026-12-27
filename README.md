@@ -128,7 +128,9 @@ login/logout/password event is recorded in `AUDITORIA`.
   the teacher UI shows **Mis certificados** instead of request lists.
   Legacy tracking endpoints (`/private/me/certificate-requests`) remain for
   traceability and compatibility.
-- Reception: `GET /private/reception/applicant?identification=...`,
+- Reception (UI screen **Analista**): `GET /private/reception/applicants?q=...`
+  (search people by name, surnames, cédula, person ID, teacher ID, email or
+  department, returning matching candidates), `GET /private/reception/applicant?identification=...`,
   `POST /private/reception/cases` (header `Idempotency-Key`),
   `GET /private/reception/cases/{caseId}` (same header).
 - Administrative cases: `GET /private/administrative-cases` (paged; optional
@@ -267,7 +269,7 @@ pending changes. Dialogs expose `closeAriaLabel` and restore focus to their trig
 ```bash
 # backend
 cd backend
-./gradlew test          # unit tests (173) + JaCoCo report
+./gradlew test          # unit tests (176) + JaCoCo report
 ./gradlew spotbugsMain  # SpotBugs high-confidence analysis
 ./gradlew build
 
@@ -276,7 +278,7 @@ cd frontend
 npm run build           # local configuration
 npm run build -- --configuration production
 npm run lint                                            # Angular ESLint
-npx ng test --watch=false --browsers=ChromeHeadlessCI   # 268 specs
+npx ng test --watch=false --browsers=ChromeHeadlessCI   # 270 specs
 ```
 
 PDF digital signing uses BouncyCastle 1.87 (`bcprov-jdk18on`, `bcpkix-jdk18on`) over

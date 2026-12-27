@@ -12,7 +12,8 @@ import { REGISTER_EXTERNAL_CASE, SessionPermissions } from 'src/app/core/auth/au
 import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
 import { ReceptionService } from '../../services/reception.service';
 import { ReceptionComponent } from './reception.component';
-import { ReceptionApplicant, ReceptionDetail } from '../../interfaces/reception.interface';
+import { ReceptionApplicant, ReceptionApplicantCandidate, ReceptionDetail }
+  from '../../interfaces/reception.interface';
 import { NavigationStateDirective } from '../../components/module-navigation/navigation-state';
 
 describe('Recepción externa H2', () => {
@@ -23,14 +24,18 @@ describe('Recepción externa H2', () => {
   let session: BehaviorSubject<SessionPermissions | null>;
   const applicant: ReceptionApplicant = { personId: 7701, identification: 'SYNTHETIC-EXT-1', name: 'Exdocente Demo',
     participations: [8301, 8302, 8303].map(participationId => ({ participationId, category: 'LIBRO', title: 'Actividad' })) };
+  const candidate: ReceptionApplicantCandidate = { personId: 7701, identification: 'SYNTHETIC-EXT-1',
+    teacherId: 'T-7701', name: 'Exdocente Demo', email: 'ext@example.test', department: 'UGI',
+    availableParticipations: 3 };
   const detail: ReceptionDetail = { caseId: 12000, personId: 7701, applicantName: 'Exdocente Demo', sender: 'external@example.test',
     subject: 'Pedido', summary: 'Tres certificados', receivedAt: '2026-01-01T09:00:00', state: 'ASIGNADO',
     requests: [8301, 8302, 8303].map((participationId, index) => ({ requestId: 10000 + index, participationId, state: 'REGISTRADA' })) };
   beforeEach(() => {
     session = new BehaviorSubject<SessionPermissions | null>({ revision: 1, permissions: [REGISTER_EXTERNAL_CASE] });
-    api = jasmine.createSpyObj('ReceptionService', ['applicant', 'register', 'detail']);
+    api = jasmine.createSpyObj('ReceptionService', ['searchApplicants', 'applicant', 'register', 'detail']);
     auth = jasmine.createSpyObj('AuthService', ['isLocalMode', 'expireLocalSession', 'revokeLocalPermission'], { sessionPermissions$: session });
     auth.isLocalMode.and.returnValue(true);
+    api.searchApplicants.and.returnValue(of([candidate]));
     api.applicant.and.returnValue(of(applicant)); api.register.and.returnValue(of(detail)); api.detail.and.returnValue(of(detail));
     TestBed.configureTestingModule({
       imports: [CommonModule, ReactiveFormsModule, ButtonModule, DialogModule, MessageModule, NoopAnimationsModule, RouterTestingModule],
@@ -129,6 +134,26 @@ describe('Recepción externa H2', () => {
     component.clearParticipationFilters();
     expect(component.participationFiltersActive).toBeFalse();
     expect(component.participationPage).toBe(1);
+  });
+  it('searches applicants by any criterion and lets the user choose among matches', () => {
+    const other: ReceptionApplicantCandidate = { ...candidate, personId: 7702, identification: '1712345678',
+      name: 'Otra Persona', email: 'otra@example.test', teacherId: null, department: 'UGI' };
+    api.searchApplicants.and.returnValue(of([candidate, other]));
+    component.applicantQuery.setValue('Exdocente');
+    component.search();
+    expect(api.searchApplicants).toHaveBeenCalledWith('Exdocente');
+    expect(component.candidates.length).toBe(2);
+    expect(api.applicant).not.toHaveBeenCalled();
+    component.selectCandidate(other);
+    expect(api.applicant).toHaveBeenCalledWith('1712345678');
+    expect(component.selectedCandidate?.personId).toBe(7702);
+    expect(component.candidates.length).toBe(0);
+    component.clearApplicantSelection();
+    expect(component.applicant).toBeUndefined();
+    api.searchApplicants.and.returnValue(of([]));
+    component.search();
+    expect(component.candidatesSearched).toBeTrue();
+    expect(component.candidates.length).toBe(0);
   });
   it('impide fechas futuras y correos fuera de .test antes de enviar', () => {
     component.search();

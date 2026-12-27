@@ -12,6 +12,12 @@ describe('ReceptionService HTTP', () => {
     service = TestBed.inject(ReceptionService); http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
+  it('busca solicitantes por nombre, cédula, ID, correo o departamento', () => {
+    service.searchApplicants('Exdocente').subscribe();
+    const request = http.expectOne(req => req.url === `${url}/applicants`);
+    expect(request.request.params.get('q')).toBe('Exdocente');
+    expect(request.request.withCredentials).toBeTrue(); request.flush([]);
+  });
   it('consulta por identificación exacta con sesión', () => {
     service.applicant('SYNTHETIC-EXT-1').subscribe();
     const request = http.expectOne(req => req.url === `${url}/applicant`);

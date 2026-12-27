@@ -37,7 +37,7 @@ import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
                 @if (context.canSign) { <a pButton routerLink="/certificados/firmas" label="Pendientes de firma" icon="pi pi-check-square" class="p-button-outlined"></a> }
               </div></section>
           } @else if (context.canViewCases || context.canRegister) {
-            <section class="card"><h1>Gestión de solicitudes externas</h1><p>Registra el correo del exdocente y atiende tus casos.</p>
+            <section class="card"><h1>Analista</h1><p>Registra el correo del exdocente y atiende tus casos.</p>
               <div class="flex flex-wrap gap-3">
                 @if (context.canRegister) { <a pButton routerLink="/certificados/recepcion" label="Registrar caso externo" icon="pi pi-plus"></a> }
                 @if (context.canViewCases) { <a pButton routerLink="/certificados/casos" [label]="context.canViewAllCases ? 'Casos externos' : 'Mis casos asignados'" icon="pi pi-inbox" class="p-button-outlined"></a> }

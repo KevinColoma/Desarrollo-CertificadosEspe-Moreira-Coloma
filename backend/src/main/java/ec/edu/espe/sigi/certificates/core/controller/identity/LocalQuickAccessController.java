@@ -37,7 +37,7 @@ public class LocalQuickAccessController {
             "DOCENTE", "Docente",
             "ANALISTA", "Analista",
             "DIRECTOR_INVESTIGACION", "Director de Investigación",
-            "RECEPCION", "Recepción");
+            "RECEPCION", "Analista");
 
     private final UserAccountRepository accounts;
     private final boolean seedDemoUsers;

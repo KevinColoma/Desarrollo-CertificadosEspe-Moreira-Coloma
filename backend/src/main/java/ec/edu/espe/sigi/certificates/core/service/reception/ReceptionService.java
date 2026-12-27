@@ -13,6 +13,7 @@ import java.time.ZoneId;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.HashSet;
+import java.util.List;
 import java.util.function.LongSupplier;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
@@ -50,6 +51,12 @@ public class ReceptionService {
         this.analystCases = analystCases;
         this.notifications = notifications == null
                 ? ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort.NO_OP : notifications;
+    }
+    public List<ApplicantCandidate> searchApplicants(String query) {
+        receptionActor.getAsLong();
+        if (query == null || query.isBlank() || query.length() > 100)
+            throw new BusinessException("Indica un nombre, cédula, ID, correo o departamento válido para buscar.");
+        return repository.searchApplicants(query.trim());
     }
     public Applicant applicant(String identification) {
         receptionActor.getAsLong();

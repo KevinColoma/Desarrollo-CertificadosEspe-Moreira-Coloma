@@ -2,13 +2,13 @@
   <p class="text-sm text-color-secondary px-2" role="note">Modo demostración · Documentos no oficiales</p>
 }
 @if (!allowed) {
-  <section class="card"><h1>Recepción de solicitudes externas</h1><p>No tienes acceso a esta recepción.</p>
+  <section class="card"><h1>Analista</h1><p>No tienes acceso a esta pantalla de analista.</p>
     @if (message) { <p role="alert">{{ message }}</p> }
   </section>
 } @else {
   <section class="card">
-    <h1>Recepción de solicitudes externas</h1>
-    <p class="text-color-secondary">Registra el correo recibido del exdocente. Tú quedarás como analista responsable del caso y sus revisiones.</p>
+    <h1>Analista</h1>
+    <p class="text-color-secondary">Registra el correo recibido del exdocente, busca al solicitante y selecciona sus participaciones. Tú quedarás como analista responsable del caso y sus revisiones.</p>
     @if (!result) {
       <form [formGroup]="form" (ngSubmit)="reviewRegistration()"
         [appNavigationState]="{busy: busy || retrying, dirty: !result && (form.dirty || selected.length > 0)}">
@@ -37,11 +37,53 @@
         <fieldset [disabled]="busy || retrying">
           <legend>Solicitante</legend>
           <div class="search">
-            <label>Identificación<input [formControl]="identification" maxlength="20" /></label>
-            <button pButton type="button" label="Consultar solicitante" icon="pi pi-search" (click)="search()" [disabled]="busy || identification.invalid || retrying"></button>
+            <label>Buscar solicitante
+              <input [formControl]="applicantQuery" maxlength="100" autocomplete="off"
+                placeholder="Nombre, apellidos, cédula, ID persona, ID docente, correo o departamento" />
+              <small>Puedes buscar por nombre, cédula, ID de persona, ID docente, correo o departamento.</small>
+            </label>
+            <button pButton type="button" label="Buscar solicitante" icon="pi pi-search" (click)="search()"
+              [disabled]="busy || applicantQuery.invalid || retrying"></button>
           </div>
+          @if (candidatesSearched && !applicant) {
+            @if (candidates.length) {
+              <p>{{ candidates.length }} coincidencia(s). Selecciona a la persona correcta:</p>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Nombre</th><th scope="col">Cédula / ID</th><th scope="col">ID docente</th>
+                    <th scope="col">Correo</th><th scope="col">Departamento</th><th scope="col">Participaciones disponibles</th><th scope="col">Acción</th></tr></thead>
+                  <tbody>
+                    @for (candidate of candidates; track candidate.personId) {
+                      <tr>
+                        <td><strong>{{ candidate.name }}</strong></td>
+                        <td>{{ candidate.identification }} · {{ candidate.personId }}</td>
+                        <td>{{ candidate.teacherId || '—' }}</td>
+                        <td>{{ candidate.email || '—' }}</td>
+                        <td>{{ candidate.department || '—' }}</td>
+                        <td>{{ candidate.availableParticipations }}</td>
+                        <td><button pButton type="button" label="Seleccionar" class="p-button-text"
+                          [attr.aria-label]="'Seleccionar solicitante ' + candidate.name"
+                          [disabled]="busy || retrying" (click)="selectCandidate(candidate)"></button></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <output>No se encontraron personas con ese criterio. Prueba con otro nombre, cédula, ID o correo.</output>
+            }
+          }
           @if (applicant) {
-            <h3>{{ applicant.name }} <small>· {{ applicant.personId }}</small></h3>
+            <h3>{{ applicant.name }} <small>· {{ applicant.identification }} · {{ applicant.personId }}</small>
+              <button pButton type="button" label="Cambiar solicitante" class="p-button-text p-button-sm"
+                [disabled]="busy || retrying" (click)="clearApplicantSelection()"></button></h3>
+            @if (selectedCandidate) {
+              <p class="text-color-secondary">
+                @if (selectedCandidate.teacherId) { ID docente: {{ selectedCandidate.teacherId }} · }
+                @if (selectedCandidate.email) { Correo: {{ selectedCandidate.email }} · }
+                @if (selectedCandidate.department) { Departamento: {{ selectedCandidate.department }} }
+              </p>
+            }
             <p>Participaciones disponibles: {{ applicant.participations.length }} · mostradas: {{ filteredParticipations.length }}</p>
             <div class="participation-filters">
               <label>Buscar participación

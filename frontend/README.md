@@ -13,7 +13,7 @@ npm start                                                    # local profile, pr
 npm run build                                                # local configuration
 npm run build -- --configuration production                  # production/WSO2 environment
 npm run lint                                                 # Angular ESLint
-npx ng test --watch=false --browsers=ChromeHeadlessCI        # unit tests (268 specs)
+npx ng test --watch=false --browsers=ChromeHeadlessCI        # unit tests (270 specs)
 ```
 
 The development server uses `proxy.conf.json` to forward `/api/v1.0` to
@@ -86,8 +86,13 @@ The development server uses `proxy.conf.json` to forward `/api/v1.0` to
 - `pages/administrative-cases` shows the case detail (`/certificados/casos/:caseId`) in a
   modal with loading/error states and focus restoration, while the case list remains
   visible.
-- `pages/reception` shows the registration result in a modal (`openResult`/close and
-  actions) after the case is registered.
+- `pages/reception` is labeled **Analista** in the menu, route and page heading; it
+  searches applicants by name, cédula, person ID, teacher ID, email or department
+  (`GET /private/reception/applicants?q=...`), lets the user pick a candidate, filters
+  and paginates the applicant participations and shows the registration result in a modal
+  (`openResult`/close and actions) after the case is registered.
+- Administration role dialogs use body-appended multiselect overlays so scrolling the
+  options list does not close the selector.
 
 ## Environments
 

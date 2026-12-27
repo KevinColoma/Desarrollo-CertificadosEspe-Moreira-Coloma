@@ -32,7 +32,7 @@ export class AppMenuComponent {
                 label: 'Certificados', icon: { type: 'prime' as const, value: 'pi pi-fw pi-verified' },
                 items: [
                     ...(permissions.includes(REGISTER_EXTERNAL_CASE) ? [{
-                        label: 'Registrar caso externo', icon: { type: 'prime' as const, value: 'pi pi-fw pi-plus' },
+                        label: 'Analista', icon: { type: 'prime' as const, value: 'pi pi-fw pi-id-card' },
                         routerLink: '/certificados/recepcion',
                     }] : []),
                     { label: permissions.includes(VIEW_EXTERNAL_CASES) ? 'Casos externos' : 'Mis casos asignados',

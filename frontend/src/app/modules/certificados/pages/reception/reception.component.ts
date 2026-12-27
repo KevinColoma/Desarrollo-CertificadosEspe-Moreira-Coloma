@@ -5,8 +5,8 @@ import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from 'src/app/core/service/auth.service';
 import { REGISTER_EXTERNAL_CASE } from 'src/app/core/auth/auth.types';
 import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
-import { ReceptionApplicant, ReceptionCreate, ReceptionDetail, ReceptionParticipation }
-  from '../../interfaces/reception.interface';
+import { ReceptionApplicant, ReceptionApplicantCandidate, ReceptionCreate, ReceptionDetail,
+  ReceptionParticipation } from '../../interfaces/reception.interface';
 import { ReceptionService } from '../../services/reception.service';
 
 const nonBlank = (control: AbstractControl): ValidationErrors | null =>
@@ -32,6 +32,9 @@ export class ReceptionComponent {
   busy = false;
   message = '';
   applicant?: ReceptionApplicant;
+  candidates: ReceptionApplicantCandidate[] = [];
+  candidatesSearched = false;
+  selectedCandidate?: ReceptionApplicantCandidate;
   result?: ReceptionDetail;
   selected: number[] = [];
   confirmVisible = false;
@@ -43,7 +46,9 @@ export class ReceptionComponent {
   participationPageSize = 5;
   readonly participationPageSizes = [5, 10, 20];
   readonly maxReceivedAt = this.localDateTimeValue(new Date());
-  readonly identification = this.fb.nonNullable.control('SYNTHETIC-EXT-1', [Validators.required, Validators.maxLength(20)]);
+  readonly applicantQuery = this.fb.nonNullable.control('SYNTHETIC-EXT-1', [
+    Validators.required, Validators.minLength(2), Validators.maxLength(100),
+  ]);
   readonly form = this.fb.nonNullable.group({
     sender: ['', [Validators.required, nonBlank, Validators.email, demoEmail, Validators.maxLength(254)]],
     subject: ['', [Validators.required, nonBlank, Validators.maxLength(255)]],
@@ -69,9 +74,12 @@ export class ReceptionComponent {
       this.allowed = allowed;
     });
     destroy.onDestroy(() => { this.cancelled.next(); this.cancelled.complete(); });
-    this.identification.valueChanges.pipe(takeUntilDestroyed(destroy)).subscribe(() => {
+    this.applicantQuery.valueChanges.pipe(takeUntilDestroyed(destroy)).subscribe(() => {
       this.applicant = undefined;
       this.selected = [];
+      this.candidates = [];
+      this.candidatesSearched = false;
+      this.selectedCandidate = undefined;
     });
   }
   get retrying() { return !!this.pending; }
@@ -87,7 +95,7 @@ export class ReceptionComponent {
         || this.form.controls.summary.hasError('blank')) {
       return 'Completa todos los campos obligatorios sin dejar solo espacios.';
     }
-    return 'Completa el correo, consulta al solicitante y selecciona sus participaciones.';
+    return 'Completa el correo, busca y selecciona al solicitante y elige sus participaciones.';
   }
   reviewRegistration() {
     if (!this.allowed || this.busy || this.result || this.confirmClosing || this.confirmVisible) return;
@@ -102,13 +110,46 @@ export class ReceptionComponent {
     this.confirmVisible = false; this.confirmClosing = true;
   }
   search() {
-    if (!this.allowed || this.busy || this.pending || this.identification.invalid) return;
+    if (!this.allowed || this.busy || this.pending || this.applicantQuery.invalid) return;
+    // El buscador admite nombre, cédula, id de persona, id docente, correo o departamento.
     this.busy = true; this.message = ''; this.applicant = undefined; this.selected = [];
+    this.selectedCandidate = undefined; this.candidates = []; this.candidatesSearched = false;
     this.resetParticipationView();
-    this.api.applicant(this.identification.value.trim()).pipe(takeUntil(this.cancelled)).subscribe({
-      next: applicant => { this.applicant = applicant; this.busy = false; },
+    this.api.searchApplicants(this.applicantQuery.value.trim()).pipe(takeUntil(this.cancelled)).subscribe({
+      next: candidates => {
+        this.candidates = candidates;
+        this.candidatesSearched = true;
+        this.busy = false;
+        if (candidates.length === 1) {
+          this.selectCandidate(candidates[0]);
+        }
+      },
       error: error => this.failure(error),
     });
+  }
+  selectCandidate(candidate: ReceptionApplicantCandidate) {
+    if (!this.allowed || this.busy || this.pending || this.result) return;
+    this.busy = true; this.message = ''; this.applicant = undefined; this.selected = [];
+    this.api.applicant(candidate.identification).pipe(takeUntil(this.cancelled)).subscribe({
+      next: applicant => {
+        this.applicant = applicant;
+        this.selectedCandidate = candidate;
+        this.candidates = [];
+        this.candidatesSearched = false;
+        this.busy = false;
+        this.resetParticipationView();
+      },
+      error: error => this.failure(error),
+    });
+  }
+  clearApplicantSelection(): void {
+    if (this.busy || this.pending || this.result) return;
+    this.applicant = undefined;
+    this.selected = [];
+    this.selectedCandidate = undefined;
+    this.candidates = [];
+    this.candidatesSearched = false;
+    this.resetParticipationView();
   }
   select(id: number, checked: boolean) {
     if (this.busy || this.pending || this.result) return;
@@ -191,7 +232,7 @@ export class ReceptionComponent {
         receivedAt: new Date(value.receivedAt).toISOString(), personId: this.applicant.personId,
         participationIds: [...this.selected] };
       this.key = crypto.randomUUID();
-      this.form.disable(); this.identification.disable();
+      this.form.disable(); this.applicantQuery.disable();
     }
     this.busy = true; this.message = '';
     this.api.register(this.pending, this.key!).pipe(takeUntil(this.cancelled)).subscribe({
@@ -235,9 +276,12 @@ export class ReceptionComponent {
     this.resultVisible = false;
     this.busy = false; this.pending = undefined; this.key = undefined; this.result = undefined;
     this.applicant = undefined; this.selected = []; this.message = '';
+    this.candidates = []; this.candidatesSearched = false; this.selectedCandidate = undefined;
     this.resultTrigger = undefined;
     this.resetParticipationView();
-    this.form.reset(); this.form.enable(); this.identification.enable({ emitEvent: false });
+    this.form.reset(); this.form.enable();
+    this.applicantQuery.reset('SYNTHETIC-EXT-1', { emitEvent: false });
+    this.applicantQuery.enable({ emitEvent: false });
   }
   private localDateTimeValue(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, '0');
@@ -256,7 +300,8 @@ export class ReceptionComponent {
       this.message = 'Tu sesión o permiso de recepción ya no está disponible. Vuelve a iniciar sesión.';
     } else if (error.status && error.status >= 400 && error.status < 500) {
       if (this.pending) {
-        this.pending = undefined; this.key = undefined; this.form.enable(); this.identification.enable({ emitEvent: false });
+        this.pending = undefined; this.key = undefined; this.form.enable();
+        this.applicantQuery.enable({ emitEvent: false });
       }
       this.message = error.error?.message || 'Revisa los datos del registro y actualiza las participaciones.';
     } else {

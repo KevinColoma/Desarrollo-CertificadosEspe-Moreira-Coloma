@@ -17,7 +17,7 @@ const pages: Routes = [
   { path: 'firmas', component: DirectorDemoComponent, data: { breadcrumb: 'Pendientes de firma', mode: 'signatures' } },
   { path: 'casos/:caseId', component: AdministrativeCasesComponent, data: { breadcrumb: 'Detalle del caso', parent: 'cases' } },
   { path: 'casos', component: AdministrativeCasesComponent, data: { breadcrumb: 'Casos externos' } },
-  { path: 'recepcion', component: ReceptionComponent, data: { breadcrumb: 'Recepción externa' } },
+  { path: 'recepcion', component: ReceptionComponent, data: { breadcrumb: 'Analista' } },
   { path: 'administracion', component: AdministrationComponent, data: { breadcrumb: 'Administración' } },
   {
     path: '',

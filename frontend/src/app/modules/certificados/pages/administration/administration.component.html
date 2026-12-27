@@ -233,7 +233,8 @@
           </div>
           <span class="field-label">Roles iniciales</span>
           <p-multiSelect formControlName="roleIds" inputId="adminRoles" ariaLabel="Roles iniciales"
-                         [options]="roles" optionLabel="label" optionValue="id"
+                         [options]="roles" optionLabel="label" optionValue="id" appendTo="body"
+                         [overlayOptions]="multiSelectOverlayOptions"
                          placeholder="Selecciona roles" display="chip" styleClass="w-full"></p-multiSelect>
           <p class="admin-hint">La cuenta deberá cambiar la contraseña en el primer acceso.</p>
         </form>
@@ -811,6 +812,7 @@
     <form *ngIf="selectedUser" [formGroup]="userRolesForm" class="admin-form">
       <p><strong>{{ selectedUser.personName }}</strong> ({{ selectedUser.username }})</p>
       <p-multiSelect formControlName="roleIds" [options]="roles" optionLabel="label" optionValue="id"
+                     appendTo="body" [overlayOptions]="multiSelectOverlayOptions"
                      display="chip" styleClass="w-full"></p-multiSelect>
       <div class="admin-inline">
         <p-button label="Guardar" icon="pi pi-save" (onClick)="saveUserRoles()"></p-button>

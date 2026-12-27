@@ -12,7 +12,7 @@ decisions (`docs/adr/ADR-002-esquema-certificados-en-espanol.md`).
 ```bash
 cp .env.example .env   # fill local Oracle values once
 ./gradlew bootRun      # default profile: local (Oracle Docker + Flyway + local auth)
-./gradlew test         # unit tests (173)
+./gradlew test         # unit tests (176)
 ./gradlew build
 ```
 
