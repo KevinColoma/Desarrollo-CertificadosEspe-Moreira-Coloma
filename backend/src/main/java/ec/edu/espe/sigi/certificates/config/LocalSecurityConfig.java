@@ -73,7 +73,7 @@ public class LocalSecurityConfig {
                         .deleteCookies(sessionCookieName)
                         .addLogoutHandler((request, response, authentication) -> {
                             if (authentication != null && authentication.getPrincipal() instanceof LocalPrincipal local) {
-                                audit.record(local.username(), local.personId(), "LOGOUT", "USUARIO", null,
+                                audit.writeEvent(local.username(), local.personId(), "LOGOUT", "USUARIO", null,
                                         "Cierre de sesión local", request.getRemoteAddr());
                             }
                         })

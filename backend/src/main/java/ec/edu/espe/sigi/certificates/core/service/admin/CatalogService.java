@@ -48,7 +48,7 @@ public class CatalogService {
         } else {
             repository.updateItemByCode(catalog.id(), code, value, order);
         }
-        audit.record(actor, null, created ? "CATALOGO_ITEM_CREADO" : "CATALOGO_ITEM_ACTUALIZADO",
+        audit.writeEvent(actor, null, created ? "CATALOGO_ITEM_CREADO" : "CATALOGO_ITEM_ACTUALIZADO",
                 "CATALOGO_ITEM", catalog.code() + ":" + code, "Valor: " + value, ip);
         return requireCatalog(catalogCode);
     }
@@ -71,7 +71,7 @@ public class CatalogService {
         if (repository.updateItem(catalog.id(), itemId, value, order, status) != 1) {
             throw new ResourceNotFoundException("Ítem de catálogo no encontrado.");
         }
-        audit.record(actor, null, "CATALOGO_ITEM_ACTUALIZADO", "CATALOGO_ITEM",
+        audit.writeEvent(actor, null, "CATALOGO_ITEM_ACTUALIZADO", "CATALOGO_ITEM",
                 catalog.code() + ":" + itemId, "Valor: " + value + " · " + status, ip);
         return requireCatalog(catalogCode);
     }
@@ -125,7 +125,7 @@ public class CatalogService {
         if (inserted + updated == 0) {
             throw new BusinessException("El CSV no contiene filas para importar.");
         }
-        audit.record(actor, null, "CATALOGO_IMPORTADO", "CATALOGO", catalog.code(),
+        audit.writeEvent(actor, null, "CATALOGO_IMPORTADO", "CATALOGO", catalog.code(),
                 "Insertados " + inserted + ", actualizados " + updated, ip);
         return new ImportResult(inserted, updated, inserted + updated);
     }

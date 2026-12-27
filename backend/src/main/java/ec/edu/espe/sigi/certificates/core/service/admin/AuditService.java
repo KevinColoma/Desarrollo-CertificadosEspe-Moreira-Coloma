@@ -31,7 +31,7 @@ public class AuditService {
         this.clock = clock;
     }
 
-    public void record(String username, Long personId, String action, String entity, String entityId,
+    public void writeEvent(String username, Long personId, String action, String entity, String entityId,
                        String detail, String ip) {
         try {
             String safeDetail = detail != null && detail.length() > MAX_DETAIL ? detail.substring(0, MAX_DETAIL) : detail;

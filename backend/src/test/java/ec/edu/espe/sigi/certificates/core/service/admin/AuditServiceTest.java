@@ -52,7 +52,7 @@ class AuditServiceTest {
     @Test
     void recordTruncatesFieldsAndToleratesFailures() {
         long personId = 7606L;
-        service.record("u".repeat(70), personId, "a".repeat(90), "e".repeat(70), "i".repeat(110),
+        service.writeEvent("u".repeat(70), personId, "a".repeat(90), "e".repeat(70), "i".repeat(110),
                 "d".repeat(1200), "p".repeat(50));
 
         verify(repository).insert(eq(LocalDateTime.now(clock.withZone(ZONE))), eq("u".repeat(60)), eq(personId),
@@ -61,7 +61,7 @@ class AuditServiceTest {
 
         doThrow(new RuntimeException("db down")).when(repository).insert(any(), any(), any(), any(), any(), any(),
                 any(), any());
-        service.record("admin", null, "LOGIN", "USUARIO", null, null, "127.0.0.1");
+        service.writeEvent("admin", null, "LOGIN", "USUARIO", null, null, "127.0.0.1");
     }
 
     @Test

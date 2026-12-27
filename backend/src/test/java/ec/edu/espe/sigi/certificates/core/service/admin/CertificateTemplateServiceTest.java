@@ -83,7 +83,7 @@ class CertificateTemplateServiceTest {
         assertEquals("v7", detail.version());
         assertEquals(VALID, service.activeTemplateHtml());
         verify(repository, times(2)).findActive();
-        verify(audit).record("admin", null, "PLANTILLA_ACTUALIZADA", "PLANTILLA_CERTIFICADO", "1",
+        verify(audit).writeEvent("admin", null, "PLANTILLA_ACTUALIZADA", "PLANTILLA_CERTIFICADO", "1",
                 "Versión v7", "127.0.0.1");
     }
 

@@ -86,7 +86,7 @@ public class ParameterService {
         if (ACTIVE_TEMPLATE_KEY.equals(key)) {
             templates.refresh();
         }
-        audit.record(username, null, "PARAMETRO_ACTUALIZADO", "PARAMETRO_SISTEMA", key,
+        audit.writeEvent(username, null, "PARAMETRO_ACTUALIZADO", "PARAMETRO_SISTEMA", key,
                 "Valor actualizado de " + current.value() + " a " + normalized, ip);
         return repository.find(key).orElseThrow();
     }

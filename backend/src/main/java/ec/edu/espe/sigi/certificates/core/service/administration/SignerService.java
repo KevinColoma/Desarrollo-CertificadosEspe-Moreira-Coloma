@@ -88,7 +88,7 @@ public class SignerService {
             repository.closeActive(active.id(), request.startDate());
         }
         long id = repository.insert(request.personId(), position, request.startDate(), contentType, image);
-        audit.record(username, null, "FIRMANTE_REGISTRADO", "DIRECTOR_FIRMANTE", Long.toString(id),
+        audit.writeEvent(username, null, "FIRMANTE_REGISTRADO", "DIRECTOR_FIRMANTE", Long.toString(id),
                 "Firmante registrado para persona " + request.personId(), ip);
         return repository.findById(id).orElseThrow();
     }
@@ -104,7 +104,7 @@ public class SignerService {
         if (repository.closeActive(id, end) != 1) {
             throw new BusinessException("No se pudo finalizar la vigencia del firmante.");
         }
-        audit.record(username, null, "FIRMANTE_DESACTIVADO", "DIRECTOR_FIRMANTE", Long.toString(id),
+        audit.writeEvent(username, null, "FIRMANTE_DESACTIVADO", "DIRECTOR_FIRMANTE", Long.toString(id),
                 "Vigencia finalizada el " + end, ip);
         return repository.findById(id).orElseThrow();
     }

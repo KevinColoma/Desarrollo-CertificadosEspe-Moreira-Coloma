@@ -80,7 +80,7 @@ class AdminUserServiceTest {
         assertNotNull(result.temporaryPassword());
         assertTrue(result.temporaryPassword().length() >= 8);
         verify(authService).validateNewPassword(result.temporaryPassword(), "fernando.jacome");
-        verify(audit).record("admin", null, "USUARIO_CLAVE_RESTABLECIDA", "USUARIO", "5",
+        verify(audit).writeEvent("admin", null, "USUARIO_CLAVE_RESTABLECIDA", "USUARIO", "5",
                 "Contraseña restablecida con cambio obligatorio", "127.0.0.1");
     }
 
@@ -149,7 +149,7 @@ class AdminUserServiceTest {
                 "admin", "127.0.0.1");
 
         assertEquals("SOPORTE", created.name());
-        verify(audit).record("admin", null, "ROL_CREADO", "ROL", "7", "Rol SOPORTE creado", "127.0.0.1");
+        verify(audit).writeEvent("admin", null, "ROL_CREADO", "ROL", "7", "Rol SOPORTE creado", "127.0.0.1");
 
         assertThrows(BusinessException.class, () -> service.createRole(
                 new AdminUserDTO.CreateRoleRequest("rol con espacios", "x"), "admin", "127.0.0.1"));
@@ -179,7 +179,7 @@ class AdminUserServiceTest {
 
         service.deleteRole(7L, "admin", "127.0.0.1");
         verify(repository).deleteRole(7L);
-        verify(audit).record("admin", null, "ROL_ELIMINADO", "ROL", "7", "Rol SOPORTE eliminado", "127.0.0.1");
+        verify(audit).writeEvent("admin", null, "ROL_ELIMINADO", "ROL", "7", "Rol SOPORTE eliminado", "127.0.0.1");
 
         assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
                 () -> service.deleteRole(99L, "admin", "127.0.0.1"));
@@ -202,7 +202,7 @@ class AdminUserServiceTest {
         assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
                 () -> service.deleteRole(8L, "admin", "127.0.0.1"));
 
-        verify(audit, never()).record(any(), any(), eq("ROL_ELIMINADO"), any(), any(), any(), any());
+        verify(audit, never()).writeEvent(any(), any(), eq("ROL_ELIMINADO"), any(), any(), any(), any());
     }
 
     @Test
@@ -243,7 +243,7 @@ class AdminUserServiceTest {
 
         assertEquals("nuevo.usuario", created.username());
         verify(repository).replacePersonRoles(7505L, List.of(1L));
-        verify(audit).record("admin", null, "USUARIO_CREADO", "USUARIO", "44",
+        verify(audit).writeEvent("admin", null, "USUARIO_CREADO", "USUARIO", "44",
                 "Cuenta nuevo.usuario creada para persona 7505", "127.0.0.1");
     }
 
@@ -262,9 +262,9 @@ class AdminUserServiceTest {
         service.updateStatus(9L, "inactivo", "admin", "127.0.0.1");
 
         verify(repository).replacePersonRoles(7101L, List.of(1L));
-        verify(audit).record("admin", null, "USUARIO_ROLES_ACTUALIZADOS", "USUARIO", "9",
+        verify(audit).writeEvent("admin", null, "USUARIO_ROLES_ACTUALIZADOS", "USUARIO", "9",
                 "Roles asignados: [1]", "127.0.0.1");
-        verify(audit).record("admin", null, "USUARIO_ESTADO_ACTUALIZADO", "USUARIO", "9",
+        verify(audit).writeEvent("admin", null, "USUARIO_ESTADO_ACTUALIZADO", "USUARIO", "9",
                 "Estado INACTIVO", "127.0.0.1");
     }
 

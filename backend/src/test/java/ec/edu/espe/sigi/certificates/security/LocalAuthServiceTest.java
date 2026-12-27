@@ -78,7 +78,7 @@ class LocalAuthServiceTest {
         assertEquals(List.of("DOCENTE"), principal.roles());
         assertTrue(principal.hasPermission("VIEW_OWN_PARTICIPATIONS"));
         verify(accounts).updateLoginSuccess(eq(10L), any(LocalDateTime.class));
-        verify(audit).record(eq("carlos.andrade"), eq(7101L), eq("LOGIN_OK"), eq("USUARIO"),
+        verify(audit).writeEvent(eq("carlos.andrade"), eq(7101L), eq("LOGIN_OK"), eq("USUARIO"),
                 eq("10"), anyString(), eq("127.0.0.1"));
     }
 
@@ -152,7 +152,7 @@ class LocalAuthServiceTest {
         var hash = ArgumentCaptor.forClass(String.class);
         verify(accounts).updatePassword(eq(10L), hash.capture(), eq(false));
         assertTrue(encoder.matches("Nueva2026*", hash.getValue()));
-        verify(audit).record(eq("carlos.andrade"), eq(7101L), eq("CLAVE_ACTUALIZADA"), eq("USUARIO"),
+        verify(audit).writeEvent(eq("carlos.andrade"), eq(7101L), eq("CLAVE_ACTUALIZADA"), eq("USUARIO"),
                 eq("10"), anyString(), eq("127.0.0.1"));
     }
 
@@ -175,7 +175,7 @@ class LocalAuthServiceTest {
         var failure = assertThrows(AuthFailureException.class,
                 () -> service.authenticate("nadie", "x", "127.0.0.1"));
         assertEquals(HttpStatus.UNAUTHORIZED, failure.status());
-        verify(audit).record("nadie", null, "LOGIN_FALLIDO", "USUARIO", null, "Usuario inexistente", "127.0.0.1");
+        verify(audit).writeEvent("nadie", null, "LOGIN_FALLIDO", "USUARIO", null, "Usuario inexistente", "127.0.0.1");
     }
 
     @Test

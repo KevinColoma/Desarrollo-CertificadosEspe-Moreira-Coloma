@@ -79,7 +79,7 @@ class ParameterServiceTest {
 
         when(repository.update("K", "x", "admin")).thenReturn(0);
         assertThrows(ResourceNotFoundException.class, () -> service.update("K", "x", "admin", "ip"));
-        verify(audit, never()).record("admin", null, "PARAMETRO_ACTUALIZADO", "PARAMETRO_SISTEMA", "K",
+        verify(audit, never()).writeEvent("admin", null, "PARAMETRO_ACTUALIZADO", "PARAMETRO_SISTEMA", "K",
                 "Valor actualizado de v a x", "ip");
     }
 
@@ -101,7 +101,7 @@ class ParameterServiceTest {
         when(repository.update("TXT", "new", "admin")).thenReturn(1);
         service.update("TXT", " new ", "admin", "ip");
         verify(repository).update("TXT", "new", "admin");
-        verify(audit).record("admin", null, "PARAMETRO_ACTUALIZADO", "PARAMETRO_SISTEMA", "TXT",
+        verify(audit).writeEvent("admin", null, "PARAMETRO_ACTUALIZADO", "PARAMETRO_SISTEMA", "TXT",
                 "Valor actualizado de old a new", "ip");
     }
 

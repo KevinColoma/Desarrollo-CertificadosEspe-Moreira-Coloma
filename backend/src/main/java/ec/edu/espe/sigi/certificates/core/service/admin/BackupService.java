@@ -93,7 +93,7 @@ public class BackupService {
             long size = Files.size(target);
             long id = repository.insert(fileName, target.toString(), size, actor,
                     "Respaldo lógico de tablas del módulo");
-            audit.record(actor, null, "RESPALDO_GENERADO", "RESPALDO", Long.toString(id),
+            audit.writeEvent(actor, null, "RESPALDO_GENERADO", "RESPALDO", Long.toString(id),
                     fileName + " (" + size + " bytes)", ip);
             return repository.findById(id).orElseThrow();
         } catch (IOException | SQLException failure) {

@@ -81,7 +81,7 @@ public class CertificateTemplateService {
         }
         // Se invalida el cache; la proxima lectura resuelve la plantilla activa vigente.
         templateCache = null;
-        audit.record(username, null, "PLANTILLA_ACTUALIZADA", "PLANTILLA_CERTIFICADO", Long.toString(id),
+        audit.writeEvent(username, null, "PLANTILLA_ACTUALIZADA", "PLANTILLA_CERTIFICADO", Long.toString(id),
                 "Versión " + request.version().trim(), ip);
         return detail(id);
     }

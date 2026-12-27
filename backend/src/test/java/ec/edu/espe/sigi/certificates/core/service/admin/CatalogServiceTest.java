@@ -51,7 +51,7 @@ class CatalogServiceTest {
         assertEquals(2, result.total());
         verify(repository).insertItem(1L, "SISTEMAS", "Departamento de Sistemas", 9);
         verify(repository).updateItemByCode(1L, "COMPUTACION", "Computación", 1);
-        verify(audit).record("admin", null, "CATALOGO_IMPORTADO", "CATALOGO", "DEPARTAMENTO",
+        verify(audit).writeEvent("admin", null, "CATALOGO_IMPORTADO", "CATALOGO", "DEPARTAMENTO",
                 "Insertados 1, actualizados 1", "127.0.0.1");
     }
 
@@ -88,7 +88,7 @@ class CatalogServiceTest {
         when(repository.itemExists(1L, "SISTEMAS")).thenReturn(true);
         service.upsertItem("DEPARTAMENTO", new CatalogDTO.ItemRequest("SISTEMAS", "Otro", 5, null), "admin", "ip");
         verify(repository).updateItemByCode(1L, "SISTEMAS", "Otro", 5);
-        verify(audit).record("admin", null, "CATALOGO_ITEM_CREADO", "CATALOGO_ITEM", "DEPARTAMENTO:NUEVO",
+        verify(audit).writeEvent("admin", null, "CATALOGO_ITEM_CREADO", "CATALOGO_ITEM", "DEPARTAMENTO:NUEVO",
                 "Valor: Valor", "ip");
 
         assertThrows(BusinessException.class,
@@ -115,7 +115,7 @@ class CatalogServiceTest {
                 () -> service.updateItem("DEPARTAMENTO", 10L, new CatalogDTO.ItemRequest("A", "B", null, " "), "admin", "ip"));
         when(repository.updateItem(1L, 10L, "B", 3, "INACTIVO")).thenReturn(1);
         service.updateItem("DEPARTAMENTO", 10L, new CatalogDTO.ItemRequest("A", " B ", 3, "inactivo"), "admin", "ip");
-        verify(audit).record("admin", null, "CATALOGO_ITEM_ACTUALIZADO", "CATALOGO_ITEM", "DEPARTAMENTO:10",
+        verify(audit).writeEvent("admin", null, "CATALOGO_ITEM_ACTUALIZADO", "CATALOGO_ITEM", "DEPARTAMENTO:10",
                 "Valor: B · INACTIVO", "ip");
     }
 

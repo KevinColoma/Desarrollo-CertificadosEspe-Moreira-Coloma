@@ -23,6 +23,7 @@ import java.util.Optional;
 
 @Service
 public class LocalAuthService {
+    private static final String USER_ENTITY = "USUARIO";
 
     public static final String SESSION_ATTRIBUTE = "SIGI_AUTH_USERNAME";
     private static final ZoneId ZONE = ZoneId.of("America/Guayaquil");
@@ -63,18 +64,18 @@ public class LocalAuthService {
         var account = accounts.findByUsername(username).orElse(null);
         if (account == null) {
             passwordEncoder.matches(password, dummyHash);
-            audit.record(username, null, "LOGIN_FALLIDO", "USUARIO", null, "Usuario inexistente", ip);
+            audit.writeEvent(username, null, "LOGIN_FALLIDO", USER_ENTITY, null, "Usuario inexistente", ip);
             throw new AuthFailureException(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos.");
         }
         LocalDateTime now = now();
         if (!account.isActive()) {
-            audit.record(username, account.idPersona(), "LOGIN_DENEGADO", "USUARIO",
+            audit.writeEvent(username, account.idPersona(), "LOGIN_DENEGADO", USER_ENTITY,
                     Long.toString(account.idUsuario()), "Cuenta no activa: " + account.status(), ip);
             throw new AuthFailureException(HttpStatus.FORBIDDEN, "La cuenta está inactiva. Contacta al administrador.");
         }
         if (account.isLocked(now)) {
             long minutes = Math.max(1, Duration.between(now.atZone(ZONE), account.lockedUntil().atZone(ZONE)).toMinutes() + 1);
-            audit.record(username, account.idPersona(), "LOGIN_BLOQUEADO", "USUARIO",
+            audit.writeEvent(username, account.idPersona(), "LOGIN_BLOQUEADO", USER_ENTITY,
                     Long.toString(account.idUsuario()), "Cuenta bloqueada temporalmente", ip);
             throw new AuthFailureException(HttpStatus.LOCKED,
                     "La cuenta está bloqueada temporalmente. Intenta de nuevo en " + minutes + " minuto(s).");
@@ -87,20 +88,20 @@ public class LocalAuthService {
             if (attempts >= maxAttempts) {
                 lockedUntil = now.plusMinutes(lockMinutes());
                 accounts.updateLoginFailure(account.idUsuario(), attempts, lockedUntil);
-                audit.record(username, account.idPersona(), "LOGIN_BLOQUEADO", "USUARIO",
+                audit.writeEvent(username, account.idPersona(), "LOGIN_BLOQUEADO", USER_ENTITY,
                         Long.toString(account.idUsuario()), "Máximo de intentos fallidos alcanzado", ip);
                 throw new AuthFailureException(HttpStatus.LOCKED,
                         "Se alcanzó el máximo de intentos fallidos. La cuenta se bloqueó por "
                                 + lockMinutes() + " minuto(s).");
             }
             accounts.updateLoginFailure(account.idUsuario(), attempts, lockedUntil);
-            audit.record(username, account.idPersona(), "LOGIN_FALLIDO", "USUARIO",
+            audit.writeEvent(username, account.idPersona(), "LOGIN_FALLIDO", USER_ENTITY,
                     Long.toString(account.idUsuario()), "Contraseña incorrecta (intento " + attempts + ")", ip);
             throw new AuthFailureException(HttpStatus.UNAUTHORIZED,
                     "Usuario o contraseña incorrectos. Intentos restantes: " + (maxAttempts - attempts) + ".");
         }
         accounts.updateLoginSuccess(account.idUsuario(), now);
-        audit.record(username, account.idPersona(), "LOGIN_OK", "USUARIO",
+        audit.writeEvent(username, account.idPersona(), "LOGIN_OK", USER_ENTITY,
                 Long.toString(account.idUsuario()), "Inicio de sesión local", ip);
         return toPrincipal(account);
     }
@@ -129,7 +130,7 @@ public class LocalAuthService {
                     "La cuenta está bloqueada temporalmente. Intenta de nuevo más tarde.");
         }
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, account.passwordHash())) {
-            audit.record(username, account.idPersona(), "CAMBIO_CLAVE_FALLIDO", "USUARIO",
+            audit.writeEvent(username, account.idPersona(), "CAMBIO_CLAVE_FALLIDO", USER_ENTITY,
                     Long.toString(account.idUsuario()), "Contraseña actual incorrecta", ip);
             throw new BusinessException("La contraseña actual no es correcta.");
         }
@@ -138,7 +139,7 @@ public class LocalAuthService {
             throw new BusinessException("La nueva contraseña debe ser diferente de la actual.");
         }
         accounts.updatePassword(account.idUsuario(), passwordEncoder.encode(newPassword), false);
-        audit.record(username, account.idPersona(), "CLAVE_ACTUALIZADA", "USUARIO",
+        audit.writeEvent(username, account.idPersona(), "CLAVE_ACTUALIZADA", USER_ENTITY,
                 Long.toString(account.idUsuario()), "Cambio de contraseña local", ip);
     }
 

@@ -176,7 +176,7 @@ class BackupServiceTest {
             assertTrue(csv.contains("clob,AQI=,2026-01-02,2026-01-02T03:04:05,\"texto, \"\"citado\"\"\""));
             assertTrue(csv.contains(",,,,\n"));
         }
-        verify(audit).record("admin", null, "RESPALDO_GENERADO", "RESPALDO", "10",
+        verify(audit).writeEvent("admin", null, "RESPALDO_GENERADO", "RESPALDO", "10",
                 result.fileName() + " (" + Files.size(zipPath) + " bytes)", "127.0.0.1");
     }
 

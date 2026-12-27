@@ -94,7 +94,7 @@ public class AdminUserService {
         if (!roleIds.isEmpty()) {
             repository.replacePersonRoles(request.personId(), roleIds);
         }
-        audit.record(actor, null, "USUARIO_CREADO", USER_ENTITY, Long.toString(id),
+        audit.writeEvent(actor, null, "USUARIO_CREADO", USER_ENTITY, Long.toString(id),
                 "Cuenta " + username + " creada para persona " + request.personId(), ip);
         return findUserView(id);
     }
@@ -111,7 +111,7 @@ public class AdminUserService {
             throw new BusinessException("No puedes quitarte a ti mismo el acceso de administración.");
         }
         repository.replacePersonRoles(account.idPersona(), ids);
-        audit.record(actor, null, "USUARIO_ROLES_ACTUALIZADOS", USER_ENTITY, Long.toString(userId),
+        audit.writeEvent(actor, null, "USUARIO_ROLES_ACTUALIZADOS", USER_ENTITY, Long.toString(userId),
                 "Roles asignados: " + ids, ip);
         return findUserView(userId);
     }
@@ -131,7 +131,7 @@ public class AdminUserService {
         if (accounts.updateStatus(userId, status, now()) != 1) {
             throw new ResourceNotFoundException("Usuario no encontrado.");
         }
-        audit.record(actor, null, "USUARIO_ESTADO_ACTUALIZADO", USER_ENTITY, Long.toString(userId),
+        audit.writeEvent(actor, null, "USUARIO_ESTADO_ACTUALIZADO", USER_ENTITY, Long.toString(userId),
                 "Estado " + status, ip);
         return findUserView(userId);
     }
@@ -150,7 +150,7 @@ public class AdminUserService {
         if (accounts.updatePassword(userId, passwordEncoder.encode(password), true) != 1) {
             throw new ResourceNotFoundException("Usuario no encontrado.");
         }
-        audit.record(actor, null, "USUARIO_CLAVE_RESTABLECIDA", USER_ENTITY, Long.toString(userId),
+        audit.writeEvent(actor, null, "USUARIO_CLAVE_RESTABLECIDA", USER_ENTITY, Long.toString(userId),
                 "Contraseña restablecida con cambio obligatorio", ip);
         return new AdminUserDTO.ResetPasswordResult(account.username(), temporary);
     }
@@ -176,7 +176,7 @@ public class AdminUserService {
             throw new BusinessException("Ya existe un rol con ese nombre.");
         }
         long id = repository.createRole(name, description == null || description.isBlank() ? null : description);
-        audit.record(actor, null, "ROL_CREADO", "ROL", Long.toString(id), "Rol " + name + " creado", ip);
+        audit.writeEvent(actor, null, "ROL_CREADO", "ROL", Long.toString(id), "Rol " + name + " creado", ip);
         return listRoles().stream().filter(role -> role.id() == id).findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException(ROLE_NOT_FOUND));
     }
@@ -214,7 +214,7 @@ public class AdminUserService {
             }
             throw new ResourceNotFoundException(ROLE_NOT_FOUND);
         }
-        audit.record(actor, null, "ROL_ELIMINADO", "ROL", Long.toString(roleId),
+        audit.writeEvent(actor, null, "ROL_ELIMINADO", "ROL", Long.toString(roleId),
                 "Rol " + role.name() + " eliminado", ip);
     }
 
@@ -245,7 +245,7 @@ public class AdminUserService {
             throw new BusinessException("El rol SUPERADMIN debe conservar el permiso ADMIN_PANEL.");
         }
         repository.replaceRolePermissions(roleId, List.copyOf(ids));
-        audit.record(actor, null, "ROL_PERMISOS_ACTUALIZADOS", "ROL", Long.toString(roleId),
+        audit.writeEvent(actor, null, "ROL_PERMISOS_ACTUALIZADOS", "ROL", Long.toString(roleId),
                 "Permisos asignados: " + ids, ip);
         return listRoles().stream().filter(role -> role.id() == roleId).findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException(ROLE_NOT_FOUND));

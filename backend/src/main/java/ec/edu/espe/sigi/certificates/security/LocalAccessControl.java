@@ -17,6 +17,8 @@ import java.util.List;
 public class LocalAccessControl implements AdministrativeCaseAccess, ExternalReviewAccess,
         AdministrativeFollowupAccess {
 
+    private static final String SESSION_REQUIRED = "Se requiere una sesión autenticada.";
+
     private final JdbcTemplate jdbc;
 
     public LocalAccessControl(JdbcTemplate jdbc) {
@@ -25,12 +27,12 @@ public class LocalAccessControl implements AdministrativeCaseAccess, ExternalRev
 
     public static LocalPrincipal current() {
         return SecurityUtils.localPrincipal()
-                .orElseThrow(() -> new AccessDeniedException("Se requiere una sesión autenticada."));
+                .orElseThrow(() -> new AccessDeniedException(SESSION_REQUIRED));
     }
 
     public long requirePermission(IdentityPermission permission) {
         var principal = SecurityUtils.localPrincipal()
-                .orElseThrow(() -> new AccessDeniedException("Se requiere una sesión autenticada."));
+                .orElseThrow(() -> new AccessDeniedException(SESSION_REQUIRED));
         if (!principal.hasPermission(permission.name())) {
             throw new AccessDeniedException("Permiso requerido: " + permission.name());
         }
@@ -39,7 +41,7 @@ public class LocalAccessControl implements AdministrativeCaseAccess, ExternalRev
 
     public long requirePermission(String permission) {
         var principal = SecurityUtils.localPrincipal()
-                .orElseThrow(() -> new AccessDeniedException("Se requiere una sesión autenticada."));
+                .orElseThrow(() -> new AccessDeniedException(SESSION_REQUIRED));
         if (!principal.hasPermission(permission)) {
             throw new AccessDeniedException("Permiso requerido: " + permission);
         }
@@ -49,7 +51,7 @@ public class LocalAccessControl implements AdministrativeCaseAccess, ExternalRev
     @Override
     public Scope readScope() {
         var principal = SecurityUtils.localPrincipal()
-                .orElseThrow(() -> new AccessDeniedException("Se requiere una sesión autenticada."));
+                .orElseThrow(() -> new AccessDeniedException(SESSION_REQUIRED));
         if (principal.hasPermission(VIEW_ALL)) {
             return new Scope(principal.personId(), true);
         }
