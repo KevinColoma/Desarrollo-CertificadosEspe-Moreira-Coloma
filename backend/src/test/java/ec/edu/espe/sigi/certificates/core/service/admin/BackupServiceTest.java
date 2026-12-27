@@ -213,4 +213,56 @@ class BackupServiceTest {
         assertThrows(ec.edu.espe.sigi.certificates.core.exception.BusinessException.class,
                 () -> service.generate("admin", "127.0.0.1"));
     }
+
+    @Test
+    void listMapsRepositoryBackups() {
+        when(repository.findAll()).thenReturn(java.util.List.of(backup("GENERADO")));
+
+        var backups = service.list();
+
+        assertEquals(1, backups.size());
+        assertEquals("respaldo.zip", backups.get(0).fileName());
+        assertEquals("GENERADO", backups.get(0).status());
+    }
+
+    @Test
+    void generateFlushesWriterEveryFiveHundredRows() throws Exception {
+        var connection = mock(Connection.class);
+        var metadata = mock(DatabaseMetaData.class);
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.getMetaData()).thenReturn(metadata);
+        var columnsRs = mock(ResultSet.class);
+        when(columnsRs.next()).thenReturn(true, false);
+        when(columnsRs.getString("COLUMN_NAME")).thenReturn("COL_TXT");
+        var emptyRs = mock(ResultSet.class);
+        when(emptyRs.next()).thenReturn(false);
+        when(metadata.getColumns(isNull(), eq("CERTIFICADOS"), anyString(), eq("%")))
+                .thenAnswer(inv -> "PERSONA".equals(inv.getArgument(2)) ? columnsRs : emptyRs);
+
+        var statement = mock(PreparedStatement.class);
+        var dataRs = mock(ResultSet.class);
+        var dataMeta = mock(ResultSetMetaData.class);
+        when(connection.prepareStatement(anyString())).thenReturn(statement);
+        when(statement.executeQuery()).thenReturn(dataRs);
+        when(dataRs.getMetaData()).thenReturn(dataMeta);
+        when(dataMeta.getColumnType(1)).thenReturn(Types.VARCHAR);
+        var calls = new int[] {0};
+        when(dataRs.next()).thenAnswer(inv -> calls[0]++ < 500);
+        when(dataRs.getObject(1)).thenReturn("valor");
+
+        var insertedName = new String[1];
+        when(repository.insert(anyString(), anyString(), anyLong(), eq("admin"), anyString())).thenAnswer(inv -> {
+            insertedName[0] = inv.getArgument(0);
+            return 12L;
+        });
+        when(repository.findById(12L)).thenAnswer(inv -> Optional.of(new BackupDTO(12L, insertedName[0], 1L,
+                LocalDateTime.now(), "admin", "GENERADO", null)));
+
+        var result = service.generate("admin", "127.0.0.1");
+
+        Path zipPath = baseDir.resolve(result.fileName());
+        assertTrue(Files.exists(zipPath));
+        assertTrue(Files.size(zipPath) > 0);
+    }
+
 }

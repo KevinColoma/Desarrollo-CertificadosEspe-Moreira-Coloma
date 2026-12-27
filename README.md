@@ -1,4 +1,4 @@
-# SIGI Certificados - Local Module (Oracle + Angular)
+�# SIGI Certificados - Local Module (Oracle + Angular)
 
 Clean local project for the **certificados** module of SIGI. It keeps the visual shell
 of the host while keeping the business module decoupled so it can be merged into SIGI
@@ -59,10 +59,10 @@ On startup:
 No password is stored in the repository. Initial passwords come from the local
 environment (`backend/.env`, not versioned):
 
-- `APP_LOCAL_BOOTSTRAP_ADMIN_PASSWORD` — required to create the initial `admin` account
+- `APP_LOCAL_BOOTSTRAP_ADMIN_PASSWORD` � required to create the initial `admin` account
   (`SUPERADMIN`) if it does not exist. It must satisfy the password policy (8+ chars,
   at least one letter and one digit, without spaces, not containing the username).
-- `APP_LOCAL_SEED_DEMO_USERS=true` — optional, default `false`; when enabled it also
+- `APP_LOCAL_SEED_DEMO_USERS=true` � optional, default `false`; when enabled it also
   requires `APP_LOCAL_DEMO_PASSWORD`.
 
 | Username | Role | Seeded | Notes |
@@ -93,13 +93,13 @@ in `backend/.env`. To remove it entirely, delete `LocalQuickAccessController`, i
 
 ### Authentication API (local)
 
-- `GET /api/v1.0/auth/csrf` — returns `{headerName, token}` (session cookie required).
-- `POST /api/v1.0/auth/login` — body `{username, password}`, header `X-XSRF-TOKEN`;
+- `GET /api/v1.0/auth/csrf` � returns `{headerName, token}` (session cookie required).
+- `POST /api/v1.0/auth/login` � body `{username, password}`, header `X-XSRF-TOKEN`;
   rotates the session cookie on success (204).
-- `POST /api/v1.0/auth/password` — body `{currentPassword, newPassword}`; mandatory for
+- `POST /api/v1.0/auth/password` � body `{currentPassword, newPassword}`; mandatory for
   the initial `admin` account and enforces the password policy.
-- `DELETE /api/v1.0/auth/session` — logout (204).
-- `GET /api/v1.0/private/me` — returns `username`, `displayName`, `email`, `roles`,
+- `DELETE /api/v1.0/auth/session` � logout (204).
+- `GET /api/v1.0/private/me` � returns `username`, `displayName`, `email`, `roles`,
   `permissions` and `mustChangePassword`.
 
 Session: cookie `SIGI_SESSION` (`HttpOnly`, `SameSite=Strict`), CSRF header
@@ -194,7 +194,7 @@ parameters, notifications, audit and backups.
 ```bash
 # backend
 cd backend
-./gradlew test          # unit tests (83) + JaCoCo report
+./gradlew test          # unit tests (90) + JaCoCo report
 ./gradlew spotbugsMain  # SpotBugs high-confidence analysis
 ./gradlew build
 
@@ -203,7 +203,7 @@ cd frontend
 npm run build           # local configuration
 npm run build -- --configuration production
 npm run lint                                            # Angular ESLint
-npx ng test --watch=false --browsers=ChromeHeadlessCI   # 276 specs
+npx ng test --watch=false --browsers=ChromeHeadlessCI   # 278 specs
 ```
 
 ## Database

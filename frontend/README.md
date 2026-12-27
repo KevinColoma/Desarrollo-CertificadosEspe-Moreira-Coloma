@@ -1,4 +1,4 @@
-# SIGI Certificados - Frontend
+﻿# SIGI Certificados - Frontend
 
 Angular 17 host and `modules/certificados` feature module.
 
@@ -13,7 +13,7 @@ npm start                                                    # local profile, pr
 npm run build                                                # local configuration
 npm run build -- --configuration production                  # production/WSO2 environment
 npm run lint                                                 # Angular ESLint
-npx ng test --watch=false --browsers=ChromeHeadlessCI        # unit tests (276 specs)
+npx ng test --watch=false --browsers=ChromeHeadlessCI        # unit tests (278 specs)
 ```
 
 The development server uses `proxy.conf.json` to forward `/api/v1.0` to

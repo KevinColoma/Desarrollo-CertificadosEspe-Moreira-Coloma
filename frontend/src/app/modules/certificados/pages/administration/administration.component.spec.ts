@@ -332,4 +332,35 @@ describe('AdministrationComponent', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:respaldo');
   });
 
+
+  it('shows error feedback when loaders fail or errors are not HttpErrorResponse', () => {
+    const component = fixture.componentInstance;
+    service.roles.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'Fallo roles' } })));
+    component.loadRoles();
+    expect(component.feedbackError).toBe('Fallo roles');
+
+    service.overview.and.returnValue(throwError(() => new Error('sin detalle')));
+    component.loadOverview();
+    expect(component.feedbackError).toContain('No se pudo completar');
+    component.clearFeedback();
+    expect(component.feedbackError).toBe('');
+  });
+
+  it('handles permission toggle removal and role label fallback helpers', () => {
+    const component = fixture.componentInstance;
+    component.roleEditForm.controls.permissionIds.setValue([17]);
+    component.togglePermission(17, false);
+    expect(component.roleEditForm.controls.permissionIds.value).toEqual([]);
+    component.togglePermission(17, true);
+    component.togglePermission(17, true);
+    expect(component.roleEditForm.controls.permissionIds.value).toEqual([17]);
+    expect(component.roleLabel('SOPORTE')).toBe('SOPORTE');
+    service.signerPersons.and.returnValue(of([]));
+    component.searchSignerPersons();
+    expect(component.signerPersons).toEqual([]);
+    component.selectedCatalog = null;
+    component.selectCatalog('INEXISTENTE');
+    expect(component.selectedCatalog).toBeNull();
+  });
+
 });

@@ -137,4 +137,15 @@ class ParameterServiceTest {
         assertThrows(BusinessException.class, () -> service.update(key, high, "admin", "ip"));
         assertThrows(BusinessException.class, () -> service.update(key, invalid, "admin", "ip"));
     }
+
+    @Test
+    void updateDomainRejectsNonNumericValuesForTextBoxParameters() {
+        when(repository.find("CERTIFICADO_MAX_GRUPAL")).thenReturn(
+                Optional.of(parameter("CERTIFICADO_MAX_GRUPAL", "TEXTO", "50")));
+        assertThrows(BusinessException.class,
+                () -> service.update("CERTIFICADO_MAX_GRUPAL", "no-numero", "admin", "ip"));
+        assertThrows(BusinessException.class,
+                () -> service.update("CERTIFICADO_MAX_GRUPAL", "0", "admin", "ip"));
+    }
+
 }

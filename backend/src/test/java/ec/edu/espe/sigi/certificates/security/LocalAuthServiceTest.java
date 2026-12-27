@@ -166,4 +166,51 @@ class LocalAuthServiceTest {
         assertThrows(BusinessException.class, () -> service.validateNewPassword("Clave 2026", "carlos.andrade"));
         assertDoesNotThrow(() -> service.validateNewPassword("Gestion2026*", "carlos.andrade"));
     }
+
+    @Test
+    void rejectsBlankCredentialsAndUnknownUser() {
+        assertThrows(AuthFailureException.class, () -> service.authenticate(null, "x", "127.0.0.1"));
+        assertThrows(AuthFailureException.class, () -> service.authenticate("carlos.andrade", " ", "127.0.0.1"));
+        when(accounts.findByUsername("nadie")).thenReturn(Optional.empty());
+        var failure = assertThrows(AuthFailureException.class,
+                () -> service.authenticate("nadie", "x", "127.0.0.1"));
+        assertEquals(HttpStatus.UNAUTHORIZED, failure.status());
+        verify(audit).record("nadie", null, "LOGIN_FALLIDO", "USUARIO", null, "Usuario inexistente", "127.0.0.1");
+    }
+
+    @Test
+    void findPrincipalFiltersBlankInactiveAndLockedAccounts() {
+        assertTrue(service.findPrincipal(null).isEmpty());
+        assertTrue(service.findPrincipal("  ").isEmpty());
+        when(accounts.findByUsername("carlos.andrade")).thenReturn(
+                Optional.of(account("Demo123*", UserAccount.STATUS_ACTIVE, 0, null)));
+        assertTrue(service.findPrincipal(" Carlos.Andrade ").isPresent());
+        when(accounts.findByUsername("carlos.andrade")).thenReturn(
+                Optional.of(account("Demo123*", UserAccount.STATUS_INACTIVE, 0, null)));
+        assertTrue(service.findPrincipal("carlos.andrade").isEmpty());
+        when(accounts.findByUsername("carlos.andrade")).thenReturn(Optional.of(account("Demo123*",
+                UserAccount.STATUS_ACTIVE, 3, LocalDateTime.ofInstant(NOW.plusSeconds(60), ZONE))));
+        assertTrue(service.findPrincipal("carlos.andrade").isEmpty());
+    }
+
+    @Test
+    void changePasswordRejectsUnknownInactiveLockedAndRepeatedPassword() {
+        when(accounts.findByUsername("nadie")).thenReturn(Optional.empty());
+        assertThrows(AuthFailureException.class,
+                () -> service.changePassword("nadie", "x", "Nueva2026*", "127.0.0.1"));
+        when(accounts.findByUsername("carlos.andrade")).thenReturn(
+                Optional.of(account("Demo123*", UserAccount.STATUS_INACTIVE, 0, null)));
+        assertThrows(AuthFailureException.class,
+                () -> service.changePassword("carlos.andrade", "Demo123*", "Nueva2026*", "127.0.0.1"));
+        when(accounts.findByUsername("carlos.andrade")).thenReturn(Optional.of(account("Demo123*",
+                UserAccount.STATUS_ACTIVE, 3, LocalDateTime.ofInstant(NOW.plusSeconds(60), ZONE))));
+        assertThrows(AuthFailureException.class,
+                () -> service.changePassword("carlos.andrade", "Demo123*", "Nueva2026*", "127.0.0.1"));
+        stubLimits();
+        when(accounts.findByUsername("carlos.andrade")).thenReturn(
+                Optional.of(account("Demo123*", UserAccount.STATUS_ACTIVE, 0, null)));
+        assertThrows(BusinessException.class,
+                () -> service.changePassword("carlos.andrade", "Demo123*", "Demo123*", "127.0.0.1"));
+    }
+
 }

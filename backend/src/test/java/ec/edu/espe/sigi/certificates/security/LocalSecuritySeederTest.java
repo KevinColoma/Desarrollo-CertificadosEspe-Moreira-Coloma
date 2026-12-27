@@ -120,4 +120,17 @@ class LocalSecuritySeederTest {
 
         assertThrows(IllegalStateException.class, () -> seeder.run(null));
     }
+
+    @Test
+    void ensureAccountSkipsExistingUsernameWithoutCreatingDuplicates() {
+        when(signers.findActive()).thenReturn(Optional.empty());
+        when(accounts.usernameExists("admin", null)).thenReturn(false, true);
+        var seeder = new LocalSecuritySeeder(signers, accounts, jdbc, passwordEncoder, authService,
+                false, "Admin123*", null);
+
+        seeder.run(null);
+
+        verify(accounts, never()).create(any());
+    }
+
 }
