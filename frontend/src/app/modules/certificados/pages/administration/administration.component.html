@@ -232,10 +232,21 @@
             <span>Exigir cambio de contraseña en el primer acceso</span>
           </div>
           <span class="field-label">Roles iniciales</span>
-          <p-multiSelect formControlName="roleIds" inputId="adminRoles" ariaLabel="Roles iniciales"
-                         [options]="roles" optionLabel="label" optionValue="id" appendTo="body"
-                         [overlayOptions]="multiSelectOverlayOptions"
-                         placeholder="Selecciona roles" display="chip" styleClass="w-full"></p-multiSelect>
+          <fieldset class="role-checklist">
+            <legend>Selecciona los roles iniciales</legend>
+            <div class="role-checklist-options">
+              @for (role of roles; track role.id) {
+                <label class="admin-check role-option" [attr.for]="'newUserRole-' + role.id">
+                  <p-checkbox [binary]="true" [inputId]="'newUserRole-' + role.id"
+                    [ngModel]="isNewUserRoleSelected(role.id)"
+                    (ngModelChange)="toggleNewUserRole(role.id, $event)"
+                    [ngModelOptions]="{ standalone: true }" [ariaLabel]="role.label || role.name"></p-checkbox>
+                  <span>{{ role.label || role.name }}</span>
+                </label>
+              }
+            </div>
+            <p class="admin-hint">{{ selectedNewUserRoleCount() }} rol(es) seleccionado(s)</p>
+          </fieldset>
           <p class="admin-hint">La cuenta deberá cambiar la contraseña en el primer acceso.</p>
         </form>
         <ng-template pTemplate="footer">
@@ -811,9 +822,21 @@
   <p-dialog header="Roles del usuario" closeAriaLabel="Cerrar roles del usuario" [(visible)]="rolesDialogVisible" [modal]="true" [draggable]="false" [resizable]="false" (onHide)="restoreDialogFocus()" [style]="{ width: 'min(32rem, 95vw)' }">
     <form *ngIf="selectedUser" [formGroup]="userRolesForm" class="admin-form">
       <p><strong>{{ selectedUser.personName }}</strong> ({{ selectedUser.username }})</p>
-      <p-multiSelect formControlName="roleIds" [options]="roles" optionLabel="label" optionValue="id"
-                     appendTo="body" [overlayOptions]="multiSelectOverlayOptions"
-                     display="chip" styleClass="w-full"></p-multiSelect>
+      <fieldset class="role-checklist">
+        <legend>Roles del usuario</legend>
+        <div class="role-checklist-options">
+          @for (role of roles; track role.id) {
+            <label class="admin-check role-option" [attr.for]="'userRole-' + role.id">
+              <p-checkbox [binary]="true" [inputId]="'userRole-' + role.id"
+                [ngModel]="isUserRoleSelected(role.id)"
+                (ngModelChange)="toggleUserRole(role.id, $event)"
+                [ngModelOptions]="{ standalone: true }" [ariaLabel]="role.label || role.name"></p-checkbox>
+              <span>{{ role.label || role.name }}</span>
+            </label>
+          }
+        </div>
+        <p class="admin-hint">{{ selectedUserRoleCount() }} rol(es) seleccionado(s)</p>
+      </fieldset>
       <div class="admin-inline">
         <p-button label="Guardar" icon="pi pi-save" (onClick)="saveUserRoles()"></p-button>
         <p-button label="Cancelar" severity="secondary" (onClick)="rolesDialogVisible = false"></p-button>

@@ -629,6 +629,22 @@ describe('AdministrationComponent', () => {
     expect(component.roleFilterOptions.length).toBe(2);
   });
 
+  it('toggles inline role selections for new and existing users', () => {
+    const component = fixture.componentInstance;
+    component.userForm.controls.roleIds.setValue([]);
+    component.toggleNewUserRole(3, true);
+    component.toggleNewUserRole(3, true);
+    expect(component.isNewUserRoleSelected(3)).toBeTrue();
+    expect(component.selectedNewUserRoleCount()).toBe(1);
+    component.toggleNewUserRole(3, false);
+    expect(component.isNewUserRoleSelected(3)).toBeFalse();
+    component.userRolesForm.controls.roleIds.setValue([6]);
+    expect(component.isUserRoleSelected(6)).toBeTrue();
+    expect(component.selectedUserRoleCount()).toBe(1);
+    component.toggleUserRole(6, false);
+    expect(component.selectedUserRoleCount()).toBe(0);
+  });
+
   it('reloads parameters after a partial save failure', () => {
     const component = fixture.componentInstance;
     const parameter = component.parameters[0];

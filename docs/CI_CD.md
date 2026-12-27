@@ -34,7 +34,7 @@ Los pipelines de calidad y seguridad se ejecutan en `push` y `pull_request` haci
   2. **Backend tests (Java 17)**: `./gradlew --no-daemon test jacocoTestReport` (176 tests
      unitarios, sin base de datos) y subida de `jacocoTestReport.xml` (7 días).
   3. **Frontend tests and build (Angular 17, Node 22)**: `npm ci`, Karma con
-     `ChromeHeadlessCI --code-coverage` (270 specs), build `--configuration production`,
+     `ChromeHeadlessCI --code-coverage` (271 specs), build `--configuration production`,
      artefactos de cobertura (`lcov.info`, `cobertura-coverage.xml`) y `dist` (7 días).
   4. **Static analysis and lint**: SpotBugs (backend) + `tsc --noEmit` (app y specs) +
      Angular ESLint (`npm run lint`). No se ejecuta `prettier --check` porque el código

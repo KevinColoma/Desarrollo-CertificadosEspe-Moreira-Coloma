@@ -62,7 +62,6 @@ export class AdministrationComponent implements OnInit {
     { label: 'Activado', value: 'true' },
     { label: 'Desactivado', value: 'false' },
   ];
-  readonly multiSelectOverlayOptions = { autoZIndex: true, baseZIndex: 12000 };
   readonly userStatusOptions = [
     { label: 'Todos los estados', value: 'TODOS' },
     { label: 'Activo', value: 'ACTIVO' },
@@ -481,6 +480,36 @@ export class AdministrationComponent implements OnInit {
       },
       error: error => { this.userSaving = false; this.fail(error); },
     });
+  }
+
+  isNewUserRoleSelected(roleId: number): boolean {
+    return (this.userForm.controls.roleIds.value ?? []).includes(roleId);
+  }
+
+  toggleNewUserRole(roleId: number, checked: boolean): void {
+    const current = this.userForm.controls.roleIds.value ?? [];
+    this.userForm.controls.roleIds.setValue(checked
+      ? [...new Set([...current, roleId])]
+      : current.filter(id => id !== roleId));
+  }
+
+  selectedNewUserRoleCount(): number {
+    return (this.userForm.controls.roleIds.value ?? []).length;
+  }
+
+  isUserRoleSelected(roleId: number): boolean {
+    return (this.userRolesForm.controls.roleIds.value ?? []).includes(roleId);
+  }
+
+  toggleUserRole(roleId: number, checked: boolean): void {
+    const current = this.userRolesForm.controls.roleIds.value ?? [];
+    this.userRolesForm.controls.roleIds.setValue(checked
+      ? [...new Set([...current, roleId])]
+      : current.filter(id => id !== roleId));
+  }
+
+  selectedUserRoleCount(): number {
+    return (this.userRolesForm.controls.roleIds.value ?? []).length;
   }
 
   openRolesDialog(user: AdminUser, event?: Event): void {

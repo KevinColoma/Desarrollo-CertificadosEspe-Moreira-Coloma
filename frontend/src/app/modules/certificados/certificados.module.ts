@@ -12,7 +12,6 @@ import { DropdownModule } from 'primeng/dropdown';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputTextareaModule } from 'primeng/inputtextarea';
 import { MessageModule } from 'primeng/message';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { PaginatorModule } from 'primeng/paginator';
 import { TabViewModule } from 'primeng/tabview';
 import { TableModule } from 'primeng/table';
@@ -66,7 +65,6 @@ import { NavigationStateDirective } from './components/module-navigation/navigat
     InputTextModule,
     InputTextareaModule,
     MessageModule,
-    MultiSelectModule,
     PaginatorModule,
     TabViewModule,
     TableModule,

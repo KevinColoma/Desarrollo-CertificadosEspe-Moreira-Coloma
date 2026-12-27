@@ -13,7 +13,7 @@ npm start                                                    # local profile, pr
 npm run build                                                # local configuration
 npm run build -- --configuration production                  # production/WSO2 environment
 npm run lint                                                 # Angular ESLint
-npx ng test --watch=false --browsers=ChromeHeadlessCI        # unit tests (270 specs)
+npx ng test --watch=false --browsers=ChromeHeadlessCI        # unit tests (271 specs)
 ```
 
 The development server uses `proxy.conf.json` to forward `/api/v1.0` to
@@ -91,8 +91,8 @@ The development server uses `proxy.conf.json` to forward `/api/v1.0` to
   (`GET /private/reception/applicants?q=...`), lets the user pick a candidate, filters
   and paginates the applicant participations and shows the registration result in a modal
   (`openResult`/close and actions) after the case is registered.
-- Administration role dialogs use body-appended multiselect overlays so scrolling the
-  options list does not close the selector.
+- Administration role dialogs use a scrollable inline role checklist inside the modal,
+  so the selector stays contained in the dialog and scrolling does not close it.
 
 ## Environments
 
