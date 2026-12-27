@@ -101,9 +101,8 @@
           <input pInputText [(ngModel)]="userQuery" [ngModelOptions]="{ standalone: true }"
                  (ngModelChange)="resetUsersPage()" placeholder="Buscar usuario, persona o cédula"
                  aria-label="Buscar usuarios" maxlength="100" />
-          <p-dropdown [options]="[{ label: 'Todos los estados', value: 'TODOS' }, { label: 'Activo', value: 'ACTIVO' },
-            { label: 'Inactivo', value: 'INACTIVO' }, { label: 'Bloqueado', value: 'BLOQUEADO' }]"
-            optionLabel="label" optionValue="value" [ngModel]="userStatusFilter"
+          <p-dropdown [options]="userStatusOptions" optionLabel="label" optionValue="value"
+            [ngModel]="userStatusFilter"
             (ngModelChange)="userStatusFilter = $event; resetUsersPage()"
             [ngModelOptions]="{ standalone: true }" ariaLabel="Estado del usuario" />
           <p-dropdown [options]="roleFilterOptions" optionLabel="label"
@@ -517,8 +516,7 @@
         <input pInputText [(ngModel)]="catalogItemQuery" [ngModelOptions]="{ standalone: true }"
                (ngModelChange)="resetCatalogPage()" placeholder="Buscar código o valor"
                aria-label="Buscar ítems del catálogo" maxlength="100" />
-        <p-dropdown [options]="[{ label: 'Todos los estados', value: null }, { label: 'Activo', value: 'ACTIVO' },
-          { label: 'Inactivo', value: 'INACTIVO' }]" optionLabel="label" optionValue="value"
+        <p-dropdown [options]="catalogStatusOptions" optionLabel="label" optionValue="value"
           [ngModel]="catalogItemStatus" (ngModelChange)="catalogItemStatus = $event; resetCatalogPage()"
           [ngModelOptions]="{ standalone: true }" ariaLabel="Estado del ítem" />
         <span class="admin-hint">{{ filteredCatalogItems.length }} de {{ selectedCatalog.items.length }} ítems</span>
@@ -561,7 +559,7 @@
           <input pInputText type="number" id="adminCatalogOrder" formControlName="order" min="0" class="w-full" />
           <span *ngIf="editingItemId !== null" class="field-label">Estado</span>
           <p-dropdown *ngIf="editingItemId !== null" ariaLabel="Estado" formControlName="status"
-                      [options]="['ACTIVO', 'INACTIVO']" styleClass="w-full"></p-dropdown>
+                      [options]="activeStatusOptions" styleClass="w-full"></p-dropdown>
         </form>
         <ng-template pTemplate="footer">
           <p-button label="Cancelar" severity="secondary" [disabled]="catalogSaving" (onClick)="cancelItemEdit()"></p-button>
@@ -655,8 +653,7 @@
         <input pInputText [(ngModel)]="notificationQuery" [ngModelOptions]="{ standalone: true }"
                (ngModelChange)="resetNoticesPage()" placeholder="Buscar solicitante, analista o identificador"
                aria-label="Buscar notificaciones" maxlength="100" />
-        <p-dropdown [options]="[{ label: 'Todas', value: 'TODOS' }, { label: 'Leídas', value: 'LEIDO' },
-          { label: 'Pendientes', value: 'PENDIENTE' }]" optionLabel="label" optionValue="value"
+        <p-dropdown [options]="notificationReadOptions" optionLabel="label" optionValue="value"
           [ngModel]="notificationReadFilter"
           (ngModelChange)="notificationReadFilter = $event; resetNoticesPage()"
           [ngModelOptions]="{ standalone: true }" ariaLabel="Estado de lectura" />
@@ -746,8 +743,7 @@
         <span class="admin-hint">Incluye las tablas del módulo en CSV dentro de un archivo ZIP local.</span>
       </div>
       <div class="admin-inline admin-filters">
-        <p-dropdown [options]="[{ label: 'Todos los estados', value: null }, { label: 'Generado', value: 'GENERADO' },
-          { label: 'Error', value: 'ERROR' }]" optionLabel="label" optionValue="value"
+        <p-dropdown [options]="backupStatusOptions" optionLabel="label" optionValue="value"
           [ngModel]="backupStatusFilter" (ngModelChange)="backupStatusFilter = $event; resetBackupsPage()"
           [ngModelOptions]="{ standalone: true }" ariaLabel="Estado del respaldo" />
         <span class="admin-hint">{{ filteredBackups.length }} de {{ backups.length }} respaldos</span>

@@ -44,6 +44,9 @@ export class AdministrativeCasesComponent {
     { label: 'En revisión', value: 'EN_REVISION' as string | null },
     { label: 'Cerrado', value: 'CERRADO' as string | null },
   ];
+  analystFilterOptions: { personId: number | null; name: string }[] = [
+    { personId: null, name: 'Todos los analistas' },
+  ];
   readonly filterForm = new FormGroup({
     query: new FormControl<string>('', { nonNullable: true }),
     state: new FormControl<string | null>(null),
@@ -91,10 +94,6 @@ export class AdministrativeCasesComponent {
     return !!value.query.trim() || !!value.state || value.analystId !== null || !!value.from || !!value.to;
   }
 
-  get analystFilterOptions(): { personId: number | null; name: string }[] {
-    return [{ personId: null, name: 'Todos los analistas' }, ...this.analysts];
-  }
-
   caseFilters(): AdministrativeCaseFilters {
     const value = this.filterForm.getRawValue();
     return {
@@ -135,6 +134,7 @@ export class AdministrativeCasesComponent {
     }).pipe(takeUntil(this.cancelled)).subscribe({
       next: result => {
         this.cases = result.cases; this.analysts = result.analysts;
+        this.analystFilterOptions = [{ personId: null, name: 'Todos los analistas' }, ...result.analysts];
         this.busy = false; this.analyst.reset(null); this.updateSelector();
         if (this.caseId && !this.detailLoading) {
           if (this.detail) {
@@ -290,6 +290,7 @@ export class AdministrativeCasesComponent {
     this.detailLoading = false;
     this.busy = false; this.pending = undefined; this.detail = undefined; this.cases = undefined;
     this.analysts = []; this.message = ''; this.analyst.reset(null); this.analyst.disable({ emitEvent: false });
+    this.analystFilterOptions = [{ personId: null, name: 'Todos los analistas' }];
     this.caseId = undefined; this.detailTrigger = undefined; this.page = 0; this.size = 20;
     this.filterForm.reset({ query: '', state: null, analystId: null, from: '', to: '' }, { emitEvent: false });
   }

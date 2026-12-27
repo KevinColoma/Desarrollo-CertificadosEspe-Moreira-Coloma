@@ -62,6 +62,29 @@ export class AdministrationComponent implements OnInit {
     { label: 'Activado', value: 'true' },
     { label: 'Desactivado', value: 'false' },
   ];
+  readonly userStatusOptions = [
+    { label: 'Todos los estados', value: 'TODOS' },
+    { label: 'Activo', value: 'ACTIVO' },
+    { label: 'Inactivo', value: 'INACTIVO' },
+    { label: 'Bloqueado', value: 'BLOQUEADO' },
+  ];
+  readonly catalogStatusOptions = [
+    { label: 'Todos los estados', value: null as string | null },
+    { label: 'Activo', value: 'ACTIVO' as string | null },
+    { label: 'Inactivo', value: 'INACTIVO' as string | null },
+  ];
+  readonly activeStatusOptions = ['ACTIVO', 'INACTIVO'];
+  readonly notificationReadOptions = [
+    { label: 'Todas', value: 'TODOS' },
+    { label: 'Leídas', value: 'LEIDO' },
+    { label: 'Pendientes', value: 'PENDIENTE' },
+  ];
+  readonly backupStatusOptions = [
+    { label: 'Todos los estados', value: null as string | null },
+    { label: 'Generado', value: 'GENERADO' as string | null },
+    { label: 'Error', value: 'ERROR' as string | null },
+  ];
+  roleFilterOptions: { label: string; id: number | null }[] = [{ label: 'Todos los roles', id: null }];
 
   users: AdminUser[] = [];
   roles: AdminRole[] = [];
@@ -317,6 +340,8 @@ export class AdministrationComponent implements OnInit {
     this.service.roles().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: roles => {
         this.roles = roles.map(role => ({ ...role, label: roleLabel(role.name) }));
+        this.roleFilterOptions = [{ label: 'Todos los roles', id: null },
+          ...this.roles.map(role => ({ label: role.label || role.name, id: role.id }))];
         this.loading.roles = false;
         if (this.roleToDelete) {
           const refreshed = this.roles.find(role => role.id === this.roleToDelete?.id);
@@ -1245,12 +1270,6 @@ export class AdministrationComponent implements OnInit {
     this.userPage = (event.page ?? 0) + 1;
   }
   resetUsersPage(): void { this.userPage = 1; }
-
-  get roleFilterOptions(): { label: string; id: number | null }[] {
-    return [{ label: 'Todos los roles', id: null }, ...this.roles.map(role => ({
-      label: role.label || role.name, id: role.id,
-    }))];
-  }
 
   get filteredRoles(): AdminRole[] {
     const query = this.roleQuery.trim().toLowerCase();

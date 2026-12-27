@@ -121,21 +121,21 @@ public final class JdbcDirectorDemoRepository implements DirectorDemoRepository 
         }
         List<Object> yearArgs = new ArrayList<>();
         String departmentJoin = departmentActivityFilter(department, yearArgs);
-        var years = jdbc.query("""
-                SELECT TO_NUMBER(TO_CHAR(pu.fecha_publicacion, 'YYYY')), COUNT(*)
-                FROM CERTIFICADOS.PUBLICACION pu
-                JOIN CERTIFICADOS.ACTIVIDAD_CERTIFICABLE a ON a.id_actividad = pu.id_actividad
-                WHERE pu.fecha_publicacion IS NOT NULL""" + departmentJoin + """
-                GROUP BY TO_NUMBER(TO_CHAR(pu.fecha_publicacion, 'YYYY')) ORDER BY 1
-                """, (rs, row) -> new PublicationYear(rs.getInt(1), rs.getLong(2)), yearArgs.toArray());
+        String yearsSql = "SELECT TO_NUMBER(TO_CHAR(pu.fecha_publicacion, 'YYYY')), COUNT(*)"
+                + " FROM CERTIFICADOS.PUBLICACION pu"
+                + " JOIN CERTIFICADOS.ACTIVIDAD_CERTIFICABLE a ON a.id_actividad = pu.id_actividad"
+                + " WHERE pu.fecha_publicacion IS NOT NULL" + departmentJoin
+                + " GROUP BY TO_NUMBER(TO_CHAR(pu.fecha_publicacion, 'YYYY')) ORDER BY 1";
+        var years = jdbc.query(yearsSql,
+                (rs, row) -> new PublicationYear(rs.getInt(1), rs.getLong(2)), yearArgs.toArray());
         List<Object> projectYearArgs = new ArrayList<>();
         String projectDepartmentFilter = projectDepartmentFilter(department, projectYearArgs);
-        var projectsByYear = jdbc.query("""
-                SELECT TO_NUMBER(TO_CHAR(p.fecha_inicio, 'YYYY')), COUNT(*)
-                FROM CERTIFICADOS.PROYECTO_INVESTIGACION p
-                WHERE p.fecha_inicio IS NOT NULL""" + projectDepartmentFilter + """
-                GROUP BY TO_NUMBER(TO_CHAR(p.fecha_inicio, 'YYYY')) ORDER BY 1
-                """, (rs, row) -> new YearCount(rs.getInt(1), rs.getLong(2)), projectYearArgs.toArray());
+        String projectsByYearSql = "SELECT TO_NUMBER(TO_CHAR(p.fecha_inicio, 'YYYY')), COUNT(*)"
+                + " FROM CERTIFICADOS.PROYECTO_INVESTIGACION p"
+                + " WHERE p.fecha_inicio IS NOT NULL" + projectDepartmentFilter
+                + " GROUP BY TO_NUMBER(TO_CHAR(p.fecha_inicio, 'YYYY')) ORDER BY 1";
+        var projectsByYear = jdbc.query(projectsByYearSql,
+                (rs, row) -> new YearCount(rs.getInt(1), rs.getLong(2)), projectYearArgs.toArray());
         List<Object> quartileArgs = new ArrayList<>();
         StringBuilder quartileSql = new StringBuilder("""
                 SELECT COALESCE(UPPER(TRIM(pu.cuartil)), 'NO REGISTRADO'), COUNT(*)

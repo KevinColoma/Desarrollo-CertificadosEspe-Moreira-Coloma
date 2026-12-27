@@ -173,7 +173,7 @@
           </tbody>
         </table></div>
         <p-paginator [first]="(productionPage - 1) * productionPageSize" [rows]="productionPageSize"
-          [totalRecords]="productionRows.length" [rowsPerPageOptions]="[5, 10, 20]"
+          [totalRecords]="productionRows.length" [rowsPerPageOptions]="compactPageSizes"
           [showCurrentPageReport]="true" currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} departamentos"
           (onPageChange)="onProductionPage($event)" />
       </section>
@@ -191,7 +191,7 @@
               }</tbody>
             </table></div>
             <p-paginator [first]="(yearTablePage - 1) * yearTablePageSize" [rows]="yearTablePageSize"
-              [totalRecords]="publicationYearRows.length" [rowsPerPageOptions]="[5, 10, 20]"
+              [totalRecords]="publicationYearRows.length" [rowsPerPageOptions]="compactPageSizes"
               [showCurrentPageReport]="true" currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} años"
               (onPageChange)="onYearTablePage($event)" />
           </div>
@@ -242,7 +242,7 @@
           <td><button pButton label="Revisar y firmar" icon="pi pi-check" [disabled]="busy || visible || closing || retrying" (click)="open(item)"></button></td></tr>
       } @empty { <tr><td colspan="4">No hay certificados pendientes de firma para los filtros seleccionados.</td></tr> }</tbody></table></div>
     <p-paginator [first]="page * data.size" [rows]="data.size" [totalRecords]="data.totalElements"
-      [rowsPerPageOptions]="[10, 20, 50]" [showCurrentPageReport]="true"
+      [rowsPerPageOptions]="pageSizes" [showCurrentPageReport]="true"
       currentPageReportTemplate="Página {currentPage} de {totalPages} · {totalRecords} solicitud(es)"
       (onPageChange)="onSignaturePage($event)" />
   }

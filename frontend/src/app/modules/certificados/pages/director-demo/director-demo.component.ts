@@ -49,6 +49,12 @@ export class DirectorDemoComponent implements OnDestroy {
   dashboardFilterDepartment: string | null = null;
   dashboardYears: number[] = [];
   dashboardDepartments: string[] = [];
+  yearFilterOptions: { label: string; value: number | null }[] = [{ label: 'Todos los años', value: null }];
+  departmentFilterOptions: { label: string; value: string | null }[] = [
+    { label: 'Todos los departamentos', value: null },
+  ];
+  readonly compactPageSizes = [5, 10, 20];
+  readonly pageSizes = [10, 20, 50];
   productionPage = 1;
   productionPageSize = 5;
   yearTablePage = 1;
@@ -67,7 +73,10 @@ export class DirectorDemoComponent implements OnDestroy {
       this.message = ''; this.dialogMessage = ''; this.page = 0; this.detailLoading = false; this.previewLoading = false;
       this.signatureQuery = ''; this.signatureFrom = ''; this.signatureTo = '';
       this.signaturePageSize = 20; this.dashboardFilterYear = null; this.dashboardFilterDepartment = null;
-      this.dashboardYears = []; this.dashboardDepartments = []; this.productionPage = 1;
+      this.dashboardYears = []; this.dashboardDepartments = [];
+      this.yearFilterOptions = [{ label: 'Todos los años', value: null }];
+      this.departmentFilterOptions = [{ label: 'Todos los departamentos', value: null }];
+      this.productionPage = 1;
       this.productionPageSize = 5; this.yearTablePage = 1; this.yearTablePageSize = 5;
       this.revision = session?.revision; this.mode = data['mode'] ?? 'dashboard';
       this.allowed = enabled && auth.isLocalMode() && !!session?.permissions.includes(this.permission);
@@ -143,14 +152,6 @@ export class DirectorDemoComponent implements OnDestroy {
     this.page = 0;
     this.load();
   }
-  get yearFilterOptions() {
-    return [{ label: 'Todos los años', value: null as number | null },
-      ...this.dashboardYears.map(year => ({ label: String(year), value: year as number | null }))];
-  }
-  get departmentFilterOptions() {
-    return [{ label: 'Todos los departamentos', value: null as string | null },
-      ...this.dashboardDepartments.map(name => ({ label: name, value: name as string | null }))];
-  }
   private get dashboardBusy(): boolean {
     return this.busy || this.visible || this.closing || this.retrying;
   }
@@ -225,10 +226,14 @@ export class DirectorDemoComponent implements OnDestroy {
     (data.projectsByYear ?? []).forEach(item => years.add(item.year));
     if (this.dashboardFilterYear !== null) years.add(this.dashboardFilterYear);
     this.dashboardYears = [...years].sort((a, b) => b - a);
+    this.yearFilterOptions = [{ label: 'Todos los años', value: null },
+      ...this.dashboardYears.map(year => ({ label: String(year), value: year as number | null }))];
     const departments = new Set<string>((data.departments ?? []).map(item => item.department));
     (data.productionByDepartment ?? []).forEach(item => departments.add(item.department));
     if (this.dashboardFilterDepartment) departments.add(this.dashboardFilterDepartment);
     this.dashboardDepartments = [...departments].sort((a, b) => a.localeCompare(b));
+    this.departmentFilterOptions = [{ label: 'Todos los departamentos', value: null },
+      ...this.dashboardDepartments.map(name => ({ label: name, value: name as string | null }))];
   }
   private clampDashboardPages(): void {
     const maxProduction = Math.max(1, Math.ceil(this.productionRows.length / this.productionPageSize));
