@@ -2,13 +2,19 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from 'src/environments/environment';
 import { LocalSessionClient } from 'src/app/core/auth/local-session.client';
-import { ReceptionApplicant, ReceptionCreate, ReceptionDetail } from '../interfaces/reception.interface';
+import { ReceptionApplicant, ReceptionApplicantCandidate, ReceptionCreate, ReceptionDetail }
+  from '../interfaces/reception.interface';
 import { timeout } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class ReceptionService {
   private readonly url = `${environment.appApiUrl}/private/reception`;
   constructor(private readonly http: HttpClient, private readonly session: LocalSessionClient) {}
+  searchApplicants(query: string) {
+    return this.http.get<ReceptionApplicantCandidate[]>(`${this.url}/applicants`, {
+      params: { q: query }, withCredentials: true,
+    }).pipe(timeout(15000));
+  }
   applicant(identification: string) {
     return this.http.get<ReceptionApplicant>(`${this.url}/applicant`, {
       params: { identification }, withCredentials: true,

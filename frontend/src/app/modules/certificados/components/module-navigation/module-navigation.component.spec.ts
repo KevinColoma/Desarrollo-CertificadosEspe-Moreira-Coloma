@@ -52,7 +52,7 @@ describe('Navegación real del módulo Certificados', () => {
           expect(button).toBeNull();
           const text = harness.routeNativeElement!.textContent!;
           expect(text).not.toContain('Acceso no autorizado');
-          if (role === 'director') expect(text).not.toContain('Registrar caso externo');
+          if (role === 'director') expect(text).not.toContain('Analista');
           if (role === 'teacher') expect(text).toContain('Mis participaciones');
         } else {
           const nav = button!.parentElement!;

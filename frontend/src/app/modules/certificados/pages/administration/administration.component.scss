@@ -97,6 +97,32 @@
   font-size: 0.9rem;
 }
 
+.admin-grid-tight {
+  margin-top: 0;
+}
+
+.admin-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.admin-section-head h3 {
+  margin: 0;
+}
+
+.config-actions {
+  margin-bottom: 1rem;
+}
+
+.signer-p12-meta {
+  display: block;
+  color: var(--text-color-secondary);
+}
+
 .admin-kpis {
   display: flex;
   gap: 1rem;
@@ -232,6 +258,39 @@
   background: #f8d7da;
   color: #842029;
   font-size: 0.9rem;
+}
+
+.role-checklist {
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.35rem;
+  min-width: 0;
+}
+
+.role-checklist legend {
+  padding: 0 0.35rem;
+  font-size: 0.85rem;
+  color: var(--text-color-secondary);
+}
+
+.role-checklist-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 13rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.role-option {
+  padding: 0.3rem 0.15rem;
+  cursor: pointer;
+}
+
+.role-checklist .admin-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
 }
 
 .admin-pagination {

@@ -16,6 +16,8 @@ public final class ReceptionDTO {
                          @NotEmpty @Size(max = 20) List<@NotNull @Positive Long> participationIds) {}
     public record Participation(long participationId, String category, String title) {}
     public record Applicant(long personId, String identification, String name, List<Participation> participations) {}
+    public record ApplicantCandidate(long personId, String identification, String teacherId, String name,
+                                     String email, String department, long availableParticipations) {}
     public record Request(long requestId, long participationId, String state) {}
     public record Detail(long caseId, long personId, String applicantName, String sender, String subject,
                          String summary, LocalDateTime receivedAt, String state, List<Request> requests) {}

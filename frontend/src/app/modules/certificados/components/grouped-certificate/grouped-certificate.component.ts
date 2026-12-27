@@ -24,7 +24,7 @@ import { GroupedCertificateService } from '../../services/grouped-certificate.se
     @if (done()) { <p role="status">Certificado generado. Se ha iniciado la descarga de un único PDF.</p> }
     @if (error() && !modalOpen()) { <p role="alert">{{ error() }}</p> }
 
-    <p-dialog header="Vista previa del certificado" styleClass="certificate-dialog" [visible]="modalOpen()"
+    <p-dialog header="Vista previa del certificado" closeAriaLabel="Cerrar vista previa del certificado" styleClass="certificate-dialog" [visible]="modalOpen()"
       [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
       [closable]="!busy()" [closeOnEscape]="!busy()"
       [style]="{width:'54rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"

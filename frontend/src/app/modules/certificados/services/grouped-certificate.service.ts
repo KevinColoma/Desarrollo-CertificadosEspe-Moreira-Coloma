@@ -4,7 +4,7 @@
  */
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { EMPTY, defer, filter, takeUntil, timeout } from 'rxjs';
+import { EMPTY, Subject, defer, filter, takeUntil, tap, timeout } from 'rxjs';
 import { GENERATE_OWN_GROUPED_CERTIFICATE } from 'src/app/core/auth/auth.types';
 import { LocalSessionClient } from 'src/app/core/auth/local-session.client';
 import { AuthService } from 'src/app/core/service/auth.service';
@@ -12,6 +12,9 @@ import { environment } from 'src/environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class GroupedCertificateService {
+  private readonly generated = new Subject<void>();
+  readonly generated$ = this.generated.asObservable();
+
   constructor(private readonly http: HttpClient, private readonly mock: LocalSessionClient,
               private readonly auth: AuthService) {}
 
@@ -30,6 +33,7 @@ export class GroupedCertificateService {
         `${environment.appApiUrl}/private/me/grouped-certificates/${action}`,
         { participationIds: ids }, { ...options, responseType: 'blob', observe: 'response' },
       )) : EMPTY,
-    ).pipe(timeout(30_000), takeUntil(obsolete));
+    ).pipe(tap(() => { if (action === 'generate') this.generated.next(); }), timeout(30_000),
+      takeUntil(obsolete));
   }
 }

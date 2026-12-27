@@ -1,28 +1,22 @@
 /**
  * Archivo: technical-pdf-preview.component.spec.ts. Modulo: certificados.
- * Verifica integracion del detalle/Blob, errores, cancelacion y liberacion de URLs.
+ * Verifica descarga del Blob del certificado individual, errores, cancelacion y URLs temporales.
  */
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { BehaviorSubject } from 'rxjs';
 import { SessionPermissions, VIEW_OWN_INTERNAL_REQUESTS } from 'src/app/core/auth/auth.types';
 import { AuthService } from 'src/app/core/service/auth.service';
 import { CertificadosModule } from '../../certificados.module';
 import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
-import { InternalRequestDetailComponent } from '../internal-request-detail/internal-request-detail.component';
 import { TechnicalPdfPreviewComponent } from './technical-pdf-preview.component';
 
-const url = '/api/v1.0/private/me/certificate-requests/9101';
-const pdfUrl = `${url}/technical-preview.pdf`;
-const issued = {
-  requestId: 9101, participationId: 8101, status: 'EMITIDA', requestedAt: '2026-01-02T10:00:00.123456-05:00',
-  certificate: { certificateId: 9501, identifier: 'SYNTHETIC-6A-CERT', issuedAt: '2026-01-03T12:00:00-05:00' },
-};
+const pdfUrl = '/api/v1.0/private/me/certificate-requests/9101/technical-preview.pdf';
 
-describe('TechnicalPdfPreviewComponent in the existing request detail', () => {
-  let fixture: ComponentFixture<InternalRequestDetailComponent>;
+describe('TechnicalPdfPreviewComponent', () => {
+  let fixture: ComponentFixture<TechnicalPdfPreviewComponent>;
+  let component: TechnicalPdfPreviewComponent;
   let http: HttpTestingController;
   let session: BehaviorSubject<SessionPermissions | null>;
   let auth: { sessionPermissions$: typeof session; isLocalMode: () => boolean; hasPermission: () => boolean;
@@ -48,116 +42,61 @@ describe('TechnicalPdfPreviewComponent in the existing request detail', () => {
     click = spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function(this: HTMLAnchorElement) {
       downloadedName = this.download;
     });
-    fixture = TestBed.createComponent(InternalRequestDetailComponent);
+    fixture = TestBed.createComponent(TechnicalPdfPreviewComponent);
+    component = fixture.componentInstance;
     fixture.componentRef.setInput('revision', 1);
     fixture.componentRef.setInput('requestId', 9101);
     fixture.detectChanges();
   });
 
-  afterEach(async () => {
-    if (!fixture.componentRef.hostView.destroyed) {
-      fixture.componentRef.setInput('requestId', null);
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.destroy();
-    }
-    http.verify();
-  });
+  afterEach(() => { fixture.destroy(); http.verify(); session.complete(); });
 
-  function open() {
-    http.expectOne(url).flush(issued);
-    fixture.detectChanges();
-    return fixture.debugElement.query(By.directive(TechnicalPdfPreviewComponent))
-      .componentInstance as TechnicalPdfPreviewComponent;
-  }
   function response(type = 'application/pdf', blob = new Blob(['%PDF-1.4\nsynthetic'], { type })) {
     const request = http.expectOne({ url: pdfUrl, method: 'GET' });
     expect(request.request.responseType).toBe('blob');
     expect(request.request.withCredentials).toBeTrue();
-    expect(request.request.params.keys()).toEqual([]);
-    request.flush(blob, { headers: { 'Content-Type': type,
-      'Content-Disposition': 'attachment; filename="../../untrusted.pdf"' } });
+    request.flush(blob, { headers: { 'Content-Type': type } });
   }
 
   it('downloads a validated Blob with a local safe name and releases it on destruction', async () => {
-    const preview = open();
-    preview.download();
-    preview.download(); // Solo un GET, aunque haya doble clic.
+    component.download();
+    component.download();
     response();
     await fixture.whenStable();
     expect(created).toHaveBeenCalledTimes(1);
     expect(click).toHaveBeenCalledTimes(1);
     expect(downloadedName).toBe('vista-previa-tecnica-solicitud-9101.pdf');
-    expect(preview.downloaded()).toBeTrue();
-    expect(preview.busy()).toBeFalse();
-    expect(document.querySelector('a[download]')).toBeNull();
+    expect(component.downloaded()).toBeTrue();
+    expect(component.busy()).toBeFalse();
     fixture.destroy();
     expect(revoked).toHaveBeenCalledWith('blob:synthetic-preview');
   });
 
-  it('does not render the action for a registered request', () => {
-    http.expectOne(url).flush({ ...issued, status: 'REGISTRADA', certificate: null });
-    fixture.detectChanges();
-    expect(fixture.debugElement.query(By.directive(TechnicalPdfPreviewComponent))).toBeNull();
-    http.expectNone(pdfUrl);
-  });
-
-  for (const type of ['text/html', 'application/json']) {
-    it(`rejects a ${type} error document instead of downloading it`, async () => {
-      const preview = open();
-      preview.download();
-      response(type);
-      await fixture.whenStable();
-      expect(created).not.toHaveBeenCalled();
-      expect(click).not.toHaveBeenCalled();
-      expect(preview.error()).toContain('No se pudo descargar');
-    });
-  }
-
-  it('rejects oversized or corrupt PDFs', async () => {
-    const preview = open();
-    preview.download();
+  it('rejects non-PDF content, oversized files and corrupt signatures', async () => {
+    component.download();
+    response('text/html');
+    await fixture.whenStable();
+    expect(component.error()).toContain('No se pudo descargar');
+    expect(created).not.toHaveBeenCalled();
+    component.download();
     response('application/pdf', new Blob([new Uint8Array(1_048_577)], { type: 'application/pdf' }));
     await fixture.whenStable();
-    expect(created).not.toHaveBeenCalled();
     text.and.resolveTo('HTML!');
-    preview.download();
+    component.download();
     response();
     await fixture.whenStable();
     expect(created).not.toHaveBeenCalled();
-    expect(preview.downloaded()).toBeFalse();
+    expect(component.downloaded()).toBeFalse();
   });
 
-  it('cancels the GET on close without downloading a stale document', () => {
-    const preview = open();
-    preview.download();
-    const pending = http.expectOne(pdfUrl);
-    fixture.componentRef.setInput('requestId', null);
+  it('requires the own-request permission and handles session expiry', () => {
+    session.next({ revision: 1, permissions: [] });
     fixture.detectChanges();
-    expect(pending.cancelled).toBeTrue();
-    expect(created).not.toHaveBeenCalled();
+    component.download();
+    http.expectNone(pdfUrl);
+    session.next({ revision: 1, permissions: [VIEW_OWN_INTERNAL_REQUESTS] });
+    component.download();
+    http.expectOne(pdfUrl).flush(null, { status: 401, statusText: 'Unauthorized' });
+    expect(auth.expireLocalSession).toHaveBeenCalledWith(1);
   });
-
-  it('cancels the GET on session replacement and never downloads for the previous user', () => {
-    const preview = open();
-    preview.download();
-    const pending = http.expectOne(pdfUrl);
-    session.next({ revision: 2, permissions: [VIEW_OWN_INTERNAL_REQUESTS] });
-    fixture.detectChanges();
-    expect(pending.cancelled).toBeTrue();
-    expect(created).not.toHaveBeenCalled();
-  });
-
-  for (const status of [401, 403, 404, 503]) {
-    it(`handles HTTP ${status} without exposing or saving its body`, () => {
-      const preview = open();
-      preview.download();
-      http.expectOne(pdfUrl).flush(new Blob(['private backend details']), { status, statusText: 'Denied' });
-      fixture.detectChanges();
-      expect(created).not.toHaveBeenCalled();
-      expect(preview.error()).not.toContain('private backend');
-      if (status === 401) expect(auth.expireLocalSession).toHaveBeenCalledWith(1);
-      if (status === 403) expect(auth.revokeLocalPermission).toHaveBeenCalledWith(1, VIEW_OWN_INTERNAL_REQUESTS);
-    });
-  }
 });

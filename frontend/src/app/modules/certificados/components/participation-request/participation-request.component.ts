@@ -8,7 +8,7 @@ import { finalize } from 'rxjs';
 import { CREATE_OWN_INTERNAL_REQUEST, SessionPermissions } from 'src/app/core/auth/auth.types';
 import { AuthService } from 'src/app/core/service/auth.service';
 import { InternalRequestResponseDTO } from '../../interfaces/internal-request-api.interface';
-import { registrationError, REQUEST_STATUS_LABELS, requestQueryError } from '../../models/internal-request-display';
+import { registrationError, requestQueryError } from '../../models/internal-request-display';
 import { httpStatus } from '../../models/participation-error';
 import { InternalRequestService } from '../../services/internal-request.service';
 import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
@@ -22,7 +22,6 @@ export class ParticipationRequestComponent implements OnInit {
   @Input({ required: true }) participationId!: number;
   @Input({ required: true }) session!: SessionPermissions;
 
-  readonly labels = REQUEST_STATUS_LABELS;
   readonly request = signal<InternalRequestResponseDTO | null>(null);
   readonly loading = signal(false);
   readonly queryError = signal('');
@@ -85,11 +84,9 @@ export class ParticipationRequestComponent implements OnInit {
       next: ({ request, created }) => {
         this.request.set(request);
         if (!created) {
-          this.notice.set('La solicitud ya estaba registrada.');
-        } else if (request.status === 'EMITIDA') {
-          this.notice.set('Solicitud registrada. Certificado emitido.');
+          this.notice.set('El certificado ya estaba generado para esta participación.');
         } else {
-          this.notice.set('Solicitud registrada.');
+          this.notice.set('Certificado emitido correctamente.');
         }
       },
       error: (error: unknown) => {

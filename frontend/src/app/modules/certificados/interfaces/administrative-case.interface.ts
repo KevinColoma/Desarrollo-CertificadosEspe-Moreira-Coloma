@@ -35,3 +35,10 @@ export interface AdministrativeCasePage {
   page: number;
   size: number;
 }
+export interface AdministrativeCaseFilters {
+  query: string | null;
+  state: string | null;
+  analystId: number | null;
+  from: string | null;
+  to: string | null;
+}

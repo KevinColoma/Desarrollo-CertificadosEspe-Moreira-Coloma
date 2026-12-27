@@ -34,17 +34,18 @@ The migration requires:
    `RED_INVESTIGACION`, `PARTICIPACION`, `PARTICIPACION_FUNCION`,
    `CASO_ADMINISTRATIVO`, `SOLICITUD_CERTIFICADO`, `REVISION_ADMINISTRATIVA`,
    `DIRECTOR_FIRMANTE`, `CERTIFICADO`). Module-owned tables are added in the same schema
-   and naming style: `USUARIO`, `PERMISO`, `ROL_PERMISO`, `AUDITORIA`,
+   and naming style: `USUARIO`, `PERMISO`, `ROL_PERMISO`, `AUDITORIA`, `NOTIFICACION`,
    `NOTIFICACION_LECTURA`, `CONFIRMACION_FIRMA`, `ACLARACION_SOLICITUD`, `RECEPCION_CASO`,
    `CERTIFICADO_GRUPAL`, `CERTIFICADO_GRUPAL_ITEM`, `PROYECTO_DEPARTAMENTO`,
    `PLANTILLA_CERTIFICADO`, `PARAMETRO_SISTEMA`, `CATALOGO`, `CATALOGO_ITEM`, `RESPALDO`.
    Legacy `DEMO_*` tables and the `SIGI4C_OWNER` schema are not recreated.
 
 2. **Persistence and migrations.** Flyway manages the schema (`V1` schema, `V2` seed data,
-   `V3` certificate template seed). The application connects as the dedicated
-   `CERTIFICADOS` user described in `.env`, using Oracle Thin JDBC and the
-   `XEPDB1` service. Migrations are written with Oracle 19c-compatible SQL; local
-   Oracle XE 21c is used only as the developer runtime.
+   `V3` certificate template seed, `V4` signer electronic signature, `V5` personal
+   notifications and grouped-certificate signer reference). The application connects as
+   the dedicated `CERTIFICADOS` user described in `.env`, using Oracle Thin JDBC and the
+   `XEPDB1` service. Migrations are written with Oracle 19c-compatible SQL; local Oracle
+   XE 21c is used only as the developer runtime.
 
 3. **Local authentication and RBAC.** `USUARIO` stores a BCrypt hash linked to `PERSONA`
    (1:1). Roles come from `PERSONA_ROL`/`ROL`; effective permissions come from
@@ -64,14 +65,39 @@ The migration requires:
    removes its `ROL_PERMISO` rows and is recorded in `AUDITORIA` (`ROL_ELIMINADO`).
 
 4. **Signer, template, catalogues and backups.** `DIRECTOR_FIRMANTE` stores the active
-   visual signer (image BLOB) used by PDF generation. `PLANTILLA_CERTIFICADO` stores the
+   visual signer (image BLOB) used by PDF generation and, optionally, its PKCS#12
+   electronic signature encrypted at rest (AES-GCM with `APP_SIGNER_MASTER_KEY`) for
+   detached CMS signing of issued PDFs. Each issued document records its signer:
+   `CERTIFICADO.ID_DIRECTOR_FIRMANTE` for external certificates and
+   `CERTIFICADO_GRUPAL.ID_DIRECTOR_FIRMANTE` (added by `V5`) for grouped certificates;
+   the PDF is signed with that signer's `.p12` and the document signing/issuance date
+   (`signingTime` and `/M`), and remains unsigned when that signer has no `.p12`.
+   Certificate validity is verified at upload time and, when sealing or regenerating,
+   at the document signing/issuance date, so an already expired `.p12` that was valid
+   when the document was issued can still seal the regenerated PDF.
+   `PLANTILLA_CERTIFICADO` stores the
    active HTML template (token validation required) with a classpath fallback; editing a
    template or the `PLANTILLA_ACTIVA` parameter refreshes the cached template. Catalogues
    (`CATALOGO`/`CATALOGO_ITEM`) support CSV import. Backups are logical ZIP/CSV exports
    stored in the local directory configured by `app.backup.directory` and registered in
    `RESPALDO`; they exclude `USUARIO.CLAVE_HASH` and are not Oracle Data Pump dumps.
 
-5. **Reserved institutional integration.** `TESIS_ESPE` remains the reference model for
+5. **Personal notifications and teacher certificate history.** `NOTIFICACION` (added by
+   `V5`) stores the per-person inbox with action code, title, message, route, optional
+   case/request references, creation/read timestamps and an idempotency key unique per
+   person. Any authenticated user reads `GET /private/certificate-notifications`
+   (`{items, total, unread}`) and marks one or all as read; `NOTIFICACIONES_HABILITADAS`
+   disables notice generation, the inbox and read operations uniformly. Recipients come
+   from action permissions (directors, assigned analyst, reception copies, certificate
+   holder or affected account user); the actor is excluded from other users' alerts,
+   while the holder still receives a receipt for their own issued certificates and the
+   affected user receives their own account notices. A concurrent duplicate insert is
+   an idempotent no-op and grouped issuance commits with its notice. The teacher UI shows
+   **Mis certificados** (backed by `GET /private/me/certificates` and grouped PDF download)
+   while internal certificate requests remain accepted and issue certificates
+   automatically.
+
+6. **Reserved institutional integration.** `TESIS_ESPE` remains the reference model for
    future read-only integration through views or adapters; the local module never queries
    other schemas. The `wso2` profile and `application-wso2.properties` stay available for
    the later institutional SSO phase. Pending for that phase: map the OAuth2 principal to

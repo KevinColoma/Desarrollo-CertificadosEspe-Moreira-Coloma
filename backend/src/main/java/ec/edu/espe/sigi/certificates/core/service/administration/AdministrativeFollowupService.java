@@ -21,18 +21,27 @@ public class AdministrativeFollowupService {
     private final TransactionTemplate read;
     private final Clock clock;
     private final boolean assignedClarifier;
+    private final ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications;
     public static class Conflict extends RuntimeException {
         public Conflict(String message) { super(message); }
     }
     public AdministrativeFollowupService(AdministrativeCaseRepository cases,ExternalReviewRepository reviews,
             AdministrativeFollowupRepository repository,AdministrativeFollowupAccess access,PlatformTransactionManager manager,Clock clock) {
-        this(cases,reviews,repository,access,manager,clock,false);
+        this(cases,reviews,repository,access,manager,clock,false,null);
     }
     public AdministrativeFollowupService(AdministrativeCaseRepository cases,ExternalReviewRepository reviews,
             AdministrativeFollowupRepository repository,AdministrativeFollowupAccess access,PlatformTransactionManager manager,Clock clock,
             boolean assignedClarifier) {
+        this(cases,reviews,repository,access,manager,clock,assignedClarifier,null);
+    }
+    public AdministrativeFollowupService(AdministrativeCaseRepository cases,ExternalReviewRepository reviews,
+            AdministrativeFollowupRepository repository,AdministrativeFollowupAccess access,PlatformTransactionManager manager,Clock clock,
+            boolean assignedClarifier,
+            ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications) {
         this.cases=cases; this.reviews=reviews; this.repository=repository; this.access=access; this.clock=clock;
         this.assignedClarifier=assignedClarifier;
+        this.notifications = notifications == null
+                ? ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort.NO_OP : notifications;
         write=new TransactionTemplate(manager); read=new TransactionTemplate(manager);
         read.setReadOnly(true); read.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -75,6 +84,7 @@ public class AdministrativeFollowupService {
                 if(appended.length()>1000) throw new BusinessException("La aclaración no cabe completa en la observación V2. Reduce el resumen; no se truncó ni guardó información.");
                 repository.insertClarification(key,caseId,requestId,input.observedReviewId(),actor,now,reference,summary);
                 if(repository.reopen(caseId,requestId,appended)!=1) throw conflict("La solicitud ya cambió de estado.");
+                notifications.clarificationRegistered(caseId, requestId, key, actor);
                 return context(caseId,requestId,actor);
             });
         } catch(DataIntegrityViolationException ex) { throw conflict("Ya existe una aclaración para esta solicitud o clave. No se guardaron cambios parciales."); }
@@ -102,6 +112,7 @@ public class AdministrativeFollowupService {
             }
             if(closedAt!=null || repository.close(caseId,actor,LocalDateTime.ofInstant(clock.instant(),ZoneId.of("America/Guayaquil")))!=1)
                 throw conflict("El caso cambió de estado. Actualiza el detalle.");
+            notifications.caseClosed(caseId, actor);
             return cases.detail(scope,caseId);
         });
     }

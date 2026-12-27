@@ -9,28 +9,70 @@
     @if (allowed) { <button pButton type="button" label="Actualizar" icon="pi pi-refresh" [loading]="busy" [disabled]="busy || !!pending" (click)="load()"></button> }
   </div>
   @if (!allowed) { <p>No tienes acceso a esta bandeja administrativa.</p> }
-  @if (message) { <output class="message">{{ message }}</output> }
+  @if (message && !detailVisible) { <output class="message" role="status">{{ message }}</output> }
+  @if (allowed) {
+    <form class="case-filters" [formGroup]="filterForm" aria-label="Filtros de casos" (ngSubmit)="applyFilters()">
+      <div>
+        <label for="cases-query">Buscar</label>
+        <input pInputText id="cases-query" formControlName="query" maxlength="120"
+          placeholder="Caso, asunto, solicitante o cédula" />
+      </div>
+      <div>
+        <label for="cases-state">Estado</label>
+        <p-dropdown inputId="cases-state" formControlName="state" [options]="stateOptions"
+          optionLabel="label" optionValue="value" />
+      </div>
+      @if (canAssign) {
+        <div>
+          <label for="cases-analyst">Analista</label>
+          <p-dropdown inputId="cases-analyst" formControlName="analystId"
+            [options]="analystFilterOptions" optionLabel="name" optionValue="personId" />
+        </div>
+      }
+      <div>
+        <label for="cases-from">Recepción desde</label>
+        <input pInputText type="date" id="cases-from" formControlName="from" />
+      </div>
+      <div>
+        <label for="cases-to">Recepción hasta</label>
+        <input pInputText type="date" id="cases-to" formControlName="to" />
+      </div>
+      <button pButton type="submit" label="Filtrar" icon="pi pi-filter" [disabled]="busy || !!pending"></button>
+      <button pButton type="button" label="Limpiar filtros" class="p-button-outlined"
+        [disabled]="!filtersActive || busy || !!pending" (click)="clearFilters()"></button>
+    </form>
+  }
+  @if (allowed && busy && !cases) { <output role="status">Cargando casos…</output> }
   @if (allowed && cases) {
-    <p>{{ cases.totalElements }} caso(s) disponibles</p>
+    <p>{{ cases.totalElements }} caso(s) disponibles @if (filtersActive) { · filtros activos }</p>
     <div class="table-scroll"><table>
       <thead><tr><th scope="col">Caso</th><th scope="col">Asunto y solicitante</th><th scope="col">Recepción</th><th scope="col">Estado</th><th scope="col">Analista</th><th scope="col">Detalle</th></tr></thead>
       <tbody>@for (item of cases.content; track item.caseId) {
         <tr><td>{{ item.caseId }}</td><td><strong>{{ item.subject || 'Sin asunto' }}</strong><br />{{ item.applicantName }}</td>
           <td>{{ item.receivedAt | date:'dd/MM/yyyy HH:mm' }}</td><td><p-tag [value]="item.state" /></td>
           <td>{{ item.analystName || 'Sin asignar' }}</td>
-          <td><button pButton type="button" label="Abrir" class="p-button-text" [disabled]="busy || !!pending" (click)="open(item.caseId)"></button></td></tr>
-      } @empty { <tr><td colspan="6">No hay casos disponibles para este usuario.</td></tr> }</tbody>
+          <td><button #openButton pButton type="button" label="Abrir" class="p-button-text"
+              [attr.aria-label]="'Abrir caso ' + item.caseId"
+              [disabled]="busy || !!pending" (click)="open(item.caseId, openButton)"></button></td></tr>
+      } @empty { <tr><td colspan="6">@if (filtersActive) { No hay casos que coincidan con los filtros. } @else { No hay casos disponibles para este usuario. }</td></tr> }</tbody>
     </table></div>
-    <div class="actions">
-      <button pButton type="button" label="Anterior" class="p-button-outlined" [disabled]="busy || !!pending || page === 0" (click)="paginate(-1)"></button>
-      <span>Página {{ page + 1 }}</span>
-      <button pButton type="button" label="Siguiente" class="p-button-outlined" [disabled]="busy || !!pending || (page + 1) * size >= cases.totalElements" (click)="paginate(1)"></button>
-    </div>
+    <p-paginator [first]="page * cases.size" [rows]="cases.size" [totalRecords]="cases.totalElements"
+      [rowsPerPageOptions]="pageSizes" [showCurrentPageReport]="true"
+      currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} casos · página {currentPage} de {totalPages}"
+      (onPageChange)="onPageChange($event)" />
   }
 </section>
-@if (allowed && detail) {
-  <section class="card" aria-labelledby="case-detail">
-    <div class="heading"><h2 id="case-detail">Caso {{ detail.caseInfo.caseId }}</h2><p-tag [value]="detail.caseInfo.state" /></div>
+
+<p-dialog [header]="detail ? 'Caso ' + detail.caseInfo.caseId : 'Detalle del caso'"
+  closeAriaLabel="Cerrar detalle del caso" styleClass="certificate-dialog" [visible]="detailVisible"
+  [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
+  [closable]="!busy && !pending" [closeOnEscape]="!busy && !pending"
+  [style]="{width:'56rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
+  (visibleChange)="!$event && closeCaseDetail()" (onHide)="restoreCaseFocus()">
+  @if (detailLoading) { <output role="status">Cargando detalle del caso…</output> }
+  @if (message) { <output class="message" role="status">{{ message }}</output> }
+  @if (detail) {
+    <div class="heading"><p-tag [value]="detail.caseInfo.state" /></div>
     <dl class="facts">
       <div><dt>Solicitante</dt><dd>{{ detail.caseInfo.applicantName }} · {{ detail.caseInfo.personId }}</dd></div>
       <div><dt>Asunto</dt><dd>{{ detail.caseInfo.subject }}</dd></div>
@@ -47,7 +89,7 @@
       <tbody>@for (request of detail.requests; track request.requestId) {
         <tr><td>{{ request.requestId }}</td><td>{{ request.participationId }}</td><td>{{ request.category }}<br />{{ request.title }}</td>
           <td>{{ request.functions.join(', ') || 'Sin función registrada' }}<br />
-            {{ request.startDate ? (request.startDate | date:'dd/MM/yyyy') : 'Sin fecha inicial' }} —
+            {{ request.startDate ? (request.startDate | date:'dd/MM/yyyy') : 'Sin fecha inicial' }} –
             {{ request.endDate ? (request.endDate | date:'dd/MM/yyyy') : 'Sin fecha final' }}</td>
           <td><p-tag [value]="request.state" /></td></tr>
       }</tbody></table></div>
@@ -56,7 +98,7 @@
         @if (request.state === 'OBSERVADA' || request.clarification) {
           <app-external-clarification [caseId]="detail.caseInfo.caseId" [requestId]="request.requestId"
             [participationId]="request.participationId" [requestState]="request.state" [caseState]="detail.caseInfo.state"
-            [existing]="request.clarification" (registered)="load()" />
+            [existing]="request.clarification" (registered)="refreshDetail()" />
         }
       }
     }
@@ -64,7 +106,7 @@
       @for (request of detail.requests; track request.requestId) {
         <app-external-request-review [caseId]="detail.caseInfo.caseId" [requestId]="request.requestId"
           [participationId]="request.participationId" [requestState]="request.state" [caseState]="detail.caseInfo.state"
-          [canReview]="canReview" [canDownload]="canDownload" (resolved)="load()" />
+          [canReview]="canReview" [canDownload]="canDownload" (resolved)="refreshDetail()" />
       }
     }
     <div class="actions">
@@ -85,9 +127,14 @@
          @if (!closeReady) { <span class="text-color-secondary">Hay solicitudes pendientes de resolver o firmar. Actualiza después de la confirmación del director.</span> }
       }
     </div>
-  </section>
-}
-<p-dialog header="Cerrar caso administrativo" styleClass="certificate-dialog" [visible]="closeVisible"
+  }
+  <ng-template pTemplate="footer">
+    <button pButton type="button" label="Cerrar" class="p-button-text" [disabled]="busy || !!pending"
+      (click)="closeCaseDetail()"></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog header="Cerrar caso administrativo" closeAriaLabel="Cerrar confirmación de cierre" styleClass="certificate-dialog" [visible]="closeVisible"
   [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
   [closable]="!busy && !pending" [closeOnEscape]="!busy && !pending"
   [style]="{width:'38rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"

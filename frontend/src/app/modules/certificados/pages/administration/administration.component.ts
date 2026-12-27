@@ -6,10 +6,12 @@ import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { forkJoin } from 'rxjs';
 import { AdministrationService } from '../../services/administration.service';
 import {
   AdminPermission, AdminRole, AdminUser, AuditPage, AvailablePerson, BackupView, Catalog, CatalogItem,
-  SignerPerson, SignerSummary, SystemOverview, SystemParameter, TemplateDetail, TemplateSummary,
+  SignerElectronicSignature, SignerNewPerson, SignerP12Upload, SignerPerson, SignerSummary, SystemOverview,
+  SystemParameter, TemplateDetail, TemplateSummary,
 } from '../../interfaces/administration.interface';
 import { permissionHelp, permissionOrder, roleLabel } from '../../models/permission-catalog';
 import { PARAMETER_GROUPS, parameterHelp, parameterLabel } from '../../models/parameter-catalog';
@@ -35,11 +37,54 @@ export class AdministrationComponent implements OnInit {
 
   feedbackSuccess = '';
   feedbackError = '';
+  readonly loading = {
+    overview: false, users: false, roles: false, signers: false, templates: false, catalogs: false,
+    parameters: false, notifications: false, audit: false, backups: false,
+  };
+  userDialogVisible = false;
+  userSaving = false;
+  roleDialogVisible = false;
+  roleSaving = false;
+  roleDialogMode: 'create' | 'edit' = 'create';
+  signerDialogVisible = false;
+  signerSaving = false;
+  templateDialogVisible = false;
+  templateSaving = false;
+  catalogItemDialogVisible = false;
+  catalogSaving = false;
+  csvDialogVisible = false;
+  importSaving = false;
+  savingParameters = false;
+  backupGenerating = false;
+  private lastDialogTrigger?: HTMLElement;
   overview: SystemOverview | null = null;
   readonly booleanOptions = [
     { label: 'Activado', value: 'true' },
     { label: 'Desactivado', value: 'false' },
   ];
+  readonly userStatusOptions = [
+    { label: 'Todos los estados', value: 'TODOS' },
+    { label: 'Activo', value: 'ACTIVO' },
+    { label: 'Inactivo', value: 'INACTIVO' },
+    { label: 'Bloqueado', value: 'BLOQUEADO' },
+  ];
+  readonly catalogStatusOptions = [
+    { label: 'Todos los estados', value: null as string | null },
+    { label: 'Activo', value: 'ACTIVO' as string | null },
+    { label: 'Inactivo', value: 'INACTIVO' as string | null },
+  ];
+  readonly activeStatusOptions = ['ACTIVO', 'INACTIVO'];
+  readonly notificationReadOptions = [
+    { label: 'Todas', value: 'TODOS' },
+    { label: 'Leídas', value: 'LEIDO' },
+    { label: 'Pendientes', value: 'PENDIENTE' },
+  ];
+  readonly backupStatusOptions = [
+    { label: 'Todos los estados', value: null as string | null },
+    { label: 'Generado', value: 'GENERADO' as string | null },
+    { label: 'Error', value: 'ERROR' as string | null },
+  ];
+  roleFilterOptions: { label: string; id: number | null }[] = [{ label: 'Todos los roles', id: null }];
 
   users: AdminUser[] = [];
   roles: AdminRole[] = [];
@@ -87,6 +132,13 @@ export class AdministrationComponent implements OnInit {
   signerPersons: SignerPerson[] = [];
   signerSearch = '';
   signerFileName = '';
+  signerPersonMode: 'existing' | 'new' = 'existing';
+  editingSignerId: number | null = null;
+  signerP12FileName = '';
+  signerP12Base64 = '';
+  signerP12Password = '';
+  signerRemoveP12 = false;
+  showSignerP12Password = false;
   signerForm = new FormGroup({
     personId: new FormControl<number | null>(null, Validators.required),
     position: new FormControl<string>('', {
@@ -96,6 +148,26 @@ export class AdministrationComponent implements OnInit {
     startDate: new FormControl<string>('', { nonNullable: true, validators: [Validators.required] }),
     contentType: new FormControl<string>('', { nonNullable: true }),
     imageBase64: new FormControl<string>('', { nonNullable: true, validators: [Validators.required] }),
+  });
+  signerNewPersonForm = new FormGroup({
+    identification: new FormControl<string>('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/^[A-Za-z0-9._-]{3,20}$/)],
+    }),
+    firstNames: new FormControl<string>('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(150)],
+    }),
+    lastNames: new FormControl<string>('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(150)],
+    }),
+    teacherId: new FormControl<string>('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
+    email: new FormControl<string>('', {
+      nonNullable: true,
+      validators: [Validators.email, Validators.maxLength(255)],
+    }),
+    department: new FormControl<string>('', { nonNullable: true, validators: [Validators.maxLength(150)] }),
   });
 
   templates: TemplateSummary[] = [];
@@ -142,7 +214,8 @@ export class AdministrationComponent implements OnInit {
 
   auditPage: AuditPage | null = null;
   auditPageIndex = 0;
-  readonly auditPageSize = 20;
+  auditPageSize = 20;
+  readonly auditPageSizes = [20, 50, 100];
   auditForm = new FormGroup({
     action: new FormControl<string>('', { nonNullable: true }),
     username: new FormControl<string>('', { nonNullable: true }),
@@ -151,6 +224,32 @@ export class AdministrationComponent implements OnInit {
   });
 
   backups: BackupView[] = [];
+
+  readonly pageSizes = [10, 20, 50];
+  userQuery = '';
+  userStatusFilter = 'TODOS';
+  userRoleFilter: number | null = null;
+  userPendingOnly = false;
+  userPage = 1;
+  userPageSize = 10;
+  roleQuery = '';
+  rolePage = 1;
+  rolePageSize = 10;
+  signerPage = 1;
+  signerPageSize = 10;
+  templatePage = 1;
+  templatePageSize = 10;
+  catalogItemQuery = '';
+  catalogItemStatus: string | null = null;
+  catalogPage = 1;
+  catalogPageSize = 10;
+  notificationQuery = '';
+  notificationReadFilter: 'TODOS' | 'LEIDO' | 'PENDIENTE' = 'TODOS';
+  notificationPage = 1;
+  notificationPageSize = 10;
+  backupStatusFilter: string | null = null;
+  backupPage = 1;
+  backupPageSize = 10;
 
   constructor(
     private readonly service: AdministrationService,
@@ -183,10 +282,26 @@ export class AdministrationComponent implements OnInit {
   }
 
   loadOverview(): void {
+    this.loading.overview = true;
     this.service.overview().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: overview => this.overview = overview,
-      error: error => this.fail(error),
+      next: overview => { this.overview = overview; this.loading.overview = false; },
+      error: error => { this.loading.overview = false; this.fail(error); },
     });
+  }
+
+  // ---------------------------------------------------------------- Diálogos
+  private rememberTrigger(event?: Event): void {
+    const target = event?.currentTarget ?? event?.target;
+    if (target instanceof HTMLElement) {
+      this.lastDialogTrigger = target;
+    }
+  }
+
+  restoreDialogFocus(): void {
+    if (this.lastDialogTrigger?.isConnected) {
+      this.lastDialogTrigger.focus();
+    }
+    this.lastDialogTrigger = undefined;
   }
 
   // ---------------------------------------------------------------- Mensajes
@@ -213,16 +328,21 @@ export class AdministrationComponent implements OnInit {
 
   // ---------------------------------------------------------------- Usuarios y roles
   loadUsers(): void {
+    this.loading.users = true;
     this.service.users().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: users => this.users = users,
-      error: error => this.fail(error),
+      next: users => { this.users = users; this.loading.users = false; },
+      error: error => { this.loading.users = false; this.fail(error); },
     });
   }
 
   loadRoles(): void {
+    this.loading.roles = true;
     this.service.roles().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: roles => {
         this.roles = roles.map(role => ({ ...role, label: roleLabel(role.name) }));
+        this.roleFilterOptions = [{ label: 'Todos los roles', id: null },
+          ...this.roles.map(role => ({ label: role.label || role.name, id: role.id }))];
+        this.loading.roles = false;
         if (this.roleToDelete) {
           const refreshed = this.roles.find(role => role.id === this.roleToDelete?.id);
           if (refreshed) {
@@ -230,7 +350,7 @@ export class AdministrationComponent implements OnInit {
           }
         }
       },
-      error: error => this.fail(error),
+      error: error => { this.loading.roles = false; this.fail(error); },
     });
     this.service.permissions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: permissions => this.permissions = [...permissions].sort((a, b) =>
@@ -254,9 +374,46 @@ export class AdministrationComponent implements OnInit {
     this.roleEditForm.controls.permissionIds.setValue(next);
   }
 
-  openPermissionInfo(permission: AdminPermission): void {
+  openPermissionInfo(permission: AdminPermission, event?: Event): void {
+    this.rememberTrigger(event);
     this.selectedPermission = permission;
     this.permissionInfoVisible = true;
+  }
+
+  openNewUserDialog(event?: Event): void {
+    this.clearFeedback();
+    this.rememberTrigger(event);
+    this.userForm.reset({ personId: null, username: '', password: '', mustChangePassword: true, roleIds: [] });
+    this.showUserPassword = false;
+    this.availablePersons = [];
+    this.personSearch = '';
+    this.userDialogVisible = true;
+  }
+
+  closeUserDialog(): void {
+    if (this.userSaving) return;
+    this.userDialogVisible = false;
+  }
+
+  openCreateRoleDialog(event?: Event): void {
+    this.clearFeedback();
+    this.rememberTrigger(event);
+    this.roleDialogMode = 'create';
+    this.newRoleForm.reset({ name: '', description: '' });
+    this.roleDialogVisible = true;
+  }
+
+  openRolePermissionsDialog(role: AdminRole, event?: Event): void {
+    this.clearFeedback();
+    this.rememberTrigger(event);
+    this.roleDialogMode = 'edit';
+    this.roleEditForm.controls.roleId.setValue(role.id);
+    this.roleDialogVisible = true;
+  }
+
+  closeRoleDialog(): void {
+    if (this.roleSaving) return;
+    this.roleDialogVisible = false;
   }
 
   permissionHelp(code: string): string {
@@ -269,6 +426,12 @@ export class AdministrationComponent implements OnInit {
 
   roleLabel(name: string): string {
     return roleLabel(name);
+  }
+
+  selectedRoleLabel(): string {
+    const roleId = this.roleEditForm.controls.roleId.value;
+    const role = this.roles.find(item => item.id === roleId);
+    return role ? (role.label || role.name) : '';
   }
 
   searchPersons(): void {
@@ -296,6 +459,7 @@ export class AdministrationComponent implements OnInit {
       return;
     }
     const values = this.userForm.getRawValue();
+    this.userSaving = true;
     this.service.createUser({
       personId: values.personId as number,
       username: values.username.trim(),
@@ -304,6 +468,9 @@ export class AdministrationComponent implements OnInit {
       roleIds: values.roleIds ?? [],
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: user => {
+        this.userSaving = false;
+        this.userDialogVisible = false;
+        this.showUserPassword = false;
         this.success(`Usuario ${user.username} creado correctamente.`);
         this.userForm.reset({ personId: null, username: '', password: '', mustChangePassword: true, roleIds: [] });
         this.availablePersons = [];
@@ -311,12 +478,43 @@ export class AdministrationComponent implements OnInit {
         this.loadUsers();
         this.loadRoles();
       },
-      error: error => this.fail(error),
+      error: error => { this.userSaving = false; this.fail(error); },
     });
   }
 
-  openRolesDialog(user: AdminUser): void {
+  isNewUserRoleSelected(roleId: number): boolean {
+    return (this.userForm.controls.roleIds.value ?? []).includes(roleId);
+  }
+
+  toggleNewUserRole(roleId: number, checked: boolean): void {
+    const current = this.userForm.controls.roleIds.value ?? [];
+    this.userForm.controls.roleIds.setValue(checked
+      ? [...new Set([...current, roleId])]
+      : current.filter(id => id !== roleId));
+  }
+
+  selectedNewUserRoleCount(): number {
+    return (this.userForm.controls.roleIds.value ?? []).length;
+  }
+
+  isUserRoleSelected(roleId: number): boolean {
+    return (this.userRolesForm.controls.roleIds.value ?? []).includes(roleId);
+  }
+
+  toggleUserRole(roleId: number, checked: boolean): void {
+    const current = this.userRolesForm.controls.roleIds.value ?? [];
+    this.userRolesForm.controls.roleIds.setValue(checked
+      ? [...new Set([...current, roleId])]
+      : current.filter(id => id !== roleId));
+  }
+
+  selectedUserRoleCount(): number {
+    return (this.userRolesForm.controls.roleIds.value ?? []).length;
+  }
+
+  openRolesDialog(user: AdminUser, event?: Event): void {
     this.clearFeedback();
+    this.rememberTrigger(event);
     this.selectedUser = user;
     this.userRolesForm.controls.roleIds.setValue(user.roles.map(role => role.id));
     this.rolesDialogVisible = true;
@@ -370,15 +568,17 @@ export class AdministrationComponent implements OnInit {
       return;
     }
     const values = this.newRoleForm.getRawValue();
+    this.roleSaving = true;
     this.service.createRole(values.name.trim().toUpperCase(), values.description.trim())
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: role => {
+          this.roleSaving = false;
+          this.roleDialogVisible = false;
           this.success(`Rol ${role.name} creado. Ya puedes asignarle permisos.`);
           this.newRoleForm.reset({ name: '', description: '' });
           this.loadRoles();
-          this.roleEditForm.controls.roleId.setValue(role.id);
         },
-        error: error => this.fail(error),
+        error: error => { this.roleSaving = false; this.fail(error); },
       });
   }
 
@@ -386,10 +586,11 @@ export class AdministrationComponent implements OnInit {
     return role.name !== 'SUPERADMIN' && role.assignedPersons === 0;
   }
 
-  openDeleteRoleDialog(role: AdminRole): void {
+  openDeleteRoleDialog(role: AdminRole, event?: Event): void {
     if (!this.canDeleteRole(role)) {
       return;
     }
+    this.rememberTrigger(event);
     this.roleToDelete = role;
     this.roleDeleteError = '';
     this.roleDeleteLoading = false;
@@ -437,22 +638,33 @@ export class AdministrationComponent implements OnInit {
       this.feedbackError = 'Selecciona un rol para editar sus permisos.';
       return;
     }
+    this.roleSaving = true;
     this.service.updateRolePermissions(roleId, this.roleEditForm.controls.permissionIds.value ?? [])
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: role => {
+          this.roleSaving = false;
+          this.roleDialogVisible = false;
           this.success(`Permisos del rol ${role.name} actualizados.`);
           this.loadRoles();
         },
-        error: error => this.fail(error),
+        error: error => { this.roleSaving = false; this.fail(error); },
       });
   }
 
   // ---------------------------------------------------------------- Firmante
   loadSigners(): void {
+    this.loading.signers = true;
     this.service.signers().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: signers => this.signers = signers,
-      error: error => this.fail(error),
+      next: signers => { this.signers = signers; this.loading.signers = false; },
+      error: error => { this.loading.signers = false; this.fail(error); },
     });
+  }
+
+  openNewSignerDialog(event?: Event): void {
+    this.clearFeedback();
+    this.rememberTrigger(event);
+    this.resetSignerForm();
+    this.signerDialogVisible = true;
   }
 
   searchSignerPersons(): void {
@@ -493,29 +705,156 @@ export class AdministrationComponent implements OnInit {
     reader.readAsDataURL(file);
   }
 
+  onSignerP12FileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.length ? input.files[0] : null;
+    if (!file) {
+      return;
+    }
+    const name = file.name.toLowerCase();
+    if (!name.endsWith('.p12') && !name.endsWith('.pfx')) {
+      this.feedbackError = 'La firma electrónica debe ser un archivo .p12 o .pfx.';
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      this.feedbackError = 'El archivo .p12 no puede superar 1 MB.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        this.signerP12Base64 = reader.result;
+        this.signerP12FileName = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+        this.signerRemoveP12 = false;
+        this.feedbackError = '';
+      }
+    };
+    reader.onerror = () => this.feedbackError = 'No se pudo leer el archivo .p12 seleccionado.';
+    reader.readAsDataURL(file);
+  }
+
+  openSignerEdit(signer: SignerSummary, event?: Event): void {
+    this.clearFeedback();
+    this.rememberTrigger(event);
+    this.editingSignerId = signer.id;
+    this.signerDialogVisible = true;
+    this.signerPersonMode = 'existing';
+    this.signerPersons = [{ personId: signer.personId, identification: '', fullName: signer.personName }];
+    this.signerSearch = '';
+    this.signerFileName = '';
+    this.signerP12FileName = '';
+    this.signerP12Base64 = '';
+    this.signerP12Password = '';
+    this.signerRemoveP12 = false;
+    this.showSignerP12Password = false;
+    this.signerNewPersonForm.reset({
+      identification: '', firstNames: '', lastNames: '', teacherId: '', email: '', department: '',
+    });
+    this.signerForm.controls.imageBase64.clearValidators();
+    this.signerForm.controls.imageBase64.updateValueAndValidity();
+    this.signerForm.reset({
+      personId: signer.personId,
+      position: signer.position,
+      startDate: signer.startDate,
+      contentType: '',
+      imageBase64: '',
+    });
+  }
+
+  cancelSignerEdit(): void {
+    this.clearFeedback();
+    this.resetSignerForm();
+  }
+
+  saveSigner(): void {
+    if (this.editingSignerId === null) {
+      this.createSigner();
+    } else {
+      this.updateSigner();
+    }
+  }
+
   createSigner(): void {
     this.clearFeedback();
-    this.signerForm.markAllAsTouched();
-    if (this.signerForm.invalid) {
+    const values = this.signerForm.getRawValue();
+    if (this.signerPersonMode === 'existing' && values.personId === null) {
       this.feedbackError = 'Selecciona persona, cargo, fecha de inicio y una imagen de firma.';
       return;
     }
-    const values = this.signerForm.getRawValue();
+    if (this.signerPersonMode === 'new' && this.signerNewPersonForm.invalid) {
+      this.feedbackError = 'Completa cédula, nombres y apellidos de la nueva persona.';
+      return;
+    }
+    if (values.position.trim().length < 3 || !values.startDate || !values.imageBase64) {
+      this.feedbackError = 'Selecciona persona, cargo, fecha de inicio y una imagen de firma.';
+      return;
+    }
+    if (this.hasP12WithoutPassword()) {
+      this.feedbackError = 'Indica la contraseña del archivo .p12.';
+      return;
+    }
+    this.signerSaving = true;
     this.service.createSigner({
-      personId: values.personId as number,
+      personId: this.signerPersonMode === 'existing' ? values.personId : null,
+      newPerson: this.signerPersonMode === 'new' ? this.newPersonPayload() : null,
       position: values.position.trim(),
       startDate: values.startDate,
       contentType: values.contentType,
       imageBase64: values.imageBase64,
+      electronicSignature: this.p12Payload(),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: signer => {
+        this.signerSaving = false;
         this.success(`Firmante ${signer.personName} registrado como activo.`);
-        this.signerForm.reset({ personId: null, position: '', startDate: '', contentType: '', imageBase64: '' });
-        this.signerPersons = [];
-        this.signerFileName = '';
+        this.resetSignerForm();
         this.loadSigners();
+        this.loadOverview();
       },
-      error: error => this.fail(error),
+      error: error => { this.signerSaving = false; this.fail(error); },
+    });
+  }
+
+  updateSigner(): void {
+    if (this.editingSignerId === null) {
+      return;
+    }
+    this.clearFeedback();
+    const values = this.signerForm.getRawValue();
+    if (this.signerPersonMode === 'existing' && values.personId === null) {
+      this.feedbackError = 'Selecciona la persona firmante o crea una nueva.';
+      return;
+    }
+    if (this.signerPersonMode === 'new' && this.signerNewPersonForm.invalid) {
+      this.feedbackError = 'Completa cédula, nombres y apellidos de la nueva persona.';
+      return;
+    }
+    if (values.position.trim().length < 3 || !values.startDate) {
+      this.feedbackError = 'Completa el cargo y la fecha de inicio de vigencia.';
+      return;
+    }
+    if (this.hasP12WithoutPassword()) {
+      this.feedbackError = 'Indica la contraseña del archivo .p12.';
+      return;
+    }
+    this.signerSaving = true;
+    this.service.updateSigner(this.editingSignerId, {
+      personId: this.signerPersonMode === 'existing' ? values.personId : null,
+      newPerson: this.signerPersonMode === 'new' ? this.newPersonPayload() : null,
+      position: values.position.trim(),
+      startDate: values.startDate,
+      contentType: values.imageBase64 ? values.contentType : null,
+      imageBase64: values.imageBase64 || null,
+      electronicSignature: this.p12Payload(),
+      removeElectronicSignature: this.signerRemoveP12 && !this.signerP12Base64,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: signer => {
+        this.signerSaving = false;
+        this.success(`Firmante ${signer.personName} actualizado.`);
+        this.resetSignerForm();
+        this.loadSigners();
+        this.loadOverview();
+      },
+      error: error => { this.signerSaving = false; this.fail(error); },
     });
   }
 
@@ -525,36 +864,86 @@ export class AdministrationComponent implements OnInit {
       next: () => {
         this.success('Vigencia del firmante finalizada.');
         this.loadSigners();
+        this.loadOverview();
       },
       error: error => this.fail(error),
     });
+  }
+
+  currentEditingElectronicSignature(): SignerElectronicSignature | null {
+    if (this.editingSignerId === null) {
+      return null;
+    }
+    return this.signers.find(signer => signer.id === this.editingSignerId)?.electronicSignature ?? null;
+  }
+
+  private hasP12WithoutPassword(): boolean {
+    return this.signerP12Base64.length > 0 && this.signerP12Password.length === 0;
+  }
+
+  private p12Payload(): SignerP12Upload | null {
+    return this.signerP12Base64 ? { base64: this.signerP12Base64, password: this.signerP12Password } : null;
+  }
+
+  private newPersonPayload(): SignerNewPerson {
+    const raw = this.signerNewPersonForm.getRawValue();
+    return {
+      identification: raw.identification.trim(),
+      teacherId: raw.teacherId.trim() || null,
+      firstNames: raw.firstNames.trim(),
+      lastNames: raw.lastNames.trim(),
+      email: raw.email.trim() || null,
+      department: raw.department.trim() || null,
+    };
+  }
+
+  private resetSignerForm(): void {
+    this.signerDialogVisible = false;
+    this.editingSignerId = null;
+    this.signerPersonMode = 'existing';
+    this.signerForm.controls.imageBase64.setValidators([Validators.required]);
+    this.signerForm.reset({ personId: null, position: '', startDate: '', contentType: '', imageBase64: '' });
+    this.signerForm.controls.imageBase64.updateValueAndValidity();
+    this.signerNewPersonForm.reset({
+      identification: '', firstNames: '', lastNames: '', teacherId: '', email: '', department: '',
+    });
+    this.signerPersons = [];
+    this.signerSearch = '';
+    this.signerFileName = '';
+    this.signerP12FileName = '';
+    this.signerP12Base64 = '';
+    this.signerP12Password = '';
+    this.signerRemoveP12 = false;
+    this.showSignerP12Password = false;
   }
 
   // ---------------------------------------------------------------- Plantilla
   loadTemplates(): void {
+    this.loading.templates = true;
     this.service.templates().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: templates => {
-        this.templates = templates;
-        const active = templates.find(template => template.status === 'ACTIVA') ?? templates[0];
-        if (active && this.selectedTemplateId === null) {
-          this.openTemplate(active);
-        }
-      },
-      error: error => this.fail(error),
+      next: templates => { this.templates = templates; this.loading.templates = false; },
+      error: error => { this.loading.templates = false; this.fail(error); },
     });
   }
 
-  openTemplate(template: TemplateSummary): void {
+  openTemplate(template: TemplateSummary, event?: Event): void {
     this.clearFeedback();
+    this.rememberTrigger(event);
     this.service.template(template.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (detail: TemplateDetail) => {
         this.selectedTemplateId = detail.id;
         this.templateCode = detail.code;
         this.templateName = detail.name;
         this.templateForm.setValue({ version: detail.version, content: detail.content });
+        this.templateDialogVisible = true;
       },
       error: error => this.fail(error),
     });
+  }
+
+  closeTemplateDialog(): void {
+    if (this.templateSaving) return;
+    this.templateDialogVisible = false;
   }
 
   saveTemplate(): void {
@@ -568,45 +957,77 @@ export class AdministrationComponent implements OnInit {
       return;
     }
     const values = this.templateForm.getRawValue();
+    this.templateSaving = true;
     this.service.updateTemplate(this.selectedTemplateId, values.version.trim(), values.content)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: detail => {
+          this.templateSaving = false;
+          this.templateDialogVisible = false;
           this.success(`Plantilla ${detail.code} actualizada a la versión ${detail.version}.`);
           this.loadTemplates();
         },
-        error: error => this.fail(error),
+        error: error => { this.templateSaving = false; this.fail(error); },
       });
   }
 
   // ---------------------------------------------------------------- Catalogos
   loadCatalogs(): void {
+    this.loading.catalogs = true;
     this.service.catalogs().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: catalogs => {
         this.catalogs = catalogs;
+        this.loading.catalogs = false;
         if (!this.selectedCatalogCode && catalogs.length) {
           this.selectCatalog(catalogs[0].code);
         } else if (this.selectedCatalogCode) {
           this.selectedCatalog = catalogs.find(catalog => catalog.code === this.selectedCatalogCode) ?? null;
         }
       },
-      error: error => this.fail(error),
+      error: error => { this.loading.catalogs = false; this.fail(error); },
     });
+  }
+
+  openNewCatalogItemDialog(event?: Event): void {
+    this.clearFeedback();
+    this.rememberTrigger(event);
+    this.editingItemId = null;
+    this.catalogForm.controls.code.enable();
+    this.catalogForm.reset({ code: '', value: '', order: 0, status: 'ACTIVO' });
+    this.catalogItemDialogVisible = true;
+  }
+
+  openCsvDialog(event?: Event): void {
+    this.clearFeedback();
+    this.rememberTrigger(event);
+    this.csvDialogVisible = true;
+  }
+
+  closeCsvDialog(): void {
+    if (this.importSaving) return;
+    this.csvDialogVisible = false;
   }
 
   selectCatalog(code: string): void {
     this.selectedCatalogCode = code;
     this.selectedCatalog = this.catalogs.find(catalog => catalog.code === code) ?? null;
     this.editingItemId = null;
+    this.catalogItemQuery = '';
+    this.catalogItemStatus = null;
+    this.catalogPage = 1;
     this.catalogForm.reset({ code: '', value: '', order: 0, status: 'ACTIVO' });
   }
 
-  editCatalogItem(item: CatalogItem): void {
+  editCatalogItem(item: CatalogItem, event?: Event): void {
+    this.clearFeedback();
+    this.rememberTrigger(event);
     this.editingItemId = item.id;
     this.catalogForm.setValue({ code: item.code, value: item.value, order: item.order, status: item.status });
     this.catalogForm.controls.code.disable();
+    this.catalogItemDialogVisible = true;
   }
 
   cancelItemEdit(): void {
+    this.catalogItemDialogVisible = false;
     this.editingItemId = null;
     this.catalogForm.controls.code.enable();
     this.catalogForm.reset({ code: '', value: '', order: 0, status: 'ACTIVO' });
@@ -623,19 +1044,22 @@ export class AdministrationComponent implements OnInit {
       return;
     }
     const values = this.catalogForm.getRawValue();
-    const request$ = this.editingItemId !== null
-      ? this.service.updateCatalogItem(this.selectedCatalog.code, this.editingItemId,
+    const editing = this.editingItemId !== null;
+    const request$ = editing
+      ? this.service.updateCatalogItem(this.selectedCatalog.code, this.editingItemId!,
         { value: values.value.trim(), order: values.order, status: values.status })
       : this.service.upsertCatalogItem(this.selectedCatalog.code,
         { code: values.code.trim().toUpperCase(), value: values.value.trim(), order: values.order });
+    this.catalogSaving = true;
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: catalog => {
-        this.success(this.editingItemId !== null ? 'Ítem actualizado.' : 'Ítem registrado.');
+        this.catalogSaving = false;
+        this.success(editing ? 'Ítem actualizado.' : 'Ítem registrado.');
         this.cancelItemEdit();
         this.selectedCatalog = catalog;
         this.loadCatalogs();
       },
-      error: error => this.fail(error),
+      error: error => { this.catalogSaving = false; this.fail(error); },
     });
   }
 
@@ -649,28 +1073,77 @@ export class AdministrationComponent implements OnInit {
       this.feedbackError = 'Pega el contenido CSV a importar.';
       return;
     }
+    this.importSaving = true;
     this.service.importCatalogCsv(this.selectedCatalog.code, this.importForm.controls.csv.value)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: result => {
+          this.importSaving = false;
+          this.csvDialogVisible = false;
           this.success(`Importación completada: ${result.inserted} insertados, ${result.updated} actualizados.`);
           this.importForm.reset({ csv: '' });
           this.loadCatalogs();
         },
-        error: error => this.fail(error),
+        error: error => { this.importSaving = false; this.fail(error); },
       });
   }
 
   // ---------------------------------------------------------------- Parametros
   loadParameters(): void {
+    this.loading.parameters = true;
     this.service.parameters().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: parameters => {
         this.parameters = parameters;
         this.parameterEdits = {};
         parameters.forEach(parameter => this.parameterEdits[parameter.key] = parameter.value);
         this.parameterGroups = this.buildParameterGroups(parameters);
+        this.loading.parameters = false;
       },
-      error: error => this.fail(error),
+      error: error => { this.loading.parameters = false; this.fail(error); },
     });
+  }
+
+  hasParameterChanges(): boolean {
+    return this.dirtyParameters().length > 0;
+  }
+
+  dirtyParameterCount(): number {
+    return this.dirtyParameters().length;
+  }
+
+  discardParameterChanges(): void {
+    this.clearFeedback();
+    this.parameters.forEach(parameter => this.parameterEdits[parameter.key] = parameter.value);
+  }
+
+  saveParameters(): void {
+    this.clearFeedback();
+    const changed = this.dirtyParameters();
+    if (!changed.length || this.savingParameters) {
+      return;
+    }
+    this.savingParameters = true;
+    forkJoin(changed.map(parameter =>
+      this.service.updateParameter(parameter.key, (this.parameterEdits[parameter.key] ?? parameter.value).trim()))).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: updated => {
+        this.savingParameters = false;
+        this.success(`Configuración actualizada (${updated.length} parámetro(s)).`);
+        this.loadParameters();
+        this.loadOverview();
+      },
+      error: error => {
+        this.savingParameters = false;
+        this.fail(error);
+        // Algunos PUT pudieron persistirse antes del error: sincroniza la vista con el servidor.
+        this.loadParameters();
+      },
+    });
+  }
+
+  private dirtyParameters(): SystemParameter[] {
+    return this.parameters.filter(parameter =>
+      (this.parameterEdits[parameter.key] ?? parameter.value) !== parameter.value);
   }
 
   private buildParameterGroups(parameters: SystemParameter[]): ParameterGroupView[] {
@@ -711,37 +1184,27 @@ export class AdministrationComponent implements OnInit {
     this.parameterEdits[key] = value;
   }
 
-  saveParameter(parameter: SystemParameter): void {
-    this.clearFeedback();
-    const value = this.parameterEdits[parameter.key] ?? '';
-    this.service.updateParameter(parameter.key, value).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: updated => {
-        this.success(`Configuración «${parameterLabel(updated.key)}» actualizada.`);
-        this.loadParameters();
-        this.loadOverview();
-      },
-      error: error => this.fail(error),
-    });
-  }
-
   // ---------------------------------------------------------------- Notificaciones
   loadNotifications(): void {
+    this.loading.notifications = true;
     this.service.notifications().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: overview => this.notifications = overview,
-      error: error => this.fail(error),
+      next: overview => { this.notifications = overview; this.loading.notifications = false; },
+      error: error => { this.loading.notifications = false; this.fail(error); },
     });
   }
 
   // ---------------------------------------------------------------- Auditoria
   loadAudit(page: number): void {
     const filters = this.auditForm.getRawValue();
+    this.loading.audit = true;
     this.service.audit(page, this.auditPageSize, filters.action, filters.username, filters.from, filters.to)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: audit => {
           this.auditPage = audit;
           this.auditPageIndex = audit.page;
+          this.loading.audit = false;
         },
-        error: error => this.fail(error),
+        error: error => { this.loading.audit = false; this.fail(error); },
       });
   }
 
@@ -761,22 +1224,36 @@ export class AdministrationComponent implements OnInit {
     }
   }
 
+  onAuditPageSize(event: Event): void {
+    const size = Number((event.target as HTMLSelectElement).value);
+    if (this.auditPageSizes.includes(size)) this.auditPageSize = size;
+    this.loadAudit(0);
+  }
+
+  clearAuditFilters(): void {
+    this.auditForm.reset({ action: '', username: '', from: '', to: '' });
+    this.loadAudit(0);
+  }
+
   // ---------------------------------------------------------------- Respaldos
   loadBackups(): void {
+    this.loading.backups = true;
     this.service.backups().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: backups => this.backups = backups,
-      error: error => this.fail(error),
+      next: backups => { this.backups = backups; this.loading.backups = false; },
+      error: error => { this.loading.backups = false; this.fail(error); },
     });
   }
 
   generateBackup(): void {
     this.clearFeedback();
+    this.backupGenerating = true;
     this.service.generateBackup().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: backup => {
+        this.backupGenerating = false;
         this.success(`Respaldo generado: ${backup.fileName} (${this.formatBytes(backup.sizeBytes)}).`);
         this.loadBackups();
       },
-      error: error => this.fail(error),
+      error: error => { this.backupGenerating = false; this.fail(error); },
     });
   }
 
@@ -794,6 +1271,119 @@ export class AdministrationComponent implements OnInit {
       error: error => this.fail(error),
     });
   }
+
+  // ---------------------------------------------------------------- Filtros y paginacion
+  private pageSlice<T>(items: T[], page: number, size: number): T[] {
+    const start = (page - 1) * size;
+    return items.slice(start, start + size);
+  }
+
+  private pageCount(total: number, size: number): number {
+    return Math.max(1, Math.ceil(total / size));
+  }
+
+  get filteredUsers(): AdminUser[] {
+    const query = this.userQuery.trim().toLowerCase();
+    return this.users.filter(user => {
+      const matchesQuery = !query || [user.username, user.personName, user.identification, user.email ?? '']
+        .some(value => value.toLowerCase().includes(query));
+      const matchesStatus = this.userStatusFilter === 'TODOS' || user.status === this.userStatusFilter;
+      const matchesRole = this.userRoleFilter === null || user.roles.some(role => role.id === this.userRoleFilter);
+      const matchesPending = !this.userPendingOnly || user.mustChangePassword;
+      return matchesQuery && matchesStatus && matchesRole && matchesPending;
+    });
+  }
+  get pagedUsers(): AdminUser[] { return this.pageSlice(this.filteredUsers, this.userPage, this.userPageSize); }
+  get usersPageCount(): number { return this.pageCount(this.filteredUsers.length, this.userPageSize); }
+  onUsersPage(event: { page?: number; rows?: number }): void {
+    if (event.rows && this.pageSizes.includes(event.rows)) this.userPageSize = event.rows;
+    this.userPage = (event.page ?? 0) + 1;
+  }
+  resetUsersPage(): void { this.userPage = 1; }
+
+  get filteredRoles(): AdminRole[] {
+    const query = this.roleQuery.trim().toLowerCase();
+    return this.roles.filter(role => !query || role.name.toLowerCase().includes(query)
+      || (role.label ?? '').toLowerCase().includes(query) || (role.description ?? '').toLowerCase().includes(query));
+  }
+  get pagedRoles(): AdminRole[] { return this.pageSlice(this.filteredRoles, this.rolePage, this.rolePageSize); }
+  get rolesPageCount(): number { return this.pageCount(this.filteredRoles.length, this.rolePageSize); }
+  onRolesPage(event: { page?: number; rows?: number }): void {
+    if (event.rows && this.pageSizes.includes(event.rows)) this.rolePageSize = event.rows;
+    this.rolePage = (event.page ?? 0) + 1;
+  }
+
+  get pagedSigners(): SignerSummary[] { return this.pageSlice(this.signers, this.signerPage, this.signerPageSize); }
+  get signersPageCount(): number { return this.pageCount(this.signers.length, this.signerPageSize); }
+  onSignersPage(event: { page?: number; rows?: number }): void {
+    if (event.rows && this.pageSizes.includes(event.rows)) this.signerPageSize = event.rows;
+    this.signerPage = (event.page ?? 0) + 1;
+  }
+
+  get pagedTemplates(): TemplateSummary[] { return this.pageSlice(this.templates, this.templatePage, this.templatePageSize); }
+  get templatesPageCount(): number { return this.pageCount(this.templates.length, this.templatePageSize); }
+  onTemplatesPage(event: { page?: number; rows?: number }): void {
+    if (event.rows && this.pageSizes.includes(event.rows)) this.templatePageSize = event.rows;
+    this.templatePage = (event.page ?? 0) + 1;
+  }
+
+  get filteredCatalogItems(): CatalogItem[] {
+    const query = this.catalogItemQuery.trim().toLowerCase();
+    return (this.selectedCatalog?.items ?? []).filter(item =>
+      (!query || item.code.toLowerCase().includes(query) || item.value.toLowerCase().includes(query))
+      && (this.catalogItemStatus === null || item.status === this.catalogItemStatus));
+  }
+  get pagedCatalogItems(): CatalogItem[] {
+    return this.pageSlice(this.filteredCatalogItems, this.catalogPage, this.catalogPageSize);
+  }
+  get catalogItemsPageCount(): number {
+    return this.pageCount(this.filteredCatalogItems.length, this.catalogPageSize);
+  }
+  onCatalogPage(event: { page?: number; rows?: number }): void {
+    if (event.rows && this.pageSizes.includes(event.rows)) this.catalogPageSize = event.rows;
+    this.catalogPage = (event.page ?? 0) + 1;
+  }
+  resetCatalogPage(): void { this.catalogPage = 1; }
+
+  get filteredNotices(): { requestId: number; caseId: number; applicantName: string; analystName: string;
+    identifier: string; confirmedAt: string; readByAnalyst: boolean }[] {
+    const notices = this.notifications?.notices ?? [];
+    const query = this.notificationQuery.trim().toLowerCase();
+    return notices.filter(notice => {
+      const matchesRead = this.notificationReadFilter === 'TODOS'
+        || (this.notificationReadFilter === 'LEIDO' && notice.readByAnalyst)
+        || (this.notificationReadFilter === 'PENDIENTE' && !notice.readByAnalyst);
+      const matchesQuery = !query || [notice.applicantName, notice.analystName ?? '', notice.identifier,
+        String(notice.requestId), String(notice.caseId)].some(value => value.toLowerCase().includes(query));
+      return matchesRead && matchesQuery;
+    });
+  }
+  get pagedNotices() {
+    return this.pageSlice(this.filteredNotices, this.notificationPage, this.notificationPageSize);
+  }
+  get noticesPageCount(): number {
+    return this.pageCount(this.filteredNotices.length, this.notificationPageSize);
+  }
+  onNoticesPage(event: { page?: number; rows?: number }): void {
+    if (event.rows && this.pageSizes.includes(event.rows)) this.notificationPageSize = event.rows;
+    this.notificationPage = (event.page ?? 0) + 1;
+  }
+  resetNoticesPage(): void { this.notificationPage = 1; }
+
+  get filteredBackups(): BackupView[] {
+    return this.backups.filter(backup => this.backupStatusFilter === null || backup.status === this.backupStatusFilter);
+  }
+  get pagedBackups(): BackupView[] {
+    return this.pageSlice(this.filteredBackups, this.backupPage, this.backupPageSize);
+  }
+  get backupsPageCount(): number {
+    return this.pageCount(this.filteredBackups.length, this.backupPageSize);
+  }
+  onBackupsPage(event: { page?: number; rows?: number }): void {
+    if (event.rows && this.pageSizes.includes(event.rows)) this.backupPageSize = event.rows;
+    this.backupPage = (event.page ?? 0) + 1;
+  }
+  resetBackupsPage(): void { this.backupPage = 1; }
 
   // ---------------------------------------------------------------- Utilidades
   roleNames(user: AdminUser): string {

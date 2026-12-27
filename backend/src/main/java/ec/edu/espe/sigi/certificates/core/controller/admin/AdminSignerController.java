@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,6 +47,13 @@ public class AdminSignerController {
         var actor = LocalAccessControl.current().username();
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(service.create(request, actor, http.getRemoteAddr()));
+    }
+
+    @PutMapping("/{id}")
+    public SignerDTO.Summary update(@PathVariable long id, @RequestBody SignerDTO.UpdateRequest request,
+                                    HttpServletRequest http) {
+        var actor = LocalAccessControl.current().username();
+        return service.update(id, request, actor, http.getRemoteAddr());
     }
 
     @PostMapping("/{id}/deactivate")

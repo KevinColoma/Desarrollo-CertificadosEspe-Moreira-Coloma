@@ -32,7 +32,7 @@ describe('AdministrationComponent', () => {
       'overview', 'users', 'roles', 'createRole', 'deleteRole', 'permissions', 'parameters', 'signers', 'templates',
       'catalogs', 'notifications', 'audit', 'backups', 'availablePersons', 'createUser', 'updateUserRoles',
       'updateUserStatus', 'resetPassword', 'updateRolePermissions', 'updateParameter', 'signerPersons',
-      'createSigner', 'deactivateSigner', 'template', 'updateTemplate', 'upsertCatalogItem',
+      'createSigner', 'updateSigner', 'deactivateSigner', 'template', 'updateTemplate', 'upsertCatalogItem',
       'updateCatalogItem', 'importCatalogCsv', 'generateBackup', 'downloadBackup',
     ]);
     service.overview.and.returnValue(of({
@@ -86,8 +86,15 @@ describe('AdministrationComponent', () => {
     expect(component.parameters.length).toBe(1);
     expect(component.catalogs.length).toBe(1);
     expect(component.selectedCatalog?.code).toBe('DEPARTAMENTO');
+    expect(component.selectedTemplateId).toBeNull();
+    expect(component.templateDialogVisible).toBeFalse();
+    component.openTemplate(component.templates[0]);
+    fixture.detectChanges();
     expect(component.selectedTemplateId).toBe(1);
+    expect(component.templateDialogVisible).toBeTrue();
     expect(component.templateForm.controls.content.value).toContain('{{content}}');
+    component.closeTemplateDialog();
+    expect(component.templateDialogVisible).toBeFalse();
     expect(component.roleNames(component.users[0])).toBe('Superadministrador');
     expect(component.roles[0].label).toBe('Superadministrador');
     expect(component.overview?.counters.totalUsers).toBe(7);
@@ -143,15 +150,21 @@ describe('AdministrationComponent', () => {
     expect(component.roleDeleteError).toBe('');
   });
 
-  it('creates a role and selects it for permission assignment', () => {
+  it('creates a role from the modal and opens permission editing separately', () => {
     service.createRole.and.returnValue(of({ ...role, id: 7, name: 'SOPORTE', label: 'SOPORTE',
       description: 'Soporte', permissions: [] } as never));
     const component = fixture.componentInstance;
+    component.openCreateRoleDialog();
     component.newRoleForm.setValue({ name: 'soporte', description: 'Soporte' });
     component.createRole();
     expect(service.createRole).toHaveBeenCalledOnceWith('SOPORTE', 'Soporte');
     expect(component.feedbackSuccess).toContain('SOPORTE');
+    expect(component.roleDialogVisible).toBeFalse();
+    component.openRolePermissionsDialog({ ...role, id: 7, name: 'SOPORTE', label: 'SOPORTE', permissions: [] } as never);
+    expect(component.roleDialogMode).toBe('edit');
     expect(component.roleEditForm.controls.roleId.value).toBe(7);
+    expect(component.roleDialogVisible).toBeTrue();
+    component.closeRoleDialog();
   });
 
   it('loads role permissions in Spanish and shows detailed help', () => {
@@ -201,6 +214,220 @@ describe('AdministrationComponent', () => {
     reader.onload?.();
     expect(component.signerForm.controls.imageBase64.value).toBe('data:image/png;base64,AAA');
     expect(component.signerFileName).toContain('firma.png');
+  });
+
+  it('validates and reads the selected .p12 file', () => {
+    const component = fixture.componentInstance;
+    component.onSignerP12FileSelected({ target: { files: [] } } as unknown as Event);
+    component.onSignerP12FileSelected({ target: { files: [{ name: 'firma.txt', size: 10 }] } } as unknown as Event);
+    expect(component.feedbackError).toContain('.p12');
+    component.onSignerP12FileSelected({ target: { files: [{ name: 'firma.p12', size: 2 * 1024 * 1024 }] } } as unknown as Event);
+    expect(component.feedbackError).toContain('1 MB');
+
+    const reader = {
+      result: 'data:application/x-pkcs12;base64,BBB',
+      onload: null as null | (() => void),
+      onerror: null as null | (() => void),
+      readAsDataURL: jasmine.createSpy('readAsDataURL'),
+    };
+    const fileReader = spyOn(window, 'FileReader').and.returnValue(reader as unknown as FileReader);
+    const file = { name: 'directora.p12', size: 2048 } as unknown as File;
+    component.signerRemoveP12 = true;
+    component.onSignerP12FileSelected({ target: { files: [file] } } as unknown as Event);
+    expect(fileReader).toHaveBeenCalled();
+    reader.onload?.();
+    expect(component.signerP12Base64).toBe('data:application/x-pkcs12;base64,BBB');
+    expect(component.signerP12FileName).toContain('directora.p12');
+    expect(component.signerRemoveP12).toBeFalse();
+
+    const errorReader = {
+      result: null,
+      onload: null as null | (() => void),
+      onerror: null as null | (() => void),
+      readAsDataURL: jasmine.createSpy('readAsDataURL'),
+    };
+    fileReader.and.returnValue(errorReader as unknown as FileReader);
+    component.onSignerP12FileSelected({ target: { files: [file] } } as unknown as Event);
+    errorReader.onerror?.();
+    expect(component.feedbackError).toContain('No se pudo leer el archivo .p12');
+  });
+
+  it('edits the active signer, updates person and electronic signature', () => {
+    const component = fixture.componentInstance;
+    const signer = {
+      id: 5, personId: 7602, personName: 'Patricia Cevallos', position: 'Directora',
+      startDate: '2026-01-01', endDate: null, status: 'ACTIVO', contentType: 'image/png', imageBytes: 1200,
+      registeredAt: '2026-01-01T00:00:00',
+      electronicSignature: {
+        alias: 'firma', holder: 'Patricia Cevallos', issuer: 'BCE', serial: 'AB',
+        fingerprint: 'ABC123', validFrom: '2026-01-01', validTo: '2027-01-01',
+        registeredAt: '2026-02-01T00:00:00',
+      },
+    };
+    component.signers = [signer];
+    component.openSignerEdit(signer as never);
+    expect(component.editingSignerId).toBe(5);
+    expect(component.signerPersons.length).toBe(1);
+    expect(component.currentEditingElectronicSignature()?.holder).toBe('Patricia Cevallos');
+    expect(component.signerForm.controls.imageBase64.hasError('required')).toBeFalse();
+
+    component.signerForm.controls.position.setValue('');
+    component.updateSigner();
+    expect(component.feedbackError).toContain('cargo');
+
+    component.signerForm.controls.position.setValue('Directora de Investigación');
+    component.signerP12Base64 = 'data:application/x-pkcs12;base64,BBB';
+    component.signerP12Password = '';
+    component.updateSigner();
+    expect(component.feedbackError).toContain('contraseña');
+
+    component.signerP12Password = 'clave';
+    service.updateSigner.and.returnValue(of({ personName: 'Patricia Cevallos' } as never));
+    component.saveSigner();
+    expect(service.updateSigner).toHaveBeenCalledWith(5, {
+      personId: 7602, newPerson: null, position: 'Directora de Investigación', startDate: '2026-01-01',
+      contentType: null, imageBase64: null,
+      electronicSignature: { base64: 'data:application/x-pkcs12;base64,BBB', password: 'clave' },
+      removeElectronicSignature: false,
+    });
+    expect(component.feedbackSuccess).toContain('actualizado');
+    expect(component.editingSignerId).toBeNull();
+    expect(component.currentEditingElectronicSignature()).toBeNull();
+    expect(component.signerForm.controls.imageBase64.hasError('required')).toBeTrue();
+  });
+
+  it('cancels edit, removes the current electronic signature and saves a new signer person', () => {
+    const component = fixture.componentInstance;
+    const signer = {
+      id: 5, personId: 7602, personName: 'Patricia', position: 'Directora', startDate: '2026-01-01',
+      endDate: null, status: 'ACTIVO', contentType: 'image/png', imageBytes: 10,
+      registeredAt: '2026-01-01T00:00:00',
+      electronicSignature: { holder: 'Patricia', fingerprint: 'AB', validTo: '2027-01-01' },
+    };
+    component.signers = [signer as never];
+    component.openSignerEdit(signer as never);
+    component.signerForm.controls.personId.setValue(null);
+    component.updateSigner();
+    expect(component.feedbackError).toContain('persona firmante');
+    component.openSignerEdit(signer as never);
+    component.signerPersonMode = 'new';
+    component.updateSigner();
+    expect(component.feedbackError).toContain('nueva persona');
+    component.signerPersonMode = 'existing';
+    component.signerRemoveP12 = true;
+    service.updateSigner.and.returnValue(of({ personName: 'Patricia' } as never));
+    component.updateSigner();
+    expect((service.updateSigner.calls.mostRecent().args[1] as { removeElectronicSignature: boolean })
+      .removeElectronicSignature).toBeTrue();
+    service.updateSigner.calls.reset();
+
+    component.openSignerEdit(signer as never);
+    component.cancelSignerEdit();
+    expect(component.editingSignerId).toBeNull();
+    component.updateSigner();
+    expect(service.updateSigner).not.toHaveBeenCalled();
+
+    component.signerPersonMode = 'existing';
+    component.createSigner();
+    expect(component.feedbackError).toContain('Selecciona persona');
+    component.signerPersonMode = 'new';
+    component.createSigner();
+    expect(component.feedbackError).toContain('nueva persona');
+    component.signerForm.setValue({
+      personId: null, position: 'Directora', startDate: '2026-01-01', contentType: 'image/png', imageBase64: 'AAA',
+    });
+    component.signerNewPersonForm.setValue({
+      identification: '1712345678', firstNames: 'Ana', lastNames: 'Pérez',
+      teacherId: ' t-1 ', email: 'ana@espe.edu.ec', department: ' UGI ',
+    });
+    component.signerP12Base64 = 'data:application/x-pkcs12;base64,BBB';
+    component.signerP12Password = '';
+    component.createSigner();
+    expect(component.feedbackError).toContain('contraseña');
+    component.signerP12Password = 'clave';
+    service.createSigner.and.returnValue(of({ personName: 'Ana Pérez' } as never));
+    component.saveSigner();
+    expect(service.createSigner).toHaveBeenCalledWith({
+      personId: null,
+      newPerson: {
+        identification: '1712345678', teacherId: 't-1', firstNames: 'Ana', lastNames: 'Pérez',
+        email: 'ana@espe.edu.ec', department: 'UGI',
+      },
+      position: 'Directora', startDate: '2026-01-01', contentType: 'image/png', imageBase64: 'AAA',
+      electronicSignature: { base64: 'data:application/x-pkcs12;base64,BBB', password: 'clave' },
+    });
+    expect(component.feedbackSuccess).toContain('Ana Pérez');
+    expect(component.signerPersonMode).toBe('existing');
+
+    component.openSignerEdit(signer as never);
+    component.signerForm.controls.personId.setValue(null);
+    component.updateSigner();
+    expect(component.feedbackError).toContain('persona firmante');
+    component.cancelSignerEdit();
+    service.createSigner.calls.reset();
+    component.signerPersonMode = 'existing';
+    component.signerForm.setValue({
+      personId: 7602, position: 'Directora', startDate: '2026-01-01', contentType: 'image/png', imageBase64: 'AAA',
+    });
+    component.createSigner();
+    expect(service.createSigner).toHaveBeenCalledWith(jasmine.objectContaining({ personId: 7602, newPerson: null }));
+  });
+
+  it('opens the unified dialogs, keeps state while saving and restores focus', () => {
+    const component = fixture.componentInstance;
+    document.body.appendChild(fixture.nativeElement);
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    const event = { currentTarget: trigger } as unknown as Event;
+    component.showUserPassword = true;
+    component.openNewUserDialog(event);
+    expect(component.userDialogVisible).toBeTrue();
+    expect(component.showUserPassword).toBeFalse();
+    component.userSaving = true;
+    component.closeUserDialog();
+    expect(component.userDialogVisible).toBeTrue();
+    component.userSaving = false;
+    component.closeUserDialog();
+    expect(component.userDialogVisible).toBeFalse();
+    component.restoreDialogFocus();
+    expect(document.activeElement).toBe(trigger);
+    component.openCreateRoleDialog(event);
+    expect(component.roleDialogVisible).toBeTrue();
+    expect(component.roleDialogMode).toBe('create');
+    component.roleSaving = true;
+    component.closeRoleDialog();
+    expect(component.roleDialogVisible).toBeTrue();
+    component.roleSaving = false;
+    component.closeRoleDialog();
+    component.selectedRoleLabel();
+    component.roleEditForm.controls.roleId.setValue(6);
+    expect(component.selectedRoleLabel()).toBe('Superadministrador');
+    component.openNewSignerDialog(event);
+    expect(component.signerDialogVisible).toBeTrue();
+    component.cancelSignerEdit();
+    expect(component.signerDialogVisible).toBeFalse();
+    component.openNewCatalogItemDialog(event);
+    expect(component.catalogItemDialogVisible).toBeTrue();
+    component.cancelItemEdit();
+    expect(component.catalogItemDialogVisible).toBeFalse();
+    component.openCsvDialog(event);
+    expect(component.csvDialogVisible).toBeTrue();
+    component.importSaving = true;
+    component.closeCsvDialog();
+    expect(component.csvDialogVisible).toBeTrue();
+    component.importSaving = false;
+    component.closeCsvDialog();
+    expect(component.csvDialogVisible).toBeFalse();
+    component.openPermissionInfo(component.permissions[0], event);
+    expect(component.permissionInfoVisible).toBeTrue();
+    component.permissionInfoVisible = false;
+    component.restoreDialogFocus();
+    component.openSignerEdit({ id: 1, personId: 7602, personName: 'Patricia', position: 'Directora',
+      startDate: '2026-01-01', endDate: null, status: 'ACTIVO', contentType: 'image/png', imageBytes: 10,
+      registeredAt: '2026-01-01T00:00:00', electronicSignature: null } as never, event);
+    expect(component.signerDialogVisible).toBeTrue();
+    component.cancelSignerEdit();
+    trigger.remove();
   });
 
   it('does not call the backend with an incomplete user form', () => {
@@ -304,10 +531,18 @@ describe('AdministrationComponent', () => {
     component.importCatalog();
 
     const parameter = component.parameters[0];
+    expect(component.hasParameterChanges()).toBeFalse();
+    component.saveParameters();
+    expect(service.updateParameter).not.toHaveBeenCalled();
     component.onParameterInput(parameter.key, { target: { value: 'CERTX' } } as unknown as Event);
+    expect(component.hasParameterChanges()).toBeTrue();
+    expect(component.dirtyParameterCount()).toBe(1);
     component.onParameterBooleanChange('OTRO', 'true');
+    component.discardParameterChanges();
+    expect(component.hasParameterChanges()).toBeFalse();
+    component.onParameterInput(parameter.key, { target: { value: 'CERTX' } } as unknown as Event);
     service.updateParameter.and.returnValue(of({ ...parameter, key: 'CERTIFICADO_PREFIJO', value: 'CERTX' } as never));
-    component.saveParameter(parameter);
+    component.saveParameters();
     expect(service.updateParameter).toHaveBeenCalledWith('CERTIFICADO_PREFIJO', 'CERTX');
     expect(component.feedbackSuccess).toContain('actualizada');
 
@@ -361,6 +596,67 @@ describe('AdministrationComponent', () => {
     component.selectedCatalog = null;
     component.selectCatalog('INEXISTENTE');
     expect(component.selectedCatalog).toBeNull();
+  });
+
+  it('filters and paginates administration tables', () => {
+    const component = fixture.componentInstance;
+    component.userQuery = 'admin'; expect(component.filteredUsers.length).toBe(1);
+    component.userStatusFilter = 'INACTIVO'; expect(component.filteredUsers.length).toBe(0);
+    component.userStatusFilter = 'TODOS'; component.userRoleFilter = 6; expect(component.filteredUsers.length).toBe(1);
+    component.userRoleFilter = null; component.userPendingOnly = true; expect(component.filteredUsers.length).toBe(0);
+    component.userPendingOnly = false;
+    component.roleQuery = 'super'; expect(component.filteredRoles.length).toBe(1);
+    component.notifications = { totalSigned: 1, unreadNotices: 1, pendingSignatures: 0, notices: [
+      { requestId: 1, caseId: 2, applicantName: 'Ana', analystName: 'Luis', identifier: 'CERT-1',
+        confirmedAt: '2026-01-01T10:00:00', readByAnalyst: false },
+      { requestId: 2, caseId: 3, applicantName: 'Beto', analystName: 'Luis', identifier: 'CERT-2',
+        confirmedAt: '2026-01-02T10:00:00', readByAnalyst: true }] };
+    component.notificationReadFilter = 'PENDIENTE'; expect(component.filteredNotices.length).toBe(1);
+    component.notificationQuery = 'beto'; component.notificationReadFilter = 'TODOS';
+    expect(component.filteredNotices.length).toBe(1);
+    component.onNoticesPage({ page: 1, rows: 10 }); expect(component.notificationPage).toBe(2);
+    component.onAuditPageSize({ target: { value: '50' } } as unknown as Event);
+    expect(component.auditPageSize).toBe(50);
+    component.auditForm.setValue({ action: 'LOGIN_OK', username: 'admin', from: '', to: '' });
+    component.clearAuditFilters(); expect(component.auditForm.controls.action.value).toBe('');
+    component.backupStatusFilter = 'ERROR'; expect(component.filteredBackups.length).toBe(0);
+    component.selectedCatalog = component.catalogs[0]; component.catalogItemQuery = 'comp';
+    expect(component.filteredCatalogItems.length).toBe(1);
+    component.onUsersPage({ page: 1, rows: 20 }); expect(component.userPageSize).toBe(20);
+    component.onRolesPage({ page: 0, rows: 10 }); expect(component.rolePage).toBe(1);
+    component.onSignersPage({ page: 0, rows: 10 }); component.onTemplatesPage({ page: 0, rows: 10 });
+    component.onCatalogPage({ page: 0, rows: 10 }); component.onBackupsPage({ page: 0, rows: 10 });
+    expect(component.roleFilterOptions.length).toBe(2);
+  });
+
+  it('toggles inline role selections for new and existing users', () => {
+    const component = fixture.componentInstance;
+    component.userForm.controls.roleIds.setValue([]);
+    component.toggleNewUserRole(3, true);
+    component.toggleNewUserRole(3, true);
+    expect(component.isNewUserRoleSelected(3)).toBeTrue();
+    expect(component.selectedNewUserRoleCount()).toBe(1);
+    component.toggleNewUserRole(3, false);
+    expect(component.isNewUserRoleSelected(3)).toBeFalse();
+    component.userRolesForm.controls.roleIds.setValue([6]);
+    expect(component.isUserRoleSelected(6)).toBeTrue();
+    expect(component.selectedUserRoleCount()).toBe(1);
+    component.toggleUserRole(6, false);
+    expect(component.selectedUserRoleCount()).toBe(0);
+  });
+
+  it('reloads parameters after a partial save failure', () => {
+    const component = fixture.componentInstance;
+    const parameter = component.parameters[0];
+    component.onParameterInput(parameter.key, { target: { value: 'OTRO' } } as unknown as Event);
+    service.updateParameter.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 500, error: { message: 'Fallo al guardar' },
+    })));
+    service.parameters.calls.reset();
+    component.saveParameters();
+    expect(component.feedbackError).toBe('Fallo al guardar');
+    expect(service.parameters).toHaveBeenCalled();
+    expect(component.hasParameterChanges()).toBeFalse();
   });
 
 });

@@ -10,7 +10,17 @@ export interface DepartmentProduction {
 }
 export interface PublicationYear { year: number; count: number; }
 export interface QuartileCount { quartile: string; count: number; }
+export interface YearCount { year: number; count: number; }
+export interface DashboardOperational {
+  pendingSignatures: number; receivedCases: number; assignedCases: number; inReviewCases: number;
+  openCases: number; closedCases: number; issuedCertificates: number; groupedCertificates: number;
+}
+export interface DashboardQuality {
+  booksWithIsbn: number; publicationsWithDoi: number; publicationsWithQuartile: number;
+  projectsWithDepartment: number; totalBooks: number; totalPublications: number; totalProjects: number;
+}
 export interface DirectorDashboard {
+  generatedAt?: string;
   totalProjects: number;
   finishedProjects: number;
   ongoingProjects: number;
@@ -19,7 +29,12 @@ export interface DirectorDashboard {
   productionByDepartment?: DepartmentProduction[];
   publicationsByYear?: PublicationYear[];
   publicationsByQuartile?: QuartileCount[];
+  projectsByYear?: YearCount[];
+  operational?: DashboardOperational;
+  quality?: DashboardQuality;
 }
+export interface DirectorDashboardFilters { year: number | null; department: string | null; }
+export interface PendingSignatureFilters { query: string | null; from: string | null; to: string | null; }
 export interface PendingSignature {
   caseId: number; requestId: number; reviewId: number;
   applicantName: string; title: string; analystName: string; reviewedAt: string;

@@ -1,4 +1,4 @@
-�# CI/CD del módulo de certificados
+# CI/CD del módulo de certificados
 
 Este documento describe la integración continua configurada en `.github/` para el
 repositorio `sigi-certificados` (backend Spring Boot 3 + Java 17 sobre Oracle y frontend
@@ -31,10 +31,10 @@ Los pipelines de calidad y seguridad se ejecutan en `push` y `pull_request` haci
   1. **Pinned external references (CI)**: falla si alguna action no está fijada por SHA de
      40 hex o alguna imagen Docker de los workflows no está fijada por digest (existe un
      job equivalente en Security para cubrir también ese workflow).
-  2. **Backend tests (Java 17)**: `./gradlew --no-daemon test jacocoTestReport` (90 tests
+  2. **Backend tests (Java 17)**: `./gradlew --no-daemon test jacocoTestReport` (176 tests
      unitarios, sin base de datos) y subida de `jacocoTestReport.xml` (7 días).
   3. **Frontend tests and build (Angular 17, Node 22)**: `npm ci`, Karma con
-     `ChromeHeadlessCI --code-coverage` (278 specs), build `--configuration production`,
+     `ChromeHeadlessCI --code-coverage` (271 specs), build `--configuration production`,
      artefactos de cobertura (`lcov.info`, `cobertura-coverage.xml`) y `dist` (7 días).
   4. **Static analysis and lint**: SpotBugs (backend) + `tsc --noEmit` (app y specs) +
      Angular ESLint (`npm run lint`). No se ejecuta `prettier --check` porque el código
@@ -42,7 +42,7 @@ Los pipelines de calidad y seguridad se ejecutan en `push` y `pull_request` haci
      proyecto, por lo que la calidad estática se cubre con tipos, ESLint y SpotBugs.
   5. **Oracle migrations and startup smoke**: servicio efímero Oracle XE 21 fijado por
      digest con healthcheck; arranca el jar con perfil `local` apuntando al Oracle
-     efímero y espera `/actuator/health` en `UP`, validando Flyway V1�V3 y el contexto
+     efímero y espera `/actuator/health` en `UP`, validando Flyway V1–V5 y el contexto
      Spring. Requiere Docker y ~2 GB de RAM en el runner.
 
 ### `.github/workflows/security.yml`
@@ -51,7 +51,7 @@ Disparadores: `push`/`pull_request` a `main`/`develop`, `schedule` semanal (lune
 08:00 UTC = 03:00 America/Guayaquil) y `workflow_dispatch`.
 
 - **Secret scan (gitleaks 8.24.2)**: descarga el binario Linux x64 verificando su SHA-256
-  (`fa0500f6⬦`), ejecuta `gitleaks git . --redact` sobre el historial completo
+  (`fa0500f6…`), ejecuta `gitleaks git . --redact` sobre el historial completo
   (`fetch-depth: 0`). Si existen `.gitleaks.toml` o `.gitleaks-baseline.json` en la raíz
   se usan automáticamente. El `.gitleaks.toml` del repositorio extiende las reglas por
   defecto con una allowlist acotada al falso positivo del fixture
@@ -61,11 +61,11 @@ Disparadores: `push`/`pull_request` a `main`/`develop`, `schedule` semanal (lune
   - Frontend: `npm audit --omit=dev --json` + `.github/scripts/audit-npm-policy.mjs`.
     Bloquea solo vulnerabilidades corregibles dentro del rango actual
     (`fixAvailable === true` o `isSemVerMajor === false`); las que requieren un salto de
-    versión mayor (hoy Angular 17 �  22) y las que no tienen corrección se reportan como
+    versión mayor (hoy Angular 17 → 22) y las que no tienen corrección se reportan como
     advertencias en el resumen y en el JSON. Se ejecuta además `npm audit --json`
     informativo sin bloquear.
   - Backend: Gradle genera un SBOM CycloneDX (`cyclonedxBom`) y Trivy 0.77.0 (descargado
-    con SHA-256 `c9504e6f⬦`) ejecuta `trivy sbom`. `.github/scripts/trivy-vuln-policy.mjs`
+    con SHA-256 `c9504e6f…`) ejecuta `trivy sbom`. `.github/scripts/trivy-vuln-policy.mjs`
     bloquea vulnerabilidades con `FixedVersion` que no estén en la línea base
     `.github/audit-baseline/trivy-backend-baseline.json`; las que no tienen corrección y
     las incluidas en la línea base son advertencias. El resumen indica entradas de la
@@ -84,7 +84,7 @@ Disparadores: `push`/`pull_request` a `main`/`develop`, `schedule` semanal (lune
   (si el proyecto se creó con `main`, borrar la rama corta `develop` y renombrar la rama
   principal a `develop` en Branches). El workflow envía
   `sonar.projectVersion=${{ github.sha }}` para que la definición de código nuevo
-  **Previous version** (Administration �  New Code en SonarCloud) avance en cada ejecución:
+  **Previous version** (Administration → New Code en SonarCloud) avance en cada ejecución:
   el primer análisis de la rama principal reporta la deuda histórica (bugs y
   vulnerabilidades heredadas, cobertura global) en el panel de SonarCloud y las
   ejecuciones siguientes evalúan solo los cambios del commit. La **cobertura** (no el
@@ -118,10 +118,10 @@ solo en push/manual (nunca en PR).
 | actions/setup-node | `49933ea5288caeca8642d1e84afbd3f7d6820020` (v4.4.0) |
 | actions/upload-artifact | `ea165f8d65b6e75b540449e92b4886f43607fa02` (v4.6.2) |
 | SonarSource/sonarqube-scan-action | `df8fcbf68e4d0aa897a60b23717c13dec6bfe079` (v9.0.0) |
-| gitleaks | 8.24.2 (SHA-256 `fa0500f6⬦`) |
-| Trivy | 0.77.0 (SHA-256 `c9504e6f⬦`) |
-| Semgrep (imagen) | `semgrep/semgrep:1.190.0@sha256:7addb2e7⬦` |
-| Oracle XE (servicio CI) | `gvenzl/oracle-xe:21-slim@sha256:ecdf4302⬦` |
+| gitleaks | 8.24.2 (SHA-256 `fa0500f6…`) |
+| Trivy | 0.77.0 (SHA-256 `c9504e6f…`) |
+| Semgrep (imagen) | `semgrep/semgrep:1.190.0@sha256:7addb2e7…` |
+| Oracle XE (servicio CI) | `gvenzl/oracle-xe:21-slim@sha256:ecdf4302…` |
 | Gradle plugins | SpotBugs 6.5.15 (tool 4.8.6), CycloneDX 3.6.1, JaCoCo 0.8.12 |
 | Node / Java | Node 22 / Temurin 17 |
 | ESLint Angular | `@angular-eslint/*` 17.5.3, ESLint 8.57.0, `@typescript-eslint/*` 7.11.0 |
@@ -170,7 +170,7 @@ del servicio, no secretos reales; la base se descarta al terminar el job.
 - Todos los reportes se suben como artefactos con retención de 7 a 14 días y el resumen
   se publica en `GITHUB_STEP_SUMMARY`.
 
-## 7. Flujo `develop` �  `main` (pruebas �  producción)
+## 7. Flujo `develop` → `main` (pruebas → producción)
 
 1. Trabajar en ramas de feature con PR hacia `develop` (CI y Security obligatorios).
 2. Al estabilizar, abrir PR de `develop` hacia `main`; los mismos checks deben pasar.
@@ -184,9 +184,9 @@ del servicio, no secretos reales; la base se descarta al terminar el job.
    (esta última con su commit vacío inicial). Mientras `main` esté vacía no contiene
    workflows, por lo que el **schedule semanal y `workflow_dispatch` pueden no estar
    disponibles**; para tenerlos activos desde el inicio, cambia la rama por defecto del
-   repositorio a `develop` en **Settings �  General �  Default branch** (o espera a que
+   repositorio a `develop` en **Settings → General → Default branch** (o espera a que
    `main` reciba la primera versión).
-2. En **Settings �  Branches** crear reglas para `main` y `develop`:
+2. En **Settings → Branches** crear reglas para `main` y `develop`:
    - Requerir pull request antes de merge.
    - Requerir estos checks: `Pinned external references (CI)`,
      `Pinned external references (Security)`, `Backend tests (Java 17)`,
@@ -195,12 +195,12 @@ del servicio, no secretos reales; la base se descarta al terminar el job.
      `Dependency audit (npm + Trivy SBOM)`, `Semgrep SAST`.
    - No exigir `SonarCloud (optional quality gate)` si Sonar no está activado.
    - Opcional: bloquear force-push y exigir firma/linealidad.
-3. En **Settings �  Secrets and variables �  Actions**:
+3. En **Settings → Secrets and variables → Actions**:
    - Variable opcional `CI_RUNNER` (si se usa runner propio).
    - Para SonarCloud: variable `SONAR_ENABLED=true`, variables `SONAR_PROJECT_KEY` y
      `SONAR_ORGANIZATION`, y secreto `SONAR_TOKEN`. Crear antes el proyecto en
      SonarCloud con análisis CI y quality gate.
-4. En **Settings �  Security** habilitar Dependabot alerts y Dependabot security updates;
+4. En **Settings → Security** habilitar Dependabot alerts y Dependabot security updates;
    `.github/dependabot.yml` ya programa actualizaciones semanales agrupadas (Gradle, npm,
    GitHub Actions y Docker en `docker-compose.yml`). Las versiones/digests fijados en los
    workflows (Oracle, Semgrep, gitleaks, Trivy) y las reglas remotas de Semgrep

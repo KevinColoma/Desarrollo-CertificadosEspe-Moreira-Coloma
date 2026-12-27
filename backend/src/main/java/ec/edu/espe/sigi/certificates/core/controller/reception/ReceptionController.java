@@ -30,6 +30,10 @@ public class ReceptionController {
                 .without(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
                 .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
     }
+    @GetMapping("/applicants")
+    public ResponseEntity<List<ApplicantCandidate>> searchApplicants(@RequestParam String q) {
+        return ok(service.searchApplicants(q));
+    }
     @GetMapping("/applicant")
     public ResponseEntity<Applicant> applicant(@RequestParam String identification) {
         return ok(service.applicant(identification));
@@ -67,6 +71,6 @@ public class ReceptionController {
     ResponseEntity<ApiErrorDTO> invalid() { return error(400, "Faltan datos válidos para consultar el registro."); }
     private ResponseEntity<ApiErrorDTO> error(int status, String message) {
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
-                .body(new ApiErrorDTO("Recepción", message, List.of()));
+                .body(new ApiErrorDTO("Analista", message, List.of()));
     }
 }

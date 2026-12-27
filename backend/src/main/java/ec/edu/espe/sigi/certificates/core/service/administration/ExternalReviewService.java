@@ -23,6 +23,7 @@ public class ExternalReviewService {
     private final Clock clock;
     private final BooleanSupplier signatureRequired;
     private final Supplier<String> certificatePrefix;
+    private final ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications;
     public static class Conflict extends RuntimeException {
         public Conflict() { super("La solicitud ya fue resuelta o el caso no está en revisión. Actualiza el detalle."); }
     }
@@ -42,9 +43,17 @@ public class ExternalReviewService {
     public ExternalReviewService(ExternalReviewRepository repository,AdministrativeCaseRepository cases,
                                  ExternalReviewAccess access,PlatformTransactionManager manager,Clock clock,
                                  BooleanSupplier signatureRequired,Supplier<String> certificatePrefix) {
+        this(repository, cases, access, manager, clock, signatureRequired, certificatePrefix, null);
+    }
+    public ExternalReviewService(ExternalReviewRepository repository,AdministrativeCaseRepository cases,
+                                 ExternalReviewAccess access,PlatformTransactionManager manager,Clock clock,
+                                 BooleanSupplier signatureRequired,Supplier<String> certificatePrefix,
+                                 ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications) {
         this.repository=repository; this.cases=cases; this.access=access; this.clock=clock;
         this.signatureRequired=Objects.requireNonNull(signatureRequired, "signatureRequired");
         this.certificatePrefix=Objects.requireNonNull(certificatePrefix, "certificatePrefix");
+        this.notifications = notifications == null
+                ? ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort.NO_OP : notifications;
         write=new TransactionTemplate(manager); read=new TransactionTemplate(manager);
         read.setReadOnly(true); read.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -100,6 +109,13 @@ public class ExternalReviewService {
                     transition(caseId,requestId,actor,STATE_APPROVED,STATE_ISSUED);
                 }
             } else transition(caseId,requestId,actor,initial,finalState);
+            long reviewOrdinal=second ? 2L : 1L;
+            if(decision.resolution()==Resolution.EMITIR && requiresSignature)
+                notifications.requestPendingSignature(caseId,requestId,reviewOrdinal,actor);
+            else if(decision.resolution()==Resolution.OBSERVAR)
+                notifications.requestObserved(caseId,requestId,reviewOrdinal,actor);
+            else if(decision.resolution()==Resolution.NO_EMITIR)
+                notifications.requestDenied(caseId,requestId,reviewOrdinal,actor);
             return current(caseId,requestId,actor);
         });
     }

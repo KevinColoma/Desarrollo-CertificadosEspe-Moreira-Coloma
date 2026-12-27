@@ -52,6 +52,17 @@ public class GroupedCertificateController {
                 .body(result.pdf());
     }
 
+    @GetMapping(value = "/{groupedId}/pdf")
+    public ResponseEntity<byte[]> existing(@PathVariable long groupedId) {
+        var result = service.existing(groupedId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
+                .header("X-Content-Type-Options", "nosniff")
+                .header("X-Certificate-Id", Long.toString(result.id()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename("certificado-agrupado-" + result.id() + ".pdf").build().toString())
+                .body(result.pdf());
+    }
+
     private java.util.List<Long> selection(byte[] body) {
         GroupedCertificateRequestDTO input;
         try {

@@ -43,6 +43,7 @@ final class JdbcExternalCertificateSource {
                 rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)), caseId, requestId, analystId);
         var rows = jdbc.query("""
                 SELECT s.fecha_solicitud, s.id_participacion, cert.id_certificado, cert.identificador, cert.fecha_emision,
+                  cert.id_director_firmante AS director_signer_id,
                   titular.nombres, titular.apellidos, titular.departamento,
                   firmante.nombres firmante_nombres, firmante.apellidos firmante_apellidos, confirmacion.confirmed_at,
                   p.estado, p.observacion, p.fecha_inicio_participacion, p.fecha_fin_participacion,
@@ -58,7 +59,8 @@ final class JdbcExternalCertificateSource {
                  JOIN CERTIFICADOS.PERSONA titular ON titular.id_persona = s.id_persona
                  LEFT JOIN CERTIFICADOS.CERTIFICADO cert ON cert.id_solicitud = s.id_solicitud
                  LEFT JOIN CERTIFICADOS.CONFIRMACION_FIRMA confirmacion ON confirmacion.id_solicitud = s.id_solicitud
-                 LEFT JOIN CERTIFICADOS.PERSONA firmante ON firmante.id_persona = confirmacion.actor_id
+                 LEFT JOIN CERTIFICADOS.DIRECTOR_FIRMANTE director ON director.id_director_firmante = cert.id_director_firmante
+                 LEFT JOIN CERTIFICADOS.PERSONA firmante ON firmante.id_persona = director.id_persona
                  LEFT JOIN CERTIFICADOS.PROYECTO_INVESTIGACION pr ON pr.id_proyecto = p.id_proyecto
                  LEFT JOIN CERTIFICADOS.ACTIVIDAD_CERTIFICABLE a ON a.id_actividad = p.id_actividad
                  LEFT JOIN CERTIFICADOS.LIBRO l ON l.id_actividad = a.id_actividad AND a.categoria = 'LIBRO'
@@ -103,7 +105,8 @@ final class JdbcExternalCertificateSource {
                             : rs.getString("firmante_nombres") + " " + rs.getString("firmante_apellidos");
                     var signer = confirmedAt != null && signerName != null
                             ? new CertificateSigner(signerName, "Director de Investigación",
-                            confirmedAt.atZone(zone).toOffsetDateTime())
+                            confirmedAt.atZone(zone).toOffsetDateTime(),
+                            nullableLong(rs, "director_signer_id"))
                             : null;
                     return new ExternalReviewRepository.PdfSource(metadata, new CertificatePreviewContext(
                             rs.getString("nombres") + " " + rs.getString("apellidos"), participation,

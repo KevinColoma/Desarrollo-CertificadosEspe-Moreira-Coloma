@@ -98,6 +98,9 @@ public class LocalSecurityConfig {
                         .requestMatchers(HttpMethod.POST, PRIVATE + "/me/grouped-certificates/generate",
                                 PRIVATE + "/me/grouped-certificates/preview")
                         .hasAuthority(IdentityPermission.GENERATE_OWN_GROUPED_CERTIFICATE.name())
+                        .requestMatchers(HttpMethod.GET, PRIVATE + "/me/certificates",
+                                PRIVATE + "/me/grouped-certificates/*/pdf")
+                        .hasAuthority(IdentityPermission.VIEW_OWN_INTERNAL_REQUESTS.name())
                         .requestMatchers(PRIVATE + "/reception/**").hasAuthority(PERMISSION)
                         .requestMatchers(PRIVATE + "/admin/**").hasAuthority(IdentityPermission.ADMIN_PANEL.name())
                         .requestMatchers(HttpMethod.GET, CASES + "/analysts").hasAuthority(ASSIGN)
@@ -112,10 +115,7 @@ public class LocalSecurityConfig {
                                 CASES + "/*/requests/*/certificate-preview.pdf").hasAuthority(DOWNLOAD)
                         .requestMatchers(HttpMethod.GET, PRIVATE + "/director/dashboard").hasAuthority(DASHBOARD)
                         .requestMatchers(PRIVATE + "/director/**").hasAuthority(SIGN)
-                        .requestMatchers(HttpMethod.GET, PRIVATE + "/certificate-notifications")
-                        .hasAnyAuthority(SIGN, VIEW_ASSIGNED)
-                        .requestMatchers(HttpMethod.POST, PRIVATE + "/certificate-notifications/*/read")
-                        .hasAuthority(VIEW_ASSIGNED)
+                        .requestMatchers(PRIVATE + "/certificate-notifications/**").authenticated()
                         .anyRequest().denyAll())
                 .addFilterBefore(new LocalAuthFilter(new org.springframework.security.web.util.matcher.OrRequestMatcher(
                         new AntPathRequestMatcher(PRIVATE + "/**"),

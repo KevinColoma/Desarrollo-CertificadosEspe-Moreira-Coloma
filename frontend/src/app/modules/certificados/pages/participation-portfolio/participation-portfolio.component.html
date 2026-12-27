@@ -3,26 +3,14 @@
   <h1 id="portfolio-title">Mis participaciones de investigación</h1>
   <p>Consulta tus participaciones registradas y los detalles de cada una.</p>
   @if (canGenerate) {
-    <section class="surface-50 border-round p-3 mb-3" aria-label="Selección para certificado">
-      <h2>Seleccionar participaciones</h2>
-      <p>Marca proyectos o actividades para incluirlos en un solo certificado. La selección se conserva al filtrar o cambiar de página (máximo 50).</p>
-      <output>{{ selectedIds.length }} participación(es) seleccionada(s).</output>
-      @if (selectedItems.length) {
-        <ul>
-          @for (item of selectedItems; track item.participationId) {
-            <li>{{ item.name }} · {{ categoryLabel(item.category) }} · N.º {{ item.participationId }}
-              <button pButton type="button" class="p-button-text p-button-sm" label="Quitar"
-                [attr.aria-label]="'Quitar ' + item.name" [disabled]="generating"
-                (click)="toggleSelection(item, false)"></button>
-            </li>
-          }
-        </ul>
-      }
-      <button pButton type="button" label="Limpiar selección" class="p-button-text"
-        [disabled]="generating || !selectedIds.length" (click)="clearSelection()"></button>
-      <app-grouped-certificate [participationIds]="selectedIds" [revision]="session!.revision"
-        (busyChange)="generating = $event" />
-    </section>
+    <div class="selection-toolbar">
+      <button #selectionButton pButton type="button"
+        [label]="'Selección para certificado (' + selectedIds.length + ')'" icon="pi pi-check-square"
+        class="p-button-outlined"
+        [attr.aria-label]="'Abrir selección para certificado, ' + selectedIds.length + ' participación(es) seleccionada(s)'"
+        (click)="openSelection(selectionButton)"></button>
+      <span class="text-color-secondary">Marca participaciones en la tabla para generar un certificado agrupado.</span>
+    </div>
   }
 
   <form class="portfolio-filters" [formGroup]="filters" aria-label="Filtros del portafolio">
@@ -38,6 +26,20 @@
     </div>
     <button pButton type="button" label="Limpiar filtros" class="p-button-outlined"
       [disabled]="!hasFilters" (click)="clearFilters()"></button>
+  </form>
+  <form class="portfolio-filters portfolio-advanced" [formGroup]="advancedFilters"
+    aria-label="Búsqueda y año en el portafolio" (ngSubmit)="applyAdvancedFilters()">
+    <div>
+      <label for="portfolio-query">Buscar por nombre</label>
+      <input pInputText id="portfolio-query" formControlName="query" maxlength="100"
+        placeholder="Nombre de proyecto o actividad" />
+    </div>
+    <div>
+      <label for="portfolio-year">Año</label>
+      <input pInputText type="number" id="portfolio-year" formControlName="year" min="2000" max="2100"
+        placeholder="Todos" />
+    </div>
+    <button pButton type="submit" label="Buscar" icon="pi pi-search"></button>
   </form>
 
   @if (state$ | async; as state) {
@@ -133,6 +135,40 @@
     </section>
   }
 </section>
+
+@if (canGenerate) {
+<p-dialog header="Selección para certificado" closeAriaLabel="Cerrar selección para certificado"
+  styleClass="certificate-dialog" [visible]="selectionVisible" [modal]="true" [draggable]="false"
+  [resizable]="false" [blockScroll]="true" [closable]="!generating" [closeOnEscape]="!generating"
+  [style]="{width:'46rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
+  (visibleChange)="!$event && closeSelection()" (onHide)="restoreSelectionFocus()">
+  <p>Marca proyectos o actividades para incluirlos en un solo certificado. La selección se conserva al filtrar o cambiar de página (máximo 50).</p>
+  <output aria-live="polite">{{ selectedIds.length }} participación(es) seleccionada(s).</output>
+  @if (selectedItems.length) {
+    <ul class="selection-list">
+      @for (item of selectedItems; track item.participationId) {
+        <li>{{ item.name }} · {{ categoryLabel(item.category) }} · N.º {{ item.participationId }}
+          <button pButton type="button" class="p-button-text p-button-sm" label="Quitar"
+            [attr.aria-label]="'Quitar ' + item.name" [disabled]="generating"
+            (click)="toggleSelection(item, false)"></button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="selection-empty">Aún no has seleccionado participaciones.</p>
+  }
+  <div class="selection-actions">
+    <button pButton type="button" label="Limpiar selección" class="p-button-text"
+      [disabled]="generating || !selectedIds.length" (click)="clearSelection()"></button>
+    <app-grouped-certificate [participationIds]="selectedIds" [revision]="session!.revision"
+      (busyChange)="generating = $event" />
+  </div>
+  <ng-template pTemplate="footer">
+    <button pButton type="button" label="Cerrar" class="p-button-text" [disabled]="generating"
+      (click)="closeSelection()"></button>
+  </ng-template>
+</p-dialog>
+}
 
 <app-participation-detail [participationId]="selectedId" [session]="session" (closed)="closeDetail()" (hidden)="restoreFocus()"
   (accessFailure)="accessFailure.emit($event)" />

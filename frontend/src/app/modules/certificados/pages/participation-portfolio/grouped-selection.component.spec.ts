@@ -3,6 +3,7 @@
  * Pruebas focalizadas de seleccion en el portafolio H2 y ausencia de solicitud redundante.
  */
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
@@ -67,14 +68,37 @@ describe('Grouped selection in the synthetic portfolio', () => {
     fixture.destroy();
   });
 
-  it('keeps grouped generation alongside the internal request list in the teacher journey', () => {
+  it('shows Mis certificados and opens the selection modal in the teacher journey', () => {
     const fixture = TestBed.createComponent(PortfolioEntryComponent);
     fixture.detectChanges(); respond(); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-internal-request-list')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Generar certificado');
+    http.expectOne(req => req.url === '/api/v1.0/private/me/certificates')
+      .flush({ items: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-my-certificates')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Mis certificados');
+    expect(fixture.nativeElement.textContent).toContain('Selección para certificado (0)');
     expect(fixture.nativeElement.textContent).not.toContain('Solicitar certificado');
-    http.expectNone(req => req.url.includes('/certificate-requests'));
+    expect(fixture.nativeElement.textContent).not.toContain('Solicitud N.º');
+    const portfolio = fixture.debugElement.query(By.directive(ParticipationPortfolioComponent))
+      .componentInstance as ParticipationPortfolioComponent;
+    const trigger = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(button => button.textContent?.includes('Selección para certificado'));
+    expect(trigger).toBeDefined();
+    trigger!.click();
+    fixture.detectChanges();
+    const modalText = fixture.nativeElement.textContent + document.body.textContent;
+    expect(portfolio.selectionVisible).toBeTrue();
+    expect(modalText).toContain('participación(es) seleccionada(s)');
+    portfolio.toggleSelection(row, true);
+    fixture.debugElement.query(By.directive(ParticipationPortfolioComponent)).injector
+      .get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Selección para certificado (1)');
+    expect(document.body.textContent).toContain('Selección para certificado (1)');
+    portfolio.closeSelection();
+    expect(portfolio.selectionVisible).toBeFalse();
     fixture.destroy();
+    http.expectNone(req => req.url.includes('/certificate-requests'));
   });
 
   it('does not allow selection without the generation permission', () => {

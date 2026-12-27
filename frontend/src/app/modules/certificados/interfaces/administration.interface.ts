@@ -58,6 +58,17 @@ export interface ResetPasswordResult {
   temporaryPassword: string | null;
 }
 
+export interface SignerElectronicSignature {
+  alias: string;
+  holder: string;
+  issuer: string;
+  serial: string;
+  fingerprint: string;
+  validFrom: string;
+  validTo: string;
+  registeredAt: string | null;
+}
+
 export interface SignerSummary {
   id: number;
   personId: number;
@@ -69,6 +80,7 @@ export interface SignerSummary {
   contentType: string;
   imageBytes: number;
   registeredAt: string;
+  electronicSignature: SignerElectronicSignature | null;
 }
 
 export interface SignerPerson {
@@ -77,12 +89,39 @@ export interface SignerPerson {
   fullName: string;
 }
 
+export interface SignerNewPerson {
+  identification: string;
+  teacherId: string | null;
+  firstNames: string;
+  lastNames: string;
+  email: string | null;
+  department: string | null;
+}
+
+export interface SignerP12Upload {
+  base64: string;
+  password: string;
+}
+
 export interface SignerCreateRequest {
-  personId: number;
+  personId: number | null;
+  newPerson: SignerNewPerson | null;
   position: string;
   startDate: string;
   contentType: string;
   imageBase64: string;
+  electronicSignature: SignerP12Upload | null;
+}
+
+export interface SignerUpdateRequest {
+  personId: number | null;
+  newPerson: SignerNewPerson | null;
+  position: string;
+  startDate: string;
+  contentType: string | null;
+  imageBase64: string | null;
+  electronicSignature: SignerP12Upload | null;
+  removeElectronicSignature: boolean;
 }
 
 export interface TemplateSummary {

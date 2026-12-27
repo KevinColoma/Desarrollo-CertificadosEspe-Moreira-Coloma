@@ -11,6 +11,8 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public class JdbcReceptionRepository implements ReceptionRepository {
@@ -18,6 +20,34 @@ public class JdbcReceptionRepository implements ReceptionRepository {
 
     public JdbcReceptionRepository(DataSource source) {
         jdbc = new JdbcTemplate(source);
+    }
+
+    @Override
+    public List<ApplicantCandidate> searchApplicants(String query) {
+        String escaped = query.trim().toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        String pattern = "%" + escaped + "%";
+        return jdbc.query("""
+                SELECT p.id_persona, p.cedula, p.id_docente, p.nombres || ' ' || p.apellidos,
+                       p.correo, p.departamento,
+                       (SELECT COUNT(*) FROM CERTIFICADOS.PARTICIPACION pa
+                        WHERE pa.id_persona = p.id_persona
+                          AND NOT EXISTS (SELECT 1 FROM CERTIFICADOS.SOLICITUD_CERTIFICADO s
+                                          WHERE s.id_persona = pa.id_persona
+                                            AND s.id_participacion = pa.id_participacion)) disponibles
+                FROM CERTIFICADOS.PERSONA p
+                WHERE LOWER(p.nombres || ' ' || p.apellidos) LIKE ? ESCAPE '\\'
+                   OR LOWER(p.apellidos || ' ' || p.nombres) LIKE ? ESCAPE '\\'
+                   OR LOWER(p.cedula) LIKE ? ESCAPE '\\'
+                   OR TO_CHAR(p.id_persona) LIKE ? ESCAPE '\\'
+                   OR LOWER(NVL(p.id_docente, ' ')) LIKE ? ESCAPE '\\'
+                   OR LOWER(NVL(p.correo, ' ')) LIKE ? ESCAPE '\\'
+                   OR LOWER(NVL(p.departamento, ' ')) LIKE ? ESCAPE '\\'
+                ORDER BY p.apellidos, p.nombres, p.id_persona
+                FETCH FIRST 20 ROWS ONLY
+                """, (rs, row) -> new ApplicantCandidate(rs.getLong(1), rs.getString(2), rs.getString(3),
+                rs.getString(4), rs.getString(5), rs.getString(6), rs.getLong(7)),
+                pattern, pattern, pattern, pattern, pattern, pattern, pattern);
     }
 
     @Override

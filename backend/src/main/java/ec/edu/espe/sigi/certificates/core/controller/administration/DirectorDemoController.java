@@ -27,10 +27,19 @@ public final class DirectorDemoController {
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION).build();
     public DirectorDemoController(DirectorDemoService service) { this.service=service; }
-    @GetMapping("/dashboard") public ResponseEntity<Dashboard> dashboard() { return ok(service.dashboardSummary()); }
+    @GetMapping("/dashboard") public ResponseEntity<Dashboard> dashboard(
+            @RequestParam(required=false) Integer year,
+            @RequestParam(required=false) String department) {
+        return ok(service.dashboardSummary(year, department));
+    }
     @GetMapping("/pending-signatures") public ResponseEntity<PendingPage> pending(
-            @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        return ok(service.pending(page,size));
+            @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,
+            @RequestParam(required=false) String q,
+            @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return ok(service.pending(page,size,new PendingFilter(q, from, to)));
     }
     @PostMapping(value="/cases/{caseId}/requests/{requestId}/signature",consumes=MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Signature> confirm(@PathVariable long caseId,@PathVariable long requestId,@RequestBody byte[] body) {

@@ -36,6 +36,7 @@ public final class DirectorDemoService {
     private final Clock clock;
     private final BiFunction<CertificateDocumentMetadata, CertificatePreviewContext, byte[]> previewGenerator;
     private final Supplier<String> certificatePrefix;
+    private final ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications;
     public static final class Conflict extends RuntimeException {
         public Conflict() { super("La solicitud no está pendiente de esta firma o cambió de estado. Actualiza la bandeja."); }
     }
@@ -62,18 +63,68 @@ public final class DirectorDemoService {
             PlatformTransactionManager manager, Clock clock,
             BiFunction<CertificateDocumentMetadata, CertificatePreviewContext, byte[]> previewGenerator,
             Supplier<String> certificatePrefix) {
+        this(repository, cases, reviews, signer, viewer, manager, clock, previewGenerator, certificatePrefix,
+                null);
+    }
+    public DirectorDemoService(DirectorDemoRepository repository, AdministrativeCaseRepository cases,
+            ExternalReviewRepository reviews, LongSupplier signer, LongSupplier viewer,
+            PlatformTransactionManager manager, Clock clock,
+            BiFunction<CertificateDocumentMetadata, CertificatePreviewContext, byte[]> previewGenerator,
+            Supplier<String> certificatePrefix,
+            ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications) {
         this.repository=repository; this.cases=cases; this.reviews=reviews;
         this.signer=signer; this.viewer=viewer; this.clock=clock;
         this.previewGenerator=previewGenerator;
         this.certificatePrefix=Objects.requireNonNull(certificatePrefix, "certificatePrefix");
+        this.notifications = notifications == null
+                ? ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort.NO_OP : notifications;
         write=new TransactionTemplate(manager); read=new TransactionTemplate(manager);
         read.setReadOnly(true); read.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
-    public Dashboard dashboardSummary() { viewer.getAsLong(); return read.execute(status -> repository.dashboard()); }
+    public Dashboard dashboardSummary(Integer year, String department) {
+        viewer.getAsLong();
+        if (year != null && (year < 2000 || year > 2100)) {
+            throw new BusinessException("El año debe estar entre 2000 y 2100.");
+        }
+        String trimmed = department == null ? null : department.trim();
+        if (trimmed != null && trimmed.isEmpty()) {
+            trimmed = null;
+        }
+        if (trimmed != null && trimmed.length() > 150) {
+            throw new BusinessException("El departamento no es válido.");
+        }
+        final Integer filterYear = year;
+        final String filterDepartment = trimmed;
+        return read.execute(status -> repository.dashboard(filterYear, filterDepartment));
+    }
     public PendingPage pending(int page,int size) {
+        return pending(page, size, null);
+    }
+    public PendingPage pending(int page,int size, PendingFilter filter) {
         signer.getAsLong();
         if(page<0 || size<1 || size>100) throw new BusinessException("La página o el tamaño no son válidos.");
-        return read.execute(status -> new PendingPage(repository.pending(page,size),repository.pendingCount(),page,size));
+        PendingFilter normalized = normalizePending(filter);
+        return read.execute(status -> new PendingPage(repository.pending(page,size,normalized),
+                repository.pendingCount(normalized),page,size));
+    }
+    private static PendingFilter normalizePending(PendingFilter filter) {
+        if (filter == null) {
+            return null;
+        }
+        String query = filter.query() == null ? null : filter.query().trim();
+        if (query != null && query.isEmpty()) {
+            query = null;
+        }
+        if (query != null && query.length() > 120) {
+            throw new BusinessException("La búsqueda admite hasta 120 caracteres.");
+        }
+        if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
+            throw new BusinessException("La fecha inicial no puede ser posterior a la fecha final.");
+        }
+        if (query == null && filter.from() == null && filter.to() == null) {
+            return null;
+        }
+        return new PendingFilter(query, filter.from(), filter.to());
     }
     public PendingDetail pendingDetail(long caseId, long requestId) {
         long actor = signer.getAsLong();
@@ -126,11 +177,13 @@ public final class DirectorDemoService {
                     || history.get(history.size()-1).analystId()!=analyst
                     || reviews.certificate(caseId,requestId,analyst)!=null) throw new Conflict();
             var now=LocalDateTime.ofInstant(clock.instant(),ZoneId.of("America/Guayaquil"));
-            reviews.insertCertificate(requestId,certificatePrefix.get()+"-"+now.getYear()+"-"+requestId,now);
+            String identifier=certificatePrefix.get()+"-"+now.getYear()+"-"+requestId;
+            reviews.insertCertificate(requestId,identifier,now);
             repository.insertSignature(requestId,input.expectedReviewId(),actor,now);
             if(reviews.transition(caseId,requestId,analyst,STATE_APPROVED,"EMITIDA")!=1) throw new Conflict();
             var result=repository.signature(requestId);
             if(result==null) throw new Conflict();
+            notifications.certificateSigned(caseId,requestId,analyst,identifier,actor);
             return result;
         });
     }

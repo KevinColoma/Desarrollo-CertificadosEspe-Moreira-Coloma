@@ -2,13 +2,13 @@
   <p class="text-sm text-color-secondary px-2" role="note">Modo demostración · Documentos no oficiales</p>
 }
 @if (!allowed) {
-  <section class="card"><h1>Recepción de solicitudes externas</h1><p>No tienes acceso a esta recepción.</p>
+  <section class="card"><h1>Analista</h1><p>No tienes acceso a esta pantalla de analista.</p>
     @if (message) { <p role="alert">{{ message }}</p> }
   </section>
 } @else {
   <section class="card">
-    <h1>Recepción de solicitudes externas</h1>
-    <p class="text-color-secondary">Registra el correo recibido del exdocente. Tú quedarás como analista responsable del caso y sus revisiones.</p>
+    <h1>Analista</h1>
+    <p class="text-color-secondary">Registra el correo recibido del exdocente, busca al solicitante y selecciona sus participaciones. Tú quedarás como analista responsable del caso y sus revisiones.</p>
     @if (!result) {
       <form [formGroup]="form" (ngSubmit)="reviewRegistration()"
         [appNavigationState]="{busy: busy || retrying, dirty: !result && (form.dirty || selected.length > 0)}">
@@ -37,24 +37,104 @@
         <fieldset [disabled]="busy || retrying">
           <legend>Solicitante</legend>
           <div class="search">
-            <label>Identificación<input [formControl]="identification" maxlength="20" /></label>
-            <button pButton type="button" label="Consultar solicitante" icon="pi pi-search" (click)="search()" [disabled]="busy || identification.invalid || retrying"></button>
+            <label>Buscar solicitante
+              <input [formControl]="applicantQuery" maxlength="100" autocomplete="off"
+                placeholder="Nombre, apellidos, cédula, ID persona, ID docente, correo o departamento" />
+              <small>Puedes buscar por nombre, cédula, ID de persona, ID docente, correo o departamento.</small>
+            </label>
+            <button pButton type="button" label="Buscar solicitante" icon="pi pi-search" (click)="search()"
+              [disabled]="busy || applicantQuery.invalid || retrying"></button>
           </div>
+          @if (candidatesSearched && !applicant) {
+            @if (candidates.length) {
+              <p>{{ candidates.length }} coincidencia(s). Selecciona a la persona correcta:</p>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Nombre</th><th scope="col">Cédula / ID</th><th scope="col">ID docente</th>
+                    <th scope="col">Correo</th><th scope="col">Departamento</th><th scope="col">Participaciones disponibles</th><th scope="col">Acción</th></tr></thead>
+                  <tbody>
+                    @for (candidate of candidates; track candidate.personId) {
+                      <tr>
+                        <td><strong>{{ candidate.name }}</strong></td>
+                        <td>{{ candidate.identification }} · {{ candidate.personId }}</td>
+                        <td>{{ candidate.teacherId || '—' }}</td>
+                        <td>{{ candidate.email || '—' }}</td>
+                        <td>{{ candidate.department || '—' }}</td>
+                        <td>{{ candidate.availableParticipations }}</td>
+                        <td><button pButton type="button" label="Seleccionar" class="p-button-text"
+                          [attr.aria-label]="'Seleccionar solicitante ' + candidate.name"
+                          [disabled]="busy || retrying" (click)="selectCandidate(candidate)"></button></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <output>No se encontraron personas con ese criterio. Prueba con otro nombre, cédula, ID o correo.</output>
+            }
+          }
           @if (applicant) {
-            <h3>{{ applicant.name }} <small>· {{ applicant.personId }}</small></h3>
-            <p>Participaciones disponibles: {{ applicant.participations.length }}</p>
+            <h3>{{ applicant.name }} <small>· {{ applicant.identification }} · {{ applicant.personId }}</small>
+              <button pButton type="button" label="Cambiar solicitante" class="p-button-text p-button-sm"
+                [disabled]="busy || retrying" (click)="clearApplicantSelection()"></button></h3>
+            @if (selectedCandidate) {
+              <p class="text-color-secondary">
+                @if (selectedCandidate.teacherId) { ID docente: {{ selectedCandidate.teacherId }} · }
+                @if (selectedCandidate.email) { Correo: {{ selectedCandidate.email }} · }
+                @if (selectedCandidate.department) { Departamento: {{ selectedCandidate.department }} }
+              </p>
+            }
+            <p>Participaciones disponibles: {{ applicant.participations.length }} · mostradas: {{ filteredParticipations.length }}</p>
+            <div class="participation-filters">
+              <label>Buscar participación
+                <input type="search" [value]="participationQuery" (input)="onParticipationQuery($event)"
+                  placeholder="Actividad, categoría o número" maxlength="100" /></label>
+              <label>Categoría
+                <select [value]="participationCategory ?? ''" (change)="onParticipationCategory($event)">
+                  <option value="">Todas las categorías</option>
+                  @for (category of participationCategories; track category) {
+                    <option [value]="category">{{ category }}</option>
+                  }
+                </select></label>
+              <button pButton type="button" label="Limpiar filtros" class="p-button-outlined"
+                [disabled]="!participationFiltersActive || busy || retrying" (click)="clearParticipationFilters()"></button>
+              <label class="select-all">
+                <input type="checkbox" [checked]="allFilteredSelected" [disabled]="busy || retrying || !filteredParticipations.length"
+                  (change)="selectFiltered($any($event.target).checked)" />
+                Seleccionar todas las filtradas
+              </label>
+            </div>
             <div class="table-scroll">
               <table><thead><tr><th scope="col">Seleccionar</th><th scope="col">Participación</th><th scope="col">Categoría</th><th scope="col">Actividad</th></tr></thead>
                 <tbody>
-                  @for (item of applicant.participations; track item.participationId) {
+                  @for (item of pagedParticipations; track item.participationId) {
                     <tr><td><input type="checkbox" [attr.aria-label]="'Seleccionar participación ' + item.participationId"
                       [checked]="selected.includes(item.participationId)" [disabled]="busy || retrying"
                       (change)="select(item.participationId, $any($event.target).checked)" /></td>
                       <td>{{ item.participationId }}</td><td>{{ item.category }}</td><td>{{ item.title }}</td></tr>
+                  } @empty {
+                    @if (participationFiltersActive) {
+                      <tr><td colspan="4">No hay participaciones que coincidan con los filtros.</td></tr>
+                    }
                   }
                 </tbody>
               </table>
             </div>
+            @if (filteredParticipations.length) {
+              <div class="actions">
+                <label>Filas por página
+                  <select (change)="onParticipationPageSize($event)">
+                    @for (sizeOption of participationPageSizes; track sizeOption) {
+                      <option [value]="sizeOption" [selected]="sizeOption === participationPageSize">{{ sizeOption }}</option>
+                    }
+                  </select></label>
+                <button pButton type="button" label="Anterior" class="p-button-outlined"
+                  [disabled]="participationPage === 1 || busy || retrying" (click)="participationPageChange(-1)"></button>
+                <span>Página {{ participationPage }} de {{ participationPageCount }} · {{ filteredParticipations.length }} participación(es)</span>
+                <button pButton type="button" label="Siguiente" class="p-button-outlined"
+                  [disabled]="participationPage >= participationPageCount || busy || retrying" (click)="participationPageChange(1)"></button>
+              </div>
+            }
             @if (!applicant.participations.length) {
               <output>Este solicitante ya tiene solicitudes registradas para todas sus participaciones.
                 Puedes revisar tus casos en <a routerLink="/certificados/casos">Mis casos asignados</a>.</output>
@@ -65,26 +145,43 @@
           icon="pi pi-save" [loading]="busy" [disabled]="busy || (!retrying && (!applicant || !selected.length || form.invalid))"></button>
       </form>
     } @else {
-      <output class="confirmation" style="display: block;"><i class="pi pi-check-circle"></i> Caso {{ result.caseId }} registrado con {{ result.requests.length }} solicitudes.</output>
-      <dl><dt>Solicitante</dt><dd>{{ result.applicantName }} · {{ result.personId }}</dd>
-        <dt>Estado del caso</dt><dd>{{ result.state }}</dd>
-        <dt>Remitente</dt><dd>{{ result.sender }}</dd><dt>Asunto</dt><dd>{{ result.subject }}</dd>
-        <dt>Recepción (Sangolquí)</dt><dd>{{ result.receivedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
-        <dt>Resumen</dt><dd class="summary">{{ result.summary }}</dd></dl>
-      <div class="table-scroll"><table><thead><tr><th scope="col">Solicitud</th><th scope="col">Participación</th><th scope="col">Estado</th></tr></thead>
-        <tbody>@for (request of result.requests; track request.requestId) {
-          <tr><td>{{ request.requestId }}</td><td>{{ request.participationId }}</td><td>{{ request.state }}</td></tr>
-        }</tbody></table></div>
+      <p class="confirmation" role="status"><i class="pi pi-check-circle" aria-hidden="true"></i> Caso {{ result.caseId }} registrado con {{ result.requests.length }} solicitudes.</p>
       <div class="actions">
+        <button #resultButton pButton type="button" label="Ver caso registrado" icon="pi pi-eye" (click)="openResult(resultButton)"></button>
         <a pButton [routerLink]="['/certificados/casos', result.caseId]" label="Atender caso" aria-label="Atender caso" icon="pi pi-arrow-right"></a>
-        <button pButton type="button" label="Actualizar detalle" icon="pi pi-refresh" [disabled]="busy" (click)="refresh()"></button>
         <button pButton type="button" label="Nuevo registro" class="p-button-outlined" [disabled]="busy" (click)="newRegistration()"></button>
       </div>
     }
     @if (message) { <p role="alert" class="message">{{ message }}</p> }
   </section>
 }
-<p-dialog header="Registrar correo y caso externo" styleClass="certificate-dialog" [visible]="confirmVisible"
+<p-dialog header="Caso registrado" closeAriaLabel="Cerrar resultado del registro" styleClass="certificate-dialog"
+  [visible]="resultVisible" [modal]="true" [draggable]="false" [resizable]="false"
+  [blockScroll]="true" [closable]="!busy" [closeOnEscape]="!busy"
+  [style]="{width:'44rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"
+  (visibleChange)="!$event && closeResult()" (onHide)="restoreResultFocus()">
+  @if (result) {
+    <p-message severity="success" [text]="'Caso ' + result.caseId + ' registrado con ' + result.requests.length + ' solicitudes.'" />
+    <dl><dt>Solicitante</dt><dd>{{ result.applicantName }} · {{ result.personId }}</dd>
+      <dt>Estado del caso</dt><dd>{{ result.state }}</dd>
+      <dt>Remitente</dt><dd>{{ result.sender }}</dd><dt>Asunto</dt><dd>{{ result.subject }}</dd>
+      <dt>Recepción (Sangolquí)</dt><dd>{{ result.receivedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+      <dt>Resumen</dt><dd class="summary">{{ result.summary }}</dd></dl>
+    <div class="table-scroll"><table><thead><tr><th scope="col">Solicitud</th><th scope="col">Participación</th><th scope="col">Estado</th></tr></thead>
+      <tbody>@for (request of result.requests; track request.requestId) {
+        <tr><td>{{ request.requestId }}</td><td>{{ request.participationId }}</td><td>{{ request.state }}</td></tr>
+      }</tbody></table></div>
+  }
+  @if (message) { <p role="alert">{{ message }}</p> }
+  <ng-template pTemplate="footer">
+    <button pButton type="button" label="Cerrar" class="p-button-text" [disabled]="busy" (click)="closeResult()"></button>
+    <button pButton type="button" label="Actualizar detalle" icon="pi pi-refresh" [disabled]="busy" (click)="refresh()"></button>
+    <a pButton [routerLink]="['/certificados/casos', result!.caseId]" label="Atender caso" aria-label="Atender caso" icon="pi pi-arrow-right"></a>
+    <button pButton type="button" label="Nuevo registro" class="p-button-outlined" [disabled]="busy" (click)="newRegistration()"></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog header="Registrar correo y caso externo" closeAriaLabel="Cerrar confirmación de registro" styleClass="certificate-dialog" [visible]="confirmVisible"
   [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
   [closable]="!busy && !retrying" [closeOnEscape]="!busy && !retrying"
   [style]="{width:'40rem',maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"

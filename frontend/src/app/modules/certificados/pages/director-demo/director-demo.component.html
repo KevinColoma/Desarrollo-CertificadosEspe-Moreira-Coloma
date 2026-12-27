@@ -10,18 +10,60 @@
   @if (!allowed) { <p role="alert">No tienes permiso para consultar esta pantalla.</p> }
   @if (message) { <output>{{ message }}</output> }
   @if (allowed && dashboard; as data) {
+    <div class="dashboard-meta">
+      <span>Indicadores operativos: valores actuales del módulo, sin filtros de investigación.</span>
+      @if (data.generatedAt) { <span>Actualizado: {{ data.generatedAt | date:'dd/MM/yyyy HH:mm' }}</span> }
+    </div>
+    <div class="dashboard-filters" aria-label="Filtros del resumen de investigación">
+      <div>
+        <label for="dashboard-year">Año de producción</label>
+        <p-dropdown inputId="dashboard-year" [options]="yearFilterOptions" optionLabel="label" optionValue="value"
+          [ngModel]="dashboardFilterYear" (ngModelChange)="setDashboardYear($event)"
+          [style]="filterDropdownStyle" [disabled]="busy || visible || closing || retrying" />
+      </div>
+      <div>
+        <label for="dashboard-department">Departamento</label>
+        <p-dropdown inputId="dashboard-department" [options]="departmentFilterOptions" optionLabel="label"
+          optionValue="value" [ngModel]="dashboardFilterDepartment"
+          (ngModelChange)="setDashboardDepartment($event)" [style]="filterDropdownStyle"
+          [disabled]="busy || visible || closing || retrying" />
+      </div>
+      <button pButton type="button" label="Limpiar filtros" class="p-button-outlined"
+        [disabled]="!dashboardFilterActive || busy || visible || closing || retrying"
+        (click)="clearDashboardFilters()"></button>
+      <p class="text-color-secondary filter-note">
+        El año filtra proyectos por inicio y libros/publicaciones por fecha; grupos y redes son acumulados.
+      </p>
+    </div>
+
+    @if (data.operational; as ops) {
+      <section class="operational-strip" aria-labelledby="operational-title">
+        <h2 id="operational-title">Estado operativo actual</h2>
+        <div class="operational-cards">
+          <article><span>Firmas pendientes</span><strong>{{ ops.pendingSignatures }}</strong>
+            <small>solicitudes aprobadas</small></article>
+          <article><span>Casos abiertos</span><strong>{{ ops.openCases }}</strong>
+            <small>{{ ops.receivedCases }} recibidos · {{ ops.assignedCases }} asignados · {{ ops.inReviewCases }} en revisión</small></article>
+          <article><span>Casos cerrados</span><strong>{{ ops.closedCases }}</strong><small>histórico</small></article>
+          <article><span>Certificados emitidos</span><strong>{{ ops.issuedCertificates }}</strong>
+            <small>{{ ops.groupedCertificates }} agrupados</small></article>
+        </div>
+      </section>
+    }
+
     <div class="kpis">
       <article><span>Total de proyectos</span><strong>{{ data.totalProjects }}</strong><small>Todos los estados registrados</small></article>
       <article><span>Proyectos finalizados</span><strong>{{ data.finishedProjects }}</strong><small>CERRADO o LIQUIDADO</small></article>
       <article><span>En ejecución</span><strong>{{ data.ongoingProjects }}</strong><small>EN_EJECUCION</small></article>
     </div>
+
     <section class="department-chart" aria-labelledby="department-chart-title">
       <h2 id="department-chart-title">Proyectos por departamento</h2>
-      <p class="text-color-secondary">Cada proyecto se cuenta una vez según su departamento registrado.</p>
-      @if (data.totalProjects > 0) {
+      <p class="text-color-secondary">Cada proyecto se cuenta una vez según su departamento registrado. La distribución es global y sirve para filtrar el resto del tablero.</p>
+      @if (data.departments.length && data.departments.reduce(sumProjects, 0) > 0) {
         <div class="department-distribution">
           <svg class="department-doughnut" viewBox="0 0 120 120" role="img"
-            [attr.aria-label]="'Distribución de ' + data.totalProjects + ' proyectos por departamento. Cantidades y porcentajes en la leyenda.'">
+            [attr.aria-label]="'Distribución de ' + data.departments.reduce(sumProjects, 0) + ' proyectos por departamento. Cantidades y porcentajes en la leyenda.'">
             <g transform="rotate(-90 60 60)" fill="none" stroke-width="14">
               @for (item of departmentSegments; track item.department) {
                 <path class="department-segment" [attr.d]="item.path" [attr.stroke]="item.color">
@@ -29,12 +71,12 @@
                 </path>
               }
             </g>
-            <text x="60" y="59" text-anchor="middle" class="doughnut-total">{{ data.totalProjects }}</text>
+            <text x="60" y="59" text-anchor="middle" class="doughnut-total">{{ data.departments.reduce(sumProjects, 0) }}</text>
             <text x="60" y="70" text-anchor="middle" class="doughnut-caption">proyectos</text>
           </svg>
           <ul class="department-legend" aria-label="Cantidad y porcentaje de proyectos por departamento">
             @for (item of departmentSegments; track item.department) {
-              <li>
+              <li [class.department-active]="dashboardFilterDepartment === item.department">
                 <span class="department-swatch" [style.background-color]="item.color" aria-hidden="true"></span>
                 <span class="department-name">{{ item.department }}</span>
                 <span class="department-figures"><strong>{{ item.projects }} {{ item.projects === 1 ? 'proyecto' : 'proyectos' }}</strong>
@@ -45,6 +87,23 @@
         </div>
       } @else { <p>No hay proyectos registrados.</p> }
     </section>
+
+    @if (qualityItems.length) {
+      <section class="data-section" aria-labelledby="quality-title">
+        <h2 id="quality-title">Calidad y cobertura de datos</h2>
+        <p class="text-color-secondary">Porcentaje de registros con el dato clave completo dentro del filtro activo.</p>
+        <div class="quality-grid">
+          @for (item of qualityItems; track item.label) {
+            <article class="quality-card">
+              <span>{{ item.label }}</span>
+              <strong>{{ item.percentage | number:'1.0-1' }} %</strong>
+              <small>{{ item.satisfied }} de {{ item.total }} @if (item.missing > 0) { · {{ item.missing }} pendiente(s) }</small>
+              <div class="quality-bar" aria-hidden="true"><span [style.width.%]="item.percentage"></span></div>
+            </article>
+          }
+        </div>
+      </section>
+    }
 
     @if (data.categories?.length) {
       <section class="category-section" aria-labelledby="category-chart-title">
@@ -66,6 +125,39 @@
       </section>
     }
 
+    @if (data.projectsByYear?.length || data.publicationsByYear?.length) {
+      <section class="data-section two-columns" aria-label="Tendencias por año">
+        @if (data.projectsByYear?.length) {
+          <div>
+            <h2>Proyectos por año de inicio</h2>
+            <ul class="bar-chart" aria-label="Proyectos por año de inicio">
+              @for (row of data.projectsByYear; track row.year) {
+                <li>
+                  <span class="bar-year" [class.selected-year]="dashboardFilterYear === row.year">{{ row.year }}</span>
+                  <span class="bar-track"><span class="bar-fill" [style.width.%]="barWidth(row.count, data.projectsByYear)"></span></span>
+                  <strong>{{ row.count }}</strong>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+        @if (data.publicationsByYear?.length) {
+          <div>
+            <h2>Publicaciones por año</h2>
+            <ul class="bar-chart" aria-label="Publicaciones por año">
+              @for (row of data.publicationsByYear; track row.year) {
+                <li>
+                  <span class="bar-year" [class.selected-year]="dashboardFilterYear === row.year">{{ row.year }}</span>
+                  <span class="bar-track"><span class="bar-fill" [style.width.%]="barWidth(row.count, data.publicationsByYear)"></span></span>
+                  <strong>{{ row.count }}</strong>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </section>
+    }
+
     @if (data.productionByDepartment?.length) {
       <section class="data-section" aria-labelledby="production-department-title">
         <h2 id="production-department-title">Producción por departamento</h2>
@@ -73,13 +165,17 @@
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Departamento</th><th scope="col">Proyectos</th><th scope="col">Libros</th><th scope="col">Publicaciones</th><th scope="col">Grupos</th><th scope="col">Redes</th><th scope="col">Total</th></tr></thead>
           <tbody>
-            @for (row of data.productionByDepartment; track row.department) {
+            @for (row of pagedProduction; track row.department) {
               <tr><td>{{ row.department }}</td><td>{{ row.projects }}</td><td>{{ row.books }}</td>
                 <td>{{ row.publications }}</td><td>{{ row.groups }}</td><td>{{ row.networks }}</td>
                 <td><strong>{{ row.total }}</strong></td></tr>
             }
           </tbody>
         </table></div>
+        <p-paginator [first]="(productionPage - 1) * productionPageSize" [rows]="productionPageSize"
+          [totalRecords]="productionRows.length" [rowsPerPageOptions]="compactPageSizes"
+          [showCurrentPageReport]="true" currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} departamentos"
+          (onPageChange)="onProductionPage($event)" />
       </section>
     }
 
@@ -87,13 +183,17 @@
       <section class="data-section two-columns" aria-label="Indicadores de publicaciones">
         @if (data.publicationsByYear?.length) {
           <div>
-            <h2>Publicaciones por año</h2>
+            <h2>Publicaciones por año (tabla)</h2>
             <div class="table-scroll"><table>
               <thead><tr><th scope="col">Año</th><th scope="col">Publicaciones</th></tr></thead>
-              <tbody>@for (row of data.publicationsByYear; track row.year) {
+              <tbody>@for (row of pagedPublicationYears; track row.year) {
                 <tr><td>{{ row.year }}</td><td>{{ row.count }}</td></tr>
               }</tbody>
             </table></div>
+            <p-paginator [first]="(yearTablePage - 1) * yearTablePageSize" [rows]="yearTablePageSize"
+              [totalRecords]="publicationYearRows.length" [rowsPerPageOptions]="compactPageSizes"
+              [showCurrentPageReport]="true" currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} años"
+              (onPageChange)="onYearTablePage($event)" />
           </div>
         }
         @if (data.publicationsByQuartile?.length) {
@@ -111,23 +211,43 @@
     }
   }
 
+  @if (allowed && mode === 'signatures') {
+    <form class="dashboard-filters" aria-label="Filtros de firmas pendientes" (ngSubmit)="searchSignatures()">
+      <div>
+        <label for="signature-query">Buscar</label>
+        <input pInputText id="signature-query" [(ngModel)]="signatureQuery" name="signatureQuery"
+          placeholder="Solicitante, actividad, caso o solicitud" maxlength="120" />
+      </div>
+      <div>
+        <label for="signature-from">Revisión desde</label>
+        <input pInputText type="date" id="signature-from" [(ngModel)]="signatureFrom" name="signatureFrom" />
+      </div>
+      <div>
+        <label for="signature-to">Revisión hasta</label>
+        <input pInputText type="date" id="signature-to" [(ngModel)]="signatureTo" name="signatureTo" />
+      </div>
+      <button pButton type="submit" label="Filtrar" icon="pi pi-filter" [disabled]="busy || visible || closing || retrying"></button>
+      <button pButton type="button" label="Limpiar filtros" class="p-button-outlined"
+        [disabled]="!signatureFilterActive || busy || visible || closing || retrying" (click)="clearSignatureFilters()"></button>
+    </form>
+  }
   @if (allowed && signatures; as data) {
-    <p>{{ data.totalElements }} solicitud(es) en estado APROBADA · pendiente de firma</p>
+    <p>{{ data.totalElements }} solicitud(es) en estado APROBADA · pendiente de firma
+      @if (signatureFilterActive) { · filtros activos }</p>
     <div class="table-scroll"><table><thead><tr><th scope="col">Solicitud / caso</th><th scope="col">Solicitante y actividad</th><th scope="col">Revisión favorable</th><th scope="col">Acción</th></tr></thead>
       <tbody>@for (item of data.content; track item.requestId) {
         <tr><td><strong>{{ item.requestId }}</strong><br />Caso {{ item.caseId }}</td>
           <td>{{ item.applicantName }}<br /><span class="text-color-secondary">{{ item.title }}</span></td>
           <td>{{ item.analystName }}<br />{{ item.reviewedAt | date:'dd/MM/yyyy HH:mm' }}</td>
           <td><button pButton label="Revisar y firmar" icon="pi pi-check" [disabled]="busy || visible || closing || retrying" (click)="open(item)"></button></td></tr>
-      } @empty { <tr><td colspan="4">No hay certificados pendientes de firma.</td></tr> }</tbody></table></div>
-    <div class="actions">
-      <button pButton label="Anterior" class="p-button-outlined" [disabled]="busy || page === 0 || visible || closing || retrying" (click)="paginate(-1)"></button>
-      <span>Página {{ page + 1 }}</span>
-      <button pButton label="Siguiente" class="p-button-outlined" [disabled]="busy || (page + 1) * data.size >= data.totalElements || visible || closing || retrying" (click)="paginate(1)"></button>
-    </div>
+      } @empty { <tr><td colspan="4">No hay certificados pendientes de firma para los filtros seleccionados.</td></tr> }</tbody></table></div>
+    <p-paginator [first]="page * data.size" [rows]="data.size" [totalRecords]="data.totalElements"
+      [rowsPerPageOptions]="pageSizes" [showCurrentPageReport]="true"
+      currentPageReportTemplate="Página {currentPage} de {totalPages} · {totalRecords} solicitud(es)"
+      (onPageChange)="onSignaturePage($event)" />
   }
 </section>
-<p-dialog header="Revisar y confirmar firma" styleClass="certificate-dialog" [visible]="visible"
+<p-dialog header="Revisar y confirmar firma" styleClass="certificate-dialog" closeAriaLabel="Cerrar revisión y confirmación de firma" [visible]="visible"
   [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
   [closable]="!sending && !retrying" [closeOnEscape]="!sending && !retrying"
   [style]="{width:'52rem', maxWidth:'calc(100vw - 2rem)'}" [breakpoints]="{'640px':'calc(100vw - 1rem)'}"

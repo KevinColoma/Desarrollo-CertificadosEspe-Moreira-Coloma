@@ -57,7 +57,7 @@ describe('ParticipationRequestComponent in the unified synthetic demo', () => {
   function send() {
     fixture.componentInstance.beginConfirmation();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('¿Confirmas la solicitud');
+    expect(fixture.nativeElement.textContent).toContain('¿Confirmas la generación');
     fixture.componentInstance.register();
     http.expectOne(csrf).flush({ headerName: 'X-XSRF-TOKEN', token: 'synthetic-csrf' });
     return http.expectOne({ url, method: 'POST' });
@@ -106,7 +106,7 @@ describe('ParticipationRequestComponent in the unified synthetic demo', () => {
     send().flush({ ...issued, status: 'REGISTRADA', certificate: null }, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
     expect(component.request()?.status).toBe('REGISTRADA');
-    expect(fixture.nativeElement.textContent).toContain('Solicitud registrada.');
+    expect(fixture.nativeElement.textContent).toContain('Certificado emitido correctamente.');
     expect(fixture.debugElement.query(By.directive(TechnicalPdfPreviewComponent))).toBeNull();
   });
 
@@ -121,7 +121,7 @@ describe('ParticipationRequestComponent in the unified synthetic demo', () => {
   it('accepts an idempotent 200 and retains the same backend certificate', () => {
     const component = mount();
     send().flush(issued);
-    expect(component.notice()).toBe('La solicitud ya estaba registrada.');
+    expect(component.notice()).toBe('El certificado ya estaba generado para esta participación.');
     expect(component.request()?.certificate?.certificateId).toBe(10000);
   });
 

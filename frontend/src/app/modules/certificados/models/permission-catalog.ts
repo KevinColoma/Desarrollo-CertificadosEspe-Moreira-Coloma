@@ -9,7 +9,7 @@ export const ROLE_HELP: Record<string, string> = {
   DOCENTE: 'Docente',
   ANALISTA: 'Analista',
   DIRECTOR_INVESTIGACION: 'Director de Investigación',
-  RECEPCION: 'Recepción',
+  RECEPCION: 'Analista',
 };
 
 export const PERMISSION_HELP: Record<string, string> = {
@@ -24,7 +24,7 @@ export const PERMISSION_HELP: Record<string, string> = {
   GENERATE_OWN_GROUPED_CERTIFICATE:
     'Habilita la selección de varias participaciones propias para generar un certificado agrupado en PDF (vista previa y descarga firmada).',
   REGISTER_EXTERNAL_CASE:
-    'Permite registrar en Recepción un caso externo (solicitante, correo y participaciones). El caso queda en estado RECIBIDO para su asignación.',
+    'Permite registrar en la pantalla Analista un caso externo (solicitante, correo y participaciones). El caso queda en estado RECIBIDO para su asignación.',
   VIEW_EXTERNAL_CASES:
     'Permite consultar todos los casos externos, su detalle y el estado de sus solicitudes, sin limitarse a los casos asignados.',
   VIEW_ASSIGNED_EXTERNAL_CASES:

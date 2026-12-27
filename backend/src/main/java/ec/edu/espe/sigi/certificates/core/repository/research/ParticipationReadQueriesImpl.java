@@ -37,6 +37,10 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
             """;
     private static final String OWNER = " WHERE p.id_persona = :ownerId";
     private static final String PARTICIPATION_ID = " AND p.id_participacion = :participationId";
+    private static final String LIST_ACTIVITY_JOINS = """
+            LEFT JOIN CERTIFICADOS.LIBRO l ON l.id_actividad = a.id_actividad AND a.categoria = 'LIBRO'
+            LEFT JOIN CERTIFICADOS.PUBLICACION u ON u.id_actividad = a.id_actividad AND a.categoria = 'PUBLICACION'
+            """;
 
     private static final String DETAIL = "SELECT " + SUMMARY_COLUMNS + """
             , p.observacion AS participation_observation,
@@ -89,7 +93,8 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
     @Override
     public List<ParticipationRows.Summary> findPage(long ownerId, ParticipationSearch search) {
         String sql = "SELECT " + SUMMARY_COLUMNS + PARTICIPATION + DIRECT_PROJECT_JOIN + ACTIVITY_JOIN
-                + filters(search) + orderBy(search) + " OFFSET :rowOffset ROWS FETCH NEXT :pageSize ROWS ONLY";
+                + LIST_ACTIVITY_JOINS + filters(search) + orderBy(search)
+                + " OFFSET :rowOffset ROWS FETCH NEXT :pageSize ROWS ONLY";
         var params = parameters(ownerId, search)
                 .addValue("rowOffset", search.offset())
                 .addValue("pageSize", search.size());
@@ -98,7 +103,8 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
 
     @Override
     public long count(long ownerId, ParticipationSearch search) {
-        String sql = "SELECT COUNT(*) AS total_count" + PARTICIPATION + ACTIVITY_JOIN + filters(search);
+        String sql = "SELECT COUNT(*) AS total_count" + PARTICIPATION + DIRECT_PROJECT_JOIN + ACTIVITY_JOIN
+                + LIST_ACTIVITY_JOINS + filters(search);
         Long total = jdbc.queryForObject(sql, parameters(ownerId, search), Long.class);
         return total == null ? 0 : total;
     }
@@ -138,6 +144,13 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
         if (search.status() != null) {
             filters += " AND p.estado = :status";
         }
+        if (search.query() != null) {
+            filters += " AND LOWER(COALESCE(pr.nombre, a.nombre)) LIKE :query ESCAPE '\\'";
+        }
+        if (search.year() != null) {
+            filters += " AND TO_CHAR(COALESCE(p.fecha_inicio_participacion, pr.fecha_inicio,"
+                    + " l.fecha_publicacion, u.fecha_publicacion), 'YYYY') = :year";
+        }
         return filters;
     }
 
@@ -157,6 +170,14 @@ public class ParticipationReadQueriesImpl implements ParticipationReadQueries {
         }
         if (search.status() != null) {
             params.addValue("status", search.status().name());
+        }
+        if (search.query() != null) {
+            String escaped = search.query().trim().toLowerCase(java.util.Locale.ROOT)
+                    .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            params.addValue("query", "%" + escaped + "%");
+        }
+        if (search.year() != null) {
+            params.addValue("year", String.valueOf(search.year()));
         }
         return params;
     }

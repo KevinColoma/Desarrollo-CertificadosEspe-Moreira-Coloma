@@ -5,10 +5,10 @@
       <h2>Administración del módulo</h2>
       <p>Gestiona usuarios, roles, firmante, plantilla, catálogos, parámetros, auditoría y respaldos.</p>
     </div>
-    <p-button label="Actualizar datos" icon="pi pi-refresh" severity="secondary" (onClick)="refreshAll()"></p-button>
+    <p-button label="Actualizar datos" icon="pi pi-refresh" severity="secondary" [loading]="loading.overview" (onClick)="refreshAll()"></p-button>
   </header>
 
-  <output *ngIf="feedbackSuccess" class="admin-feedback admin-success">{{ feedbackSuccess }}</output>
+  <output *ngIf="feedbackSuccess" class="admin-feedback admin-success" role="status" aria-live="polite">{{ feedbackSuccess }}</output>
   <p *ngIf="feedbackError" class="admin-feedback admin-error" role="alert">{{ feedbackError }}</p>
 
   <p-tabView>
@@ -91,248 +91,452 @@
     </p-tabPanel>
 
     <!-- ============================== Usuarios y roles ============================== -->
-    <p-tabPanel header="Usuarios y roles">
-      <h3>Usuarios locales</h3>
-      <p-table [value]="users" responsiveLayout="scroll" styleClass="p-datatable-sm">
-        <ng-template pTemplate="header">
-          <tr>
-            <th scope="col">Usuario</th>
-            <th scope="col">Persona</th>
-            <th scope="col">Roles</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Cambio de clave</th>
-            <th scope="col">Último acceso</th>
-            <th scope="col">Acciones</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-user>
-          <tr>
-            <td>{{ user.username }}</td>
-            <td>{{ user.personName }}<br /><small>{{ user.identification }}</small></td>
-            <td>{{ roleNames(user) }}</td>
-            <td><p-tag [value]="user.status" [severity]="user.status === 'ACTIVO' ? 'success' : 'danger'"></p-tag></td>
-            <td>{{ user.mustChangePassword ? 'Pendiente' : 'Completado' }}</td>
-            <td>{{ formatDate(user.lastAccess) }}</td>
-            <td class="admin-actions">
-              <p-button label="Roles" icon="pi pi-users" severity="secondary" (onClick)="openRolesDialog(user)"></p-button>
-              <p-button [label]="user.status === 'ACTIVO' ? 'Inactivar' : 'Activar'"
-                        [icon]="user.status === 'ACTIVO' ? 'pi pi-ban' : 'pi pi-check'"
-                        severity="secondary" (onClick)="toggleUserStatus(user)"></p-button>
-              <p-button label="Restablecer clave" icon="pi pi-key" severity="secondary"
-                        (onClick)="resetUserPassword(user)"></p-button>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr><td colspan="7">No hay usuarios locales registrados.</td></tr>
-        </ng-template>
-      </p-table>
+        <p-tabPanel header="Usuarios y roles">
+      <section aria-labelledby="admin-users-title">
+        <div class="admin-section-head">
+          <h3 id="admin-users-title">Usuarios locales</h3>
+          <p-button label="Crear usuario" icon="pi pi-user-plus" (onClick)="openNewUserDialog($event)"></p-button>
+        </div>
+        <div class="admin-inline admin-filters">
+          <input pInputText [(ngModel)]="userQuery" [ngModelOptions]="{ standalone: true }"
+                 (ngModelChange)="resetUsersPage()" placeholder="Buscar usuario, persona o cédula"
+                 aria-label="Buscar usuarios" maxlength="100" />
+          <p-dropdown [options]="userStatusOptions" optionLabel="label" optionValue="value"
+            [ngModel]="userStatusFilter"
+            (ngModelChange)="userStatusFilter = $event; resetUsersPage()"
+            [ngModelOptions]="{ standalone: true }" ariaLabel="Estado del usuario" />
+          <p-dropdown [options]="roleFilterOptions" optionLabel="label"
+            optionValue="id" [ngModel]="userRoleFilter" (ngModelChange)="userRoleFilter = $event; resetUsersPage()"
+            [ngModelOptions]="{ standalone: true }" ariaLabel="Rol del usuario" />
+          <label class="admin-check"><p-checkbox [binary]="true" [ngModel]="userPendingOnly"
+            (ngModelChange)="userPendingOnly = $event; resetUsersPage()"
+            [ngModelOptions]="{ standalone: true }" ariaLabel="Solo pendientes de cambio de clave"></p-checkbox>
+            <span>Solo pendientes de clave</span></label>
+          <span class="admin-hint">{{ filteredUsers.length }} de {{ users.length }} usuarios</span>
+        </div>
+        <p-table [value]="pagedUsers" [loading]="loading.users" responsiveLayout="scroll" styleClass="p-datatable-sm">
+          <ng-template pTemplate="header">
+            <tr>
+              <th scope="col">Usuario</th>
+              <th scope="col">Persona</th>
+              <th scope="col">Roles</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Cambio de clave</th>
+              <th scope="col">Último acceso</th>
+              <th scope="col">Acciones</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-user>
+            <tr>
+              <td>{{ user.username }}</td>
+              <td>{{ user.personName }}<br /><small>{{ user.identification }}</small></td>
+              <td>{{ roleNames(user) }}</td>
+              <td><p-tag [value]="user.status" [severity]="user.status === 'ACTIVO' ? 'success' : 'danger'"></p-tag></td>
+              <td>{{ user.mustChangePassword ? 'Pendiente' : 'Completado' }}</td>
+              <td>{{ formatDate(user.lastAccess) }}</td>
+              <td class="admin-actions">
+                <p-button label="Roles" icon="pi pi-users" severity="secondary"
+                          [attr.aria-label]="'Editar roles de ' + user.username"
+                          (onClick)="openRolesDialog(user, $event)"></p-button>
+                <p-button [label]="user.status === 'ACTIVO' ? 'Inactivar' : 'Activar'"
+                          [icon]="user.status === 'ACTIVO' ? 'pi pi-ban' : 'pi pi-check'"
+                          severity="secondary" [attr.aria-label]="(user.status === 'ACTIVO' ? 'Inactivar usuario ' : 'Activar usuario ') + user.username"
+                          (onClick)="toggleUserStatus(user)"></p-button>
+                <p-button label="Restablecer clave" icon="pi pi-key" severity="secondary"
+                          [attr.aria-label]="'Restablecer clave de ' + user.username"
+                          (onClick)="resetUserPassword(user)"></p-button>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr><td colspan="7">No hay usuarios que coincidan con los filtros.</td></tr>
+          </ng-template>
+        </p-table>
+        <p-paginator [first]="(userPage - 1) * userPageSize" [rows]="userPageSize" [totalRecords]="filteredUsers.length"
+          [rowsPerPageOptions]="pageSizes" [showCurrentPageReport]="true"
+          currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} usuarios"
+          (onPageChange)="onUsersPage($event)" />
+      </section>
 
-      <div class="admin-grid">
-        <article class="admin-card">
-          <h4>Crear usuario</h4>
-          <form [formGroup]="userForm" class="admin-form">
-            <label for="adminPersonSearch">Buscar persona (nombre o cédula)</label>
-            <div class="admin-inline">
-              <input pInputText type="text" id="adminPersonSearch" [(ngModel)]="personSearch" [ngModelOptions]="{ standalone: true }"
-                     placeholder="Ej. Andrade" class="w-full" />
-              <p-button label="Buscar" icon="pi pi-search" (onClick)="searchPersons()"></p-button>
-            </div>
-            <p-dropdown formControlName="personId" [options]="availablePersons" optionLabel="fullName"
-                        optionValue="personId" placeholder="Selecciona la persona" styleClass="w-full"></p-dropdown>
-            <label for="adminUsername">Usuario</label>
-            <input pInputText type="text" id="adminUsername" formControlName="username" placeholder="nombre.apellido" class="w-full" />
-            <label for="adminPassword">Contraseña inicial</label>
-            <div class="password-field">
-              <input pInputText [type]="showUserPassword ? 'text' : 'password'" id="adminPassword" formControlName="password"
-                     placeholder="Mínimo 8 caracteres" class="w-full" />
-              <button type="button" class="password-toggle" (click)="showUserPassword = !showUserPassword"
-                      [attr.aria-label]="showUserPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
-                <i class="pi" [ngClass]="showUserPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
-              </button>
-            </div>
-            <div class="admin-check">
-              <p-checkbox formControlName="mustChangePassword" [binary]="true" inputId="adminMustChange"
-                          ariaLabel="Exigir cambio de contraseña en el primer acceso"></p-checkbox>
-              <span>Exigir cambio de contraseña en el primer acceso</span>
-            </div>
-            <span class="field-label">Roles iniciales</span>
-            <p-multiSelect formControlName="roleIds" inputId="adminRoles" ariaLabel="Roles iniciales"
-                           [options]="roles" optionLabel="label" optionValue="id"
-                           placeholder="Selecciona roles" display="chip" styleClass="w-full"></p-multiSelect>
-            <p-button label="Crear usuario" icon="pi pi-user-plus" (onClick)="createUser()"></p-button>
-          </form>
-        </article>
+      <section class="mt-4" aria-labelledby="admin-roles-title">
+        <div class="admin-section-head">
+          <h3 id="admin-roles-title">Roles y permisos</h3>
+          <p-button label="Crear rol" icon="pi pi-plus" (onClick)="openCreateRoleDialog($event)"></p-button>
+        </div>
+        <div class="admin-inline admin-filters">
+          <input pInputText [(ngModel)]="roleQuery" [ngModelOptions]="{ standalone: true }"
+                 (ngModelChange)="rolePage = 1" placeholder="Buscar rol o descripción"
+                 aria-label="Buscar roles" maxlength="100" />
+          <span class="admin-hint">{{ filteredRoles.length }} de {{ roles.length }} roles</span>
+        </div>
+        <p-table [value]="pagedRoles" [loading]="loading.roles" responsiveLayout="scroll" styleClass="p-datatable-sm">
+          <ng-template pTemplate="header">
+            <tr><th scope="col">Rol</th><th scope="col">Descripción</th><th scope="col">Permisos</th><th scope="col">Personas / usuarios</th><th scope="col">Acciones</th></tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-role>
+            <tr>
+              <td><strong>{{ role.label || roleLabel(role.name) }}</strong><br /><small>{{ role.name }}</small></td>
+              <td>{{ role.description || '—' }}</td>
+              <td><p-tag [value]="role.permissions.length + ' permiso(s)'" severity="info"></p-tag></td>
+              <td>{{ role.assignedPersons }}</td>
+              <td class="admin-actions">
+                <p-button label="Editar permisos" icon="pi pi-shield" severity="secondary"
+                          [attr.aria-label]="'Editar permisos de ' + (role.label || roleLabel(role.name))"
+                          (onClick)="openRolePermissionsDialog(role, $event)"></p-button>
+                <p-button label="Eliminar" icon="pi pi-trash" severity="danger"
+                          [attr.aria-label]="'Eliminar rol ' + (role.label || roleLabel(role.name))"
+                          [attr.title]="canDeleteRole(role) ? null : role.name === 'SUPERADMIN' ? 'El rol SUPERADMIN no se puede eliminar.' : 'Solo se eliminan roles sin personas ni usuarios asignados.'"
+                          [disabled]="!canDeleteRole(role)"
+                          (onClick)="openDeleteRoleDialog(role, $event)"></p-button>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr><td colspan="5">No hay roles que coincidan con los filtros.</td></tr>
+          </ng-template>
+        </p-table>
+        <p-paginator [first]="(rolePage - 1) * rolePageSize" [rows]="rolePageSize" [totalRecords]="filteredRoles.length"
+          [rowsPerPageOptions]="pageSizes" [showCurrentPageReport]="true"
+          currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} roles"
+          (onPageChange)="onRolesPage($event)" />
+        <p class="admin-hint">Solo se eliminan roles sin personas ni usuarios asignados; el rol SUPERADMIN está protegido.</p>
+      </section>
 
-        <article class="admin-card">
-          <h4>Permisos de roles</h4>
-          <div class="role-create">
-            <span class="role-create-title">Crear rol</span>
-            <form [formGroup]="newRoleForm" class="admin-inline">
-              <input pInputText type="text" formControlName="name" placeholder="NOMBRE_ROL" maxlength="50"
-                     aria-label="Nombre del rol" />
-              <input pInputText type="text" formControlName="description" placeholder="Descripción (opcional)"
-                     maxlength="255" class="w-full" aria-label="Descripción del rol" />
-              <p-button label="Crear rol" icon="pi pi-plus" severity="secondary" (onClick)="createRole()"></p-button>
-            </form>
+      <p-dialog header="Crear usuario" closeAriaLabel="Cerrar formulario de usuario" [(visible)]="userDialogVisible"
+        [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
+        [closable]="!userSaving" [closeOnEscape]="!userSaving" [style]="{ width: 'min(36rem, 95vw)' }"
+        (visibleChange)="!$event && closeUserDialog()" (onHide)="restoreDialogFocus()">
+        <form [formGroup]="userForm" class="admin-form">
+          <label for="adminPersonSearch">Buscar persona (nombre o cédula)</label>
+          <div class="admin-inline">
+            <input pInputText type="text" id="adminPersonSearch" [(ngModel)]="personSearch" [ngModelOptions]="{ standalone: true }"
+                   placeholder="Ej. Andrade" class="w-full" />
+            <p-button label="Buscar" icon="pi pi-search" (onClick)="searchPersons()"></p-button>
           </div>
-          <form [formGroup]="roleEditForm" class="admin-form">
-            <span class="field-label">Rol</span>
-            <p-dropdown formControlName="roleId" ariaLabel="Rol" [options]="roles" optionLabel="label" optionValue="id"
-                        placeholder="Selecciona un rol" styleClass="w-full"></p-dropdown>
+          <p-dropdown formControlName="personId" [options]="availablePersons" optionLabel="fullName"
+                      optionValue="personId" placeholder="Selecciona la persona" styleClass="w-full"></p-dropdown>
+          <label for="adminUsername">Usuario</label>
+          <input pInputText type="text" id="adminUsername" formControlName="username" placeholder="nombre.apellido" class="w-full" />
+          <label for="adminPassword">Contraseña inicial</label>
+          <div class="password-field">
+            <input pInputText [type]="showUserPassword ? 'text' : 'password'" id="adminPassword" formControlName="password"
+                   placeholder="Mínimo 8 caracteres" class="w-full" />
+            <button type="button" class="password-toggle" (click)="showUserPassword = !showUserPassword"
+                    [attr.aria-label]="showUserPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+              <i class="pi" [ngClass]="showUserPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
+            </button>
+          </div>
+          <div class="admin-check">
+            <p-checkbox formControlName="mustChangePassword" [binary]="true" inputId="adminMustChange"
+                        ariaLabel="Exigir cambio de contraseña en el primer acceso"></p-checkbox>
+            <span>Exigir cambio de contraseña en el primer acceso</span>
+          </div>
+          <span class="field-label">Roles iniciales</span>
+          <fieldset class="role-checklist">
+            <legend>Selecciona los roles iniciales</legend>
+            <div class="role-checklist-options">
+              @for (role of roles; track role.id) {
+                <label class="admin-check role-option" [attr.for]="'newUserRole-' + role.id">
+                  <p-checkbox [binary]="true" [inputId]="'newUserRole-' + role.id"
+                    [ngModel]="isNewUserRoleSelected(role.id)"
+                    (ngModelChange)="toggleNewUserRole(role.id, $event)"
+                    [ngModelOptions]="{ standalone: true }" [ariaLabel]="role.label || role.name"></p-checkbox>
+                  <span>{{ role.label || role.name }}</span>
+                </label>
+              }
+            </div>
+            <p class="admin-hint">{{ selectedNewUserRoleCount() }} rol(es) seleccionado(s)</p>
+          </fieldset>
+          <p class="admin-hint">La cuenta deberá cambiar la contraseña en el primer acceso.</p>
+        </form>
+        <ng-template pTemplate="footer">
+          <p-button label="Cancelar" severity="secondary" [disabled]="userSaving" (onClick)="closeUserDialog()"></p-button>
+          <p-button label="Crear usuario" icon="pi pi-user-plus" [loading]="userSaving" [disabled]="userSaving"
+                    (onClick)="createUser()"></p-button>
+        </ng-template>
+      </p-dialog>
 
-            <ng-container *ngIf="roleEditForm.controls.roleId.value !== null">
-              <div class="permission-header">
-                <span>Permisos del rol</span>
-                <small>Marca los accesos permitidos y revisa el detalle con el icono de información.</small>
-              </div>
-              <p-table [value]="permissions" styleClass="p-datatable-sm permission-table">
-                <ng-template pTemplate="header">
-                  <tr>
-                    <th scope="col" class="permission-check-col">Asignar</th>
-                    <th scope="col">Permiso</th>
-                    <th scope="col" class="permission-info-col">Detalle</th>
-                  </tr>
-                </ng-template>
-                <ng-template pTemplate="body" let-permission>
-                  <tr>
-                    <td class="permission-check-col">
-                      <p-checkbox [binary]="true" [ngModel]="isPermissionSelected(permission.id)"
-                                  [ngModelOptions]="{ standalone: true }"
-                                  (ngModelChange)="togglePermission(permission.id, $event)"
-                                  [ariaLabel]="permissionTitle(permission)"></p-checkbox>
-                    </td>
-                    <td>
-                      <span class="permission-name">{{ permissionTitle(permission) }}</span>
-                      <small class="permission-code">{{ permission.code }}</small>
-                    </td>
-                    <td class="permission-info-col">
-                      <button type="button" class="info-button" (click)="openPermissionInfo(permission)"
-                              [attr.aria-label]="'Información sobre ' + permissionTitle(permission)"
-                              title="Ver detalle del permiso">
-                        <i class="pi pi-info-circle"></i>
-                      </button>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-              <p-button label="Guardar permisos" icon="pi pi-save" (onClick)="saveRolePermissions()"></p-button>
-            </ng-container>
-          </form>
-
-          <p-table [value]="roles" styleClass="p-datatable-sm mt-3">
+      <p-dialog [header]="roleDialogMode === 'create' ? 'Crear rol' : 'Permisos del rol'" closeAriaLabel="Cerrar formulario de rol"
+        [(visible)]="roleDialogVisible" [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
+        [closable]="!roleSaving" [closeOnEscape]="!roleSaving"
+        [style]="{ width: 'min(44rem, 95vw)' }" (visibleChange)="!$event && closeRoleDialog()" (onHide)="restoreDialogFocus()">
+        <form *ngIf="roleDialogMode === 'create'" [formGroup]="newRoleForm" class="admin-form">
+          <label for="adminNewRoleName">Nombre del rol</label>
+          <input pInputText type="text" id="adminNewRoleName" formControlName="name" placeholder="NOMBRE_ROL" maxlength="50" />
+          <label for="adminNewRoleDescription">Descripción</label>
+          <input pInputText type="text" id="adminNewRoleDescription" formControlName="description" placeholder="Descripción (opcional)" maxlength="255" class="w-full" />
+          <p class="admin-hint">Usa mayúsculas y guion bajo (3 a 50 caracteres). Después podrás asignarle permisos desde la tabla de roles.</p>
+        </form>
+        <form *ngIf="roleDialogMode === 'edit'" [formGroup]="roleEditForm" class="admin-form">
+          <p><strong>{{ selectedRoleLabel() }}</strong></p>
+          <div class="permission-header">
+            <span>Permisos del rol</span>
+            <small>Marca los accesos permitidos y revisa el detalle con el icono de información.</small>
+          </div>
+          <p-table [value]="permissions" styleClass="p-datatable-sm permission-table">
             <ng-template pTemplate="header">
-              <tr><th scope="col">Rol</th><th scope="col">Permisos</th><th scope="col">Personas / usuarios</th><th scope="col">Acciones</th></tr>
-            </ng-template>
-            <ng-template pTemplate="body" let-role>
               <tr>
-                <td><strong>{{ role.label || roleLabel(role.name) }}</strong><br /><small>{{ role.name }}</small></td>
-                <td>{{ role.permissions.length }}</td>
-                <td>{{ role.assignedPersons }}</td>
+                <th scope="col" class="permission-check-col">Asignar</th>
+                <th scope="col">Permiso</th>
+                <th scope="col" class="permission-info-col">Detalle</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-permission>
+              <tr>
+                <td class="permission-check-col">
+                  <p-checkbox [binary]="true" [ngModel]="isPermissionSelected(permission.id)"
+                              [ngModelOptions]="{ standalone: true }"
+                              (ngModelChange)="togglePermission(permission.id, $event)"
+                              [ariaLabel]="permissionTitle(permission)"></p-checkbox>
+                </td>
                 <td>
-                  <p-button label="Eliminar" icon="pi pi-trash" severity="danger"
-                            [disabled]="!canDeleteRole(role)"
-                            (onClick)="openDeleteRoleDialog(role)"></p-button>
+                  <span class="permission-name">{{ permissionTitle(permission) }}</span>
+                  <small class="permission-code">{{ permission.code }}</small>
+                </td>
+                <td class="permission-info-col">
+                  <button type="button" class="info-button" (click)="openPermissionInfo(permission, $event)"
+                          [attr.aria-label]="'Información sobre ' + permissionTitle(permission)"
+                          title="Ver detalle del permiso">
+                    <i class="pi pi-info-circle"></i>
+                  </button>
                 </td>
               </tr>
             </ng-template>
           </p-table>
-        </article>
-      </div>
+        </form>
+        <ng-template pTemplate="footer">
+          <p-button label="Cancelar" severity="secondary" [disabled]="roleSaving" (onClick)="closeRoleDialog()"></p-button>
+          <p-button *ngIf="roleDialogMode === 'create'" label="Crear rol" icon="pi pi-plus" [loading]="roleSaving"
+                    [disabled]="roleSaving" (onClick)="createRole()"></p-button>
+          <p-button *ngIf="roleDialogMode === 'edit'" label="Guardar permisos" icon="pi pi-save" [loading]="roleSaving"
+                    [disabled]="roleSaving" (onClick)="saveRolePermissions()"></p-button>
+        </ng-template>
+      </p-dialog>
     </p-tabPanel>
 
     <!-- ============================== Firmante ============================== -->
+        <!-- ============================== Firmante ============================== -->
     <p-tabPanel header="Firmante">
-      <p-table [value]="signers" responsiveLayout="scroll" styleClass="p-datatable-sm">
+      <div class="admin-section-head">
+        <h3>Directores firmantes</h3>
+        <p-button label="Registrar firmante" icon="pi pi-id-card" (onClick)="openNewSignerDialog($event)"></p-button>
+      </div>
+      <p-table [value]="pagedSigners" [loading]="loading.signers" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
           <tr>
-            <th scope="col">Persona</th><th scope="col">Cargo</th><th scope="col">Vigencia</th><th scope="col">Estado</th><th scope="col">Imagen</th><th scope="col">Registro</th><th scope="col">Acciones</th>
+            <th scope="col">Persona</th><th scope="col">Cargo</th><th scope="col">Vigencia</th><th scope="col">Estado</th><th scope="col">Firma visual</th><th scope="col">Firma electrónica</th><th scope="col">Registro</th><th scope="col">Acciones</th>
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-signer>
-          <tr>
+          <tr [class.admin-selected]="signer.id === editingSignerId">
             <td>{{ signer.personName }}</td>
             <td>{{ signer.position }}</td>
             <td>{{ signer.startDate }} → {{ signer.endDate || 'vigente' }}</td>
             <td><p-tag [value]="signer.status" [severity]="signer.status === 'ACTIVO' ? 'success' : 'danger'"></p-tag></td>
             <td>{{ formatBytes(signer.imageBytes) }} ({{ signer.contentType }})</td>
-            <td>{{ formatDate(signer.registeredAt) }}</td>
             <td>
+              <ng-container *ngIf="signer.electronicSignature as electronic; else imageOnly">
+                <p-tag value="P12" severity="success"></p-tag>
+                <small class="signer-p12-meta">{{ electronic.holder }} · vence {{ electronic.validTo }}</small>
+              </ng-container>
+              <ng-template #imageOnly><span>Solo imagen</span></ng-template>
+            </td>
+            <td>{{ formatDate(signer.registeredAt) }}</td>
+            <td class="admin-actions">
+              <p-button *ngIf="signer.status === 'ACTIVO'" label="Editar" icon="pi pi-pencil"
+                        severity="secondary" [attr.aria-label]="'Editar firmante ' + signer.personName"
+                        (onClick)="openSignerEdit(signer, $event)"></p-button>
               <p-button *ngIf="signer.status === 'ACTIVO'" label="Finalizar vigencia" icon="pi pi-times"
-                        severity="danger" (onClick)="deactivateSigner(signer)"></p-button>
+                        severity="danger" [attr.aria-label]="'Finalizar vigencia de ' + signer.personName"
+                        (onClick)="deactivateSigner(signer)"></p-button>
             </td>
           </tr>
         </ng-template>
         <ng-template pTemplate="emptymessage">
-          <tr><td colspan="7">No hay directores firmantes registrados.</td></tr>
+          <tr><td colspan="8">No hay directores firmantes registrados.</td></tr>
         </ng-template>
       </p-table>
+      <p-paginator [first]="(signerPage - 1) * signerPageSize" [rows]="signerPageSize" [totalRecords]="signers.length"
+        [rowsPerPageOptions]="pageSizes" [showCurrentPageReport]="true"
+        currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} firmantes"
+        (onPageChange)="onSignersPage($event)" />
+      <p class="admin-hint">Al registrar un nuevo firmante activo, la vigencia del anterior se cierra el día de inicio indicado.</p>
 
-      <article class="admin-card mt-3">
-        <h4>Registrar nuevo firmante</h4>
+      <p-dialog [header]="editingSignerId === null ? 'Registrar nuevo firmante' : 'Modificar firmante vigente'"
+        closeAriaLabel="Cerrar formulario del firmante" [(visible)]="signerDialogVisible" [modal]="true"
+        [draggable]="false" [resizable]="false" [blockScroll]="true"
+        [closable]="!signerSaving" [closeOnEscape]="!signerSaving" [style]="{ width: 'min(52rem, 95vw)' }"
+        (visibleChange)="!$event && cancelSignerEdit()" (onHide)="restoreDialogFocus()">
         <form [formGroup]="signerForm" class="admin-form">
-          <label for="adminSignerSearch">Buscar persona</label>
+          <span class="field-label">Persona firmante</span>
           <div class="admin-inline">
-            <input pInputText type="text" id="adminSignerSearch" [(ngModel)]="signerSearch" [ngModelOptions]="{ standalone: true }"
-                   placeholder="Ej. Cevallos" class="w-full" />
-            <p-button label="Buscar" icon="pi pi-search" (onClick)="searchSignerPersons()"></p-button>
+            <label class="admin-check">
+              <input type="radio" name="signerPersonMode" value="existing" [(ngModel)]="signerPersonMode"
+                     [ngModelOptions]="{ standalone: true }" />
+              <span>Escoger una persona existente</span>
+            </label>
+            <label class="admin-check">
+              <input type="radio" name="signerPersonMode" value="new" [(ngModel)]="signerPersonMode"
+                     [ngModelOptions]="{ standalone: true }" />
+              <span>Crear una persona nueva</span>
+            </label>
           </div>
-          <p-dropdown formControlName="personId" [options]="signerPersons" optionLabel="fullName"
-                      optionValue="personId" placeholder="Selecciona la persona" styleClass="w-full"></p-dropdown>
+
+          <ng-container *ngIf="signerPersonMode === 'existing'">
+            <label for="adminSignerSearch">Buscar persona</label>
+            <div class="admin-inline">
+              <input pInputText type="text" id="adminSignerSearch" [(ngModel)]="signerSearch" [ngModelOptions]="{ standalone: true }"
+                     placeholder="Ej. Cevallos" class="w-full" />
+              <p-button label="Buscar" icon="pi pi-search" (onClick)="searchSignerPersons()"></p-button>
+            </div>
+            <p-dropdown formControlName="personId" [options]="signerPersons" optionLabel="fullName"
+                        optionValue="personId" placeholder="Selecciona la persona" styleClass="w-full"></p-dropdown>
+          </ng-container>
+
+          <div *ngIf="signerPersonMode === 'new'" [formGroup]="signerNewPersonForm" class="admin-grid admin-grid-tight">
+            <div class="admin-form">
+              <label for="adminSignerNewIdentification">Cédula o identificación</label>
+              <input pInputText type="text" id="adminSignerNewIdentification" formControlName="identification" maxlength="20" class="w-full" />
+            </div>
+            <div class="admin-form">
+              <label for="adminSignerNewFirstNames">Nombres</label>
+              <input pInputText type="text" id="adminSignerNewFirstNames" formControlName="firstNames" maxlength="150" class="w-full" />
+            </div>
+            <div class="admin-form">
+              <label for="adminSignerNewLastNames">Apellidos</label>
+              <input pInputText type="text" id="adminSignerNewLastNames" formControlName="lastNames" maxlength="150" class="w-full" />
+            </div>
+            <div class="admin-form">
+              <label for="adminSignerNewEmail">Correo (opcional)</label>
+              <input pInputText type="email" id="adminSignerNewEmail" formControlName="email" maxlength="255" class="w-full" />
+            </div>
+            <div class="admin-form">
+              <label for="adminSignerNewDepartment">Departamento (opcional)</label>
+              <input pInputText type="text" id="adminSignerNewDepartment" formControlName="department" maxlength="150" class="w-full" />
+            </div>
+            <div class="admin-form">
+              <label for="adminSignerNewTeacherId">ID docente (opcional)</label>
+              <input pInputText type="text" id="adminSignerNewTeacherId" formControlName="teacherId" maxlength="50" class="w-full" />
+            </div>
+          </div>
+
           <label for="adminSignerPosition">Cargo</label>
           <input pInputText type="text" id="adminSignerPosition" formControlName="position" placeholder="Director de Investigación" class="w-full" />
           <label for="adminSignerStartDate">Fecha de inicio de vigencia</label>
           <input pInputText type="date" id="adminSignerStartDate" formControlName="startDate" class="w-full" />
-          <label for="adminSignerImage">Imagen de la firma (PNG o JPEG, máximo 5 MB)</label>
+          <label for="adminSignerImage">{{ editingSignerId === null
+            ? 'Imagen de la firma (PNG o JPEG, máximo 5 MB)'
+            : 'Reemplazar imagen de la firma (PNG o JPEG, máximo 5 MB; opcional)' }}</label>
           <input type="file" id="adminSignerImage" accept="image/png,image/jpeg" (change)="onSignerFileSelected($event)" />
           <small *ngIf="signerFileName">{{ signerFileName }}</small>
-          <p-button label="Registrar firmante" icon="pi pi-id-card" (onClick)="createSigner()"></p-button>
+
+          <label class="field-label" for="adminSignerP12">Firma electrónica (.p12 o .pfx, máximo 1 MB; opcional)</label>
+          <input type="file" id="adminSignerP12" accept=".p12,.pfx,application/x-pkcs12" (change)="onSignerP12FileSelected($event)" />
+          <small *ngIf="signerP12FileName">{{ signerP12FileName }}</small>
+          <label for="adminSignerP12Password">Contraseña del archivo .p12</label>
+          <div class="admin-inline">
+            <input pInputText [type]="showSignerP12Password ? 'text' : 'password'" id="adminSignerP12Password"
+                   [(ngModel)]="signerP12Password" [ngModelOptions]="{ standalone: true }"
+                   autocomplete="new-password" class="w-full" />
+            <label class="admin-check">
+              <input type="checkbox" [(ngModel)]="showSignerP12Password" [ngModelOptions]="{ standalone: true }" />
+              <span>Mostrar</span>
+            </label>
+          </div>
+          <ng-container *ngIf="currentEditingElectronicSignature() as currentP12">
+            <label class="admin-check">
+              <input type="checkbox" [(ngModel)]="signerRemoveP12" [ngModelOptions]="{ standalone: true }" />
+              <span>Quitar la firma electrónica actual del firmante</span>
+            </label>
+            <p class="admin-hint">
+              Firma electrónica vigente: {{ currentP12.holder }} · huella {{ currentP12.fingerprint }} · vence {{ currentP12.validTo }}.
+            </p>
+          </ng-container>
+          <p class="admin-hint">La firma visual se estampa en el certificado; si adjuntas un archivo .p12, el PDF emitido se firmará digitalmente (CMS) con ese certificado.</p>
         </form>
-        <p class="admin-hint">Al registrar un nuevo firmante activo, la vigencia del anterior se cierra el día de inicio indicado.</p>
-      </article>
+        <ng-template pTemplate="footer">
+          <p-button label="Cancelar" severity="secondary" [disabled]="signerSaving" (onClick)="cancelSignerEdit()"></p-button>
+          <p-button [label]="editingSignerId === null ? 'Registrar firmante' : 'Guardar cambios'"
+                    icon="pi pi-id-card" [loading]="signerSaving" [disabled]="signerSaving" (onClick)="saveSigner()"></p-button>
+        </ng-template>
+      </p-dialog>
     </p-tabPanel>
 
     <!-- ============================== Plantilla ============================== -->
+        <!-- ============================== Plantilla ============================== -->
     <p-tabPanel header="Plantilla">
-      <p-table [value]="templates" styleClass="p-datatable-sm">
+      <p-table [value]="pagedTemplates" [loading]="loading.templates" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
-          <tr><th scope="col">Código</th><th scope="col">Nombre</th><th scope="col">Versión</th><th scope="col">Estado</th><th scope="col">Tamaño</th><th scope="col">Actualización</th><th scope="col"></th></tr>
+          <tr><th scope="col">Código</th><th scope="col">Nombre</th><th scope="col">Versión</th><th scope="col">Estado</th><th scope="col">Tamaño</th><th scope="col">Actualización</th><th scope="col">Acciones</th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-template>
-          <tr [class.admin-selected]="template.id === selectedTemplateId">
+          <tr>
             <td>{{ template.code }}</td>
             <td>{{ template.name }}</td>
             <td>{{ template.version }}</td>
             <td><p-tag [value]="template.status" [severity]="template.status === 'ACTIVA' ? 'success' : 'secondary'"></p-tag></td>
             <td>{{ formatBytes(template.contentLength) }}</td>
             <td>{{ formatDate(template.updatedAt || template.registeredAt) }} {{ template.updatedBy || '' }}</td>
-            <td><p-button label="Editar" icon="pi pi-pencil" severity="secondary" (onClick)="openTemplate(template)"></p-button></td>
+            <td><p-button label="Editar" icon="pi pi-pencil" severity="secondary"
+                          [attr.aria-label]="'Editar plantilla ' + template.name"
+                          (onClick)="openTemplate(template, $event)"></p-button></td>
           </tr>
         </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr><td colspan="7">No hay plantillas registradas.</td></tr>
+        </ng-template>
       </p-table>
+      <p-paginator [first]="(templatePage - 1) * templatePageSize" [rows]="templatePageSize"
+        [totalRecords]="templates.length" [rowsPerPageOptions]="pageSizes" [showCurrentPageReport]="true"
+        currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} plantillas"
+        (onPageChange)="onTemplatesPage($event)" />
 
-      <form *ngIf="selectedTemplateId !== null" [formGroup]="templateForm" class="admin-form mt-3">
-        <h4>{{ templateName }} <small>({{ templateCode }})</small></h4>
-        <label for="adminTemplateVersion">Versión</label>
-        <input pInputText type="text" id="adminTemplateVersion" formControlName="version" maxlength="30" class="w-full admin-version" />
-        <label for="adminTemplateContent">Contenido HTML (debe conservar {{ '{{content}}' }}, {{ '{{footerNotice}}' }}, {{ '{{identifier}}' }} y {{ '{{density}}' }})</label>
-        <textarea pInputTextarea id="adminTemplateContent" formControlName="content" rows="16" class="w-full admin-code"></textarea>
-        <p-button label="Guardar plantilla" icon="pi pi-save" (onClick)="saveTemplate()"></p-button>
-      </form>
+      <p-dialog [header]="'Editar plantilla ' + templateName" closeAriaLabel="Cerrar editor de plantilla"
+        [(visible)]="templateDialogVisible" [modal]="true" [draggable]="false" [resizable]="false"
+        [blockScroll]="true" [closable]="!templateSaving" [closeOnEscape]="!templateSaving"
+        [style]="{ width: 'min(64rem, 96vw)' }" (visibleChange)="!$event && closeTemplateDialog()" (onHide)="restoreDialogFocus()">
+        <form [formGroup]="templateForm" class="admin-form">
+          <p class="admin-hint">Código: {{ templateCode }}</p>
+          <label for="adminTemplateVersion">Versión</label>
+          <input pInputText type="text" id="adminTemplateVersion" formControlName="version" maxlength="30" class="w-full admin-version" />
+          <label for="adminTemplateContent">Contenido HTML (debe conservar {{ '{{content}}' }}, {{ '{{footerNotice}}' }}, {{ '{{identifier}}' }} y {{ '{{density}}' }})</label>
+          <textarea pInputTextarea id="adminTemplateContent" formControlName="content" rows="16" class="w-full admin-code"></textarea>
+        </form>
+        <ng-template pTemplate="footer">
+          <p-button label="Cancelar" severity="secondary" [disabled]="templateSaving" (onClick)="closeTemplateDialog()"></p-button>
+          <p-button label="Guardar plantilla" icon="pi pi-save" [loading]="templateSaving" [disabled]="templateSaving"
+                    (onClick)="saveTemplate()"></p-button>
+        </ng-template>
+      </p-dialog>
     </p-tabPanel>
 
     <!-- ============================== Catalogos ============================== -->
+        <!-- ============================== Catalogos ============================== -->
     <p-tabPanel header="Catálogos">
       <div class="admin-inline">
         <span class="field-label">Catálogo</span>
         <p-dropdown ariaLabel="Catálogo" [options]="catalogs" optionLabel="name" optionValue="code"
                     [ngModel]="selectedCatalogCode" [ngModelOptions]="{ standalone: true }"
                     (ngModelChange)="selectCatalog($event)" placeholder="Selecciona un catálogo"></p-dropdown>
+        <p-button label="Agregar ítem" icon="pi pi-plus" [disabled]="!selectedCatalog"
+                  (onClick)="openNewCatalogItemDialog($event)"></p-button>
+        <p-button label="Importar CSV" icon="pi pi-upload" severity="secondary" [disabled]="!selectedCatalog"
+                  (onClick)="openCsvDialog($event)"></p-button>
       </div>
 
-      <p-table *ngIf="selectedCatalog" [value]="selectedCatalog.items" responsiveLayout="scroll" styleClass="p-datatable-sm">
+      <div *ngIf="selectedCatalog" class="admin-inline admin-filters mt-3">
+        <input pInputText [(ngModel)]="catalogItemQuery" [ngModelOptions]="{ standalone: true }"
+               (ngModelChange)="resetCatalogPage()" placeholder="Buscar código o valor"
+               aria-label="Buscar ítems del catálogo" maxlength="100" />
+        <p-dropdown [options]="catalogStatusOptions" optionLabel="label" optionValue="value"
+          [ngModel]="catalogItemStatus" (ngModelChange)="catalogItemStatus = $event; resetCatalogPage()"
+          [ngModelOptions]="{ standalone: true }" ariaLabel="Estado del ítem" />
+        <span class="admin-hint">{{ filteredCatalogItems.length }} de {{ selectedCatalog.items.length }} ítems</span>
+      </div>
+      <p-table *ngIf="selectedCatalog" [value]="pagedCatalogItems" [loading]="loading.catalogs"
+               responsiveLayout="scroll" styleClass="p-datatable-sm mt-3">
         <ng-template pTemplate="header">
-          <tr><th scope="col">Código</th><th scope="col">Valor</th><th scope="col">Orden</th><th scope="col">Estado</th><th scope="col"></th></tr>
+          <tr><th scope="col">Código</th><th scope="col">Valor</th><th scope="col">Orden</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-item>
           <tr>
@@ -340,54 +544,79 @@
             <td>{{ item.value }}</td>
             <td>{{ item.order }}</td>
             <td><p-tag [value]="item.status" [severity]="item.status === 'ACTIVO' ? 'success' : 'secondary'"></p-tag></td>
-            <td><p-button label="Editar" icon="pi pi-pencil" severity="secondary" (onClick)="editCatalogItem(item)"></p-button></td>
+            <td><p-button label="Editar" icon="pi pi-pencil" severity="secondary"
+                          [attr.aria-label]="'Editar ítem ' + item.value"
+                          (onClick)="editCatalogItem(item, $event)"></p-button></td>
           </tr>
         </ng-template>
         <ng-template pTemplate="emptymessage">
-          <tr><td colspan="5">El catálogo no tiene ítems.</td></tr>
+          <tr><td colspan="5">El catálogo no tiene ítems que coincidan con los filtros.</td></tr>
         </ng-template>
       </p-table>
+      <p-paginator *ngIf="selectedCatalog" [first]="(catalogPage - 1) * catalogPageSize"
+        [rows]="catalogPageSize" [totalRecords]="filteredCatalogItems.length" [rowsPerPageOptions]="pageSizes"
+        [showCurrentPageReport]="true" currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} ítems"
+        (onPageChange)="onCatalogPage($event)" />
 
-      <div class="admin-grid">
-        <article class="admin-card">
-          <h4>{{ editingItemId !== null ? 'Editar ítem' : 'Agregar o actualizar ítem' }}</h4>
-          <form [formGroup]="catalogForm" class="admin-form">
-            <label for="adminCatalogCode">Código</label>
-            <input pInputText type="text" id="adminCatalogCode" formControlName="code" placeholder="MAYUSCULAS_123" class="w-full" />
-            <label for="adminCatalogValue">Valor</label>
-            <input pInputText type="text" id="adminCatalogValue" formControlName="value" class="w-full" />
-            <label for="adminCatalogOrder">Orden</label>
-            <input pInputText type="number" id="adminCatalogOrder" formControlName="order" min="0" class="w-full" />
-            <span *ngIf="editingItemId !== null" class="field-label">Estado</span>
-            <p-dropdown *ngIf="editingItemId !== null" ariaLabel="Estado" formControlName="status"
-                        [options]="['ACTIVO', 'INACTIVO']" styleClass="w-full"></p-dropdown>
-            <div class="admin-inline">
-              <p-button [label]="editingItemId !== null ? 'Guardar cambios' : 'Agregar ítem'" icon="pi pi-save"
-                        (onClick)="saveCatalogItem()"></p-button>
-              <p-button *ngIf="editingItemId !== null" label="Cancelar" severity="secondary" (onClick)="cancelItemEdit()"></p-button>
-            </div>
-          </form>
-        </article>
+      <p-dialog [header]="editingItemId !== null ? 'Editar ítem' : 'Agregar ítem'" closeAriaLabel="Cerrar formulario de ítem"
+        [(visible)]="catalogItemDialogVisible" [modal]="true" [draggable]="false" [resizable]="false"
+        [blockScroll]="true" [closable]="!catalogSaving" [closeOnEscape]="!catalogSaving"
+        [style]="{ width: 'min(34rem, 95vw)' }" (visibleChange)="!$event && cancelItemEdit()" (onHide)="restoreDialogFocus()">
+        <form [formGroup]="catalogForm" class="admin-form">
+          <label for="adminCatalogCode">Código</label>
+          <input pInputText type="text" id="adminCatalogCode" formControlName="code" placeholder="MAYUSCULAS_123" class="w-full" />
+          <label for="adminCatalogValue">Valor</label>
+          <input pInputText type="text" id="adminCatalogValue" formControlName="value" class="w-full" />
+          <label for="adminCatalogOrder">Orden</label>
+          <input pInputText type="number" id="adminCatalogOrder" formControlName="order" min="0" class="w-full" />
+          <span *ngIf="editingItemId !== null" class="field-label">Estado</span>
+          <p-dropdown *ngIf="editingItemId !== null" ariaLabel="Estado" formControlName="status"
+                      [options]="activeStatusOptions" styleClass="w-full"></p-dropdown>
+        </form>
+        <ng-template pTemplate="footer">
+          <p-button label="Cancelar" severity="secondary" [disabled]="catalogSaving" (onClick)="cancelItemEdit()"></p-button>
+          <p-button [label]="editingItemId !== null ? 'Guardar cambios' : 'Agregar ítem'" icon="pi pi-save"
+                    [loading]="catalogSaving" [disabled]="catalogSaving" (onClick)="saveCatalogItem()"></p-button>
+        </ng-template>
+      </p-dialog>
 
-        <article class="admin-card">
-          <h4>Importar CSV</h4>
-          <form [formGroup]="importForm" class="admin-form">
-            <label for="adminCatalogCsv">Filas CODIGO,VALOR,ORDEN (máximo 500)</label>
-            <textarea pInputTextarea id="adminCatalogCsv" formControlName="csv" rows="8" class="w-full admin-code"
-                      placeholder="CODIGO,VALOR,ORDEN&#10;NUEVO,Nuevo valor,10"></textarea>
-            <p-button label="Importar" icon="pi pi-upload" (onClick)="importCatalog()"></p-button>
-          </form>
-        </article>
-      </div>
+      <p-dialog header="Importar CSV" closeAriaLabel="Cerrar importación de catálogo" [(visible)]="csvDialogVisible"
+        [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true"
+        [closable]="!importSaving" [closeOnEscape]="!importSaving" [style]="{ width: 'min(42rem, 95vw)' }"
+        (visibleChange)="!$event && closeCsvDialog()" (onHide)="restoreDialogFocus()">
+        <form [formGroup]="importForm" class="admin-form">
+          <p class="admin-hint">Catálogo seleccionado: <strong>{{ selectedCatalog?.name }}</strong></p>
+          <label for="adminCatalogCsv">Filas CODIGO,VALOR,ORDEN (máximo 500)</label>
+          <textarea pInputTextarea id="adminCatalogCsv" formControlName="csv" rows="8" class="w-full admin-code"
+                    placeholder="CODIGO,VALOR,ORDEN&#10;NUEVO,Nuevo valor,10"></textarea>
+        </form>
+        <ng-template pTemplate="footer">
+          <p-button label="Cancelar" severity="secondary" [disabled]="importSaving" (onClick)="closeCsvDialog()"></p-button>
+          <p-button label="Importar" icon="pi pi-upload" [loading]="importSaving" [disabled]="importSaving"
+                    (onClick)="importCatalog()"></p-button>
+        </ng-template>
+      </p-dialog>
     </p-tabPanel>
 
     <!-- ============================== Configuracion del sistema ============================== -->
+        <!-- ============================== Configuracion del sistema ============================== -->
     <p-tabPanel header="Configuración">
       <div *ngIf="overview" class="system-inline">
         <span><i class="pi pi-clock"></i> Hora del servidor: {{ formatDate(overview.system.serverTime) }}</span>
         <span><i class="pi pi-globe"></i> Zona horaria: {{ overview.system.timeZone }}</span>
         <span><i class="pi pi-calendar"></i> Formato de fecha: {{ overview.system.dateFormat }}</span>
         <span><i class="pi pi-hourglass"></i> Duración de sesión: {{ overview.system.sessionTimeout }}</span>
+      </div>
+      <div class="admin-inline config-actions">
+        <p-button label="Guardar cambios" icon="pi pi-save" [loading]="savingParameters"
+                  [disabled]="savingParameters || !hasParameterChanges()"
+                  (onClick)="saveParameters()"></p-button>
+        <p-button label="Descartar cambios" icon="pi pi-undo" severity="secondary"
+                  [disabled]="savingParameters || !hasParameterChanges()"
+                  (onClick)="discardParameterChanges()"></p-button>
+        <span class="admin-hint" role="status">
+          {{ hasParameterChanges() ? dirtyParameterCount() + ' parámetro(s) con cambios sin guardar' : 'Sin cambios pendientes' }}
+        </span>
       </div>
       <div class="config-groups">
         <article class="admin-card" *ngFor="let group of parameterGroups">
@@ -404,20 +633,21 @@
                           optionLabel="label" optionValue="value"
                           [ngModel]="parameterEdits[parameter.key] ?? parameter.value"
                           [ngModelOptions]="{ standalone: true }"
+                          [disabled]="savingParameters"
                           (ngModelChange)="onParameterBooleanChange(parameter.key, $event)"
                           styleClass="w-full"></p-dropdown>
               <p-dropdown *ngIf="parameter.key === 'PLANTILLA_ACTIVA' && parameter.type !== 'BOOLEANO'"
                           [options]="templates" optionLabel="code" optionValue="code"
                           [ngModel]="parameterEdits[parameter.key] ?? parameter.value"
                           [ngModelOptions]="{ standalone: true }"
+                          [disabled]="savingParameters"
                           (ngModelChange)="onParameterBooleanChange(parameter.key, $event)"
                           styleClass="w-full"></p-dropdown>
               <input *ngIf="parameter.type !== 'BOOLEANO' && parameter.key !== 'PLANTILLA_ACTIVA'"
                      pInputText [attr.aria-label]="parameter.label" [type]="parameter.type === 'NUMERO' ? 'number' : 'text'"
                      [value]="parameterEdits[parameter.key] ?? parameter.value"
+                     [disabled]="savingParameters"
                      (input)="onParameterInput(parameter.key, $event)" maxlength="500" min="0" class="w-full" />
-              <p-button label="Guardar" icon="pi pi-save" severity="secondary"
-                        (onClick)="saveParameter(parameter)"></p-button>
             </div>
           </div>
         </article>
@@ -431,7 +661,17 @@
         <div class="admin-kpi"><span>Avisos sin leer</span><strong>{{ notifications.unreadNotices }}</strong></div>
         <div class="admin-kpi"><span>Pendientes de firma</span><strong>{{ notifications.pendingSignatures }}</strong></div>
       </div>
-      <p-table *ngIf="notifications" [value]="notifications.notices" responsiveLayout="scroll" styleClass="p-datatable-sm">
+      <div *ngIf="notifications" class="admin-inline admin-filters">
+        <input pInputText [(ngModel)]="notificationQuery" [ngModelOptions]="{ standalone: true }"
+               (ngModelChange)="resetNoticesPage()" placeholder="Buscar solicitante, analista o identificador"
+               aria-label="Buscar notificaciones" maxlength="100" />
+        <p-dropdown [options]="notificationReadOptions" optionLabel="label" optionValue="value"
+          [ngModel]="notificationReadFilter"
+          (ngModelChange)="notificationReadFilter = $event; resetNoticesPage()"
+          [ngModelOptions]="{ standalone: true }" ariaLabel="Estado de lectura" />
+        <span class="admin-hint">{{ filteredNotices.length }} de {{ notifications.notices.length }} avisos</span>
+      </div>
+      <p-table *ngIf="notifications" [value]="pagedNotices" [loading]="loading.notifications" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
           <tr><th scope="col">Solicitud</th><th scope="col">Caso</th><th scope="col">Solicitante</th><th scope="col">Analista</th><th scope="col">Identificador</th><th scope="col">Firmado</th><th scope="col">Leído</th></tr>
         </ng-template>
@@ -447,9 +687,13 @@
           </tr>
         </ng-template>
         <ng-template pTemplate="emptymessage">
-          <tr><td colspan="7">No hay notificaciones registradas.</td></tr>
+          <tr><td colspan="7">No hay notificaciones que coincidan con los filtros.</td></tr>
         </ng-template>
       </p-table>
+      <p-paginator *ngIf="notifications" [first]="(notificationPage - 1) * notificationPageSize"
+        [rows]="notificationPageSize" [totalRecords]="filteredNotices.length" [rowsPerPageOptions]="pageSizes"
+        [showCurrentPageReport]="true" currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} avisos"
+        (onPageChange)="onNoticesPage($event)" />
     </p-tabPanel>
 
     <!-- ============================== Auditoria ============================== -->
@@ -464,8 +708,19 @@
           <input pInputText type="date" formControlName="to" />
         </label>
         <p-button type="submit" label="Filtrar" icon="pi pi-filter"></p-button>
+        <p-button type="button" label="Limpiar filtros" severity="secondary" icon="pi pi-filter-slash"
+                  (onClick)="clearAuditFilters()"></p-button>
       </form>
-      <p-table *ngIf="auditPage" [value]="auditPage.items" responsiveLayout="scroll" styleClass="p-datatable-sm">
+      <div class="admin-inline admin-filters">
+        <label class="audit-date-label">Filas por página
+          <select [value]="auditPageSize" (change)="onAuditPageSize($event)" aria-label="Filas por página de auditoría">
+            @for (sizeOption of auditPageSizes; track sizeOption) {
+              <option [value]="sizeOption" [selected]="sizeOption === auditPageSize">{{ sizeOption }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <p-table *ngIf="auditPage" [value]="auditPage.items" [loading]="loading.audit" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
           <tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Entidad</th><th scope="col">ID</th><th scope="col">Detalle</th><th scope="col">IP</th></tr>
         </ng-template>
@@ -496,10 +751,16 @@
     <!-- ============================== Respaldos ============================== -->
     <p-tabPanel header="Respaldos">
       <div class="admin-inline">
-        <p-button label="Generar respaldo lógico" icon="pi pi-download" (onClick)="generateBackup()"></p-button>
+        <p-button label="Generar respaldo lógico" icon="pi pi-download" [loading]="backupGenerating" [disabled]="backupGenerating" (onClick)="generateBackup()"></p-button>
         <span class="admin-hint">Incluye las tablas del módulo en CSV dentro de un archivo ZIP local.</span>
       </div>
-      <p-table [value]="backups" responsiveLayout="scroll" styleClass="p-datatable-sm">
+      <div class="admin-inline admin-filters">
+        <p-dropdown [options]="backupStatusOptions" optionLabel="label" optionValue="value"
+          [ngModel]="backupStatusFilter" (ngModelChange)="backupStatusFilter = $event; resetBackupsPage()"
+          [ngModelOptions]="{ standalone: true }" ariaLabel="Estado del respaldo" />
+        <span class="admin-hint">{{ filteredBackups.length }} de {{ backups.length }} respaldos</span>
+      </div>
+      <p-table [value]="pagedBackups" [loading]="loading.backups" responsiveLayout="scroll" styleClass="p-datatable-sm">
         <ng-template pTemplate="header">
           <tr><th scope="col">Archivo</th><th scope="col">Tamaño</th><th scope="col">Generado</th><th scope="col">Usuario</th><th scope="col">Estado</th><th scope="col"></th></tr>
         </ng-template>
@@ -517,13 +778,17 @@
           </tr>
         </ng-template>
         <ng-template pTemplate="emptymessage">
-          <tr><td colspan="6">Aún no se han generado respaldos.</td></tr>
+          <tr><td colspan="6">No hay respaldos que coincidan con los filtros.</td></tr>
         </ng-template>
       </p-table>
+      <p-paginator [first]="(backupPage - 1) * backupPageSize" [rows]="backupPageSize"
+        [totalRecords]="filteredBackups.length" [rowsPerPageOptions]="pageSizes" [showCurrentPageReport]="true"
+        currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} respaldos"
+        (onPageChange)="onBackupsPage($event)" />
     </p-tabPanel>
   </p-tabView>
 
-  <p-dialog header="Eliminar rol" [(visible)]="roleDeleteDialogVisible" [modal]="true"
+  <p-dialog header="Eliminar rol" closeAriaLabel="Cerrar confirmación de eliminación de rol" [(visible)]="roleDeleteDialogVisible" [modal]="true" [draggable]="false" [resizable]="false" (onHide)="restoreDialogFocus()"
             [style]="{ width: 'min(30rem, 95vw)' }">
     <p *ngIf="roleToDelete as role">
       ¿Seguro que deseas eliminar el rol <strong>{{ role.label || roleLabel(role.name) }}</strong>?
@@ -539,7 +804,7 @@
     </ng-template>
   </p-dialog>
 
-  <p-dialog header="Detalle del permiso" [(visible)]="permissionInfoVisible" [modal]="true"
+  <p-dialog header="Detalle del permiso" closeAriaLabel="Cerrar detalle del permiso" [(visible)]="permissionInfoVisible" [modal]="true" [draggable]="false" [resizable]="false" (onHide)="restoreDialogFocus()"
             [style]="{ width: 'min(36rem, 95vw)' }">
     <div *ngIf="selectedPermission as permission" class="permission-dialog">
       <h4 class="permission-dialog-title">
@@ -554,11 +819,24 @@
     </ng-template>
   </p-dialog>
 
-  <p-dialog header="Roles del usuario" [(visible)]="rolesDialogVisible" [modal]="true" [style]="{ width: 'min(32rem, 95vw)' }">
+  <p-dialog header="Roles del usuario" closeAriaLabel="Cerrar roles del usuario" [(visible)]="rolesDialogVisible" [modal]="true" [draggable]="false" [resizable]="false" (onHide)="restoreDialogFocus()" [style]="{ width: 'min(32rem, 95vw)' }">
     <form *ngIf="selectedUser" [formGroup]="userRolesForm" class="admin-form">
       <p><strong>{{ selectedUser.personName }}</strong> ({{ selectedUser.username }})</p>
-      <p-multiSelect formControlName="roleIds" [options]="roles" optionLabel="label" optionValue="id"
-                     display="chip" styleClass="w-full"></p-multiSelect>
+      <fieldset class="role-checklist">
+        <legend>Roles del usuario</legend>
+        <div class="role-checklist-options">
+          @for (role of roles; track role.id) {
+            <label class="admin-check role-option" [attr.for]="'userRole-' + role.id">
+              <p-checkbox [binary]="true" [inputId]="'userRole-' + role.id"
+                [ngModel]="isUserRoleSelected(role.id)"
+                (ngModelChange)="toggleUserRole(role.id, $event)"
+                [ngModelOptions]="{ standalone: true }" [ariaLabel]="role.label || role.name"></p-checkbox>
+              <span>{{ role.label || role.name }}</span>
+            </label>
+          }
+        </div>
+        <p class="admin-hint">{{ selectedUserRoleCount() }} rol(es) seleccionado(s)</p>
+      </fieldset>
       <div class="admin-inline">
         <p-button label="Guardar" icon="pi pi-save" (onClick)="saveUserRoles()"></p-button>
         <p-button label="Cancelar" severity="secondary" (onClick)="rolesDialogVisible = false"></p-button>

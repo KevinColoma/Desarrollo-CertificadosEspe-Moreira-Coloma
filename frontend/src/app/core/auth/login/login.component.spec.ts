@@ -82,18 +82,19 @@ describe('LoginComponent', () => {
     expect(password.type).toBe('password');
   });
 
-  it('fills username and initial password from a quick access account', () => {
+  it('fills only the username from a quick access account', () => {
     const component = fixture.componentInstance;
     component.quickAccounts = [{
       username: 'carlos.andrade', displayName: 'Carlos Alberto Andrade Vega', role: 'DOCENTE',
-      roleLabel: 'Docente', password: 'Demo123*',
+      roleLabel: 'Docente',
     }];
+    component.loginForm.controls.password.setValue('Anterior123*');
     fixture.detectChanges();
     const option = fixture.nativeElement.querySelector('.quick-account') as HTMLButtonElement;
     expect(option).toBeTruthy();
     option.click();
-    expect(component.loginForm.getRawValue()).toEqual({ username: 'carlos.andrade', password: 'Demo123*' });
-    expect(component.loginForm.valid).toBeTrue();
+    expect(component.loginForm.getRawValue()).toEqual({ username: 'carlos.andrade', password: '' });
+    expect(component.loginForm.valid).toBeFalse();
   });
 
   it('shows a login error without navigating away', () => {
