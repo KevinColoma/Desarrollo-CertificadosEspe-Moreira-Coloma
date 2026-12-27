@@ -430,7 +430,7 @@
           <input type="file" id="adminSignerImage" accept="image/png,image/jpeg" (change)="onSignerFileSelected($event)" />
           <small *ngIf="signerFileName">{{ signerFileName }}</small>
 
-          <span class="field-label">Firma electrónica (.p12 o .pfx, máximo 1 MB; opcional)</span>
+          <label class="field-label" for="adminSignerP12">Firma electrónica (.p12 o .pfx, máximo 1 MB; opcional)</label>
           <input type="file" id="adminSignerP12" accept=".p12,.pfx,application/x-pkcs12" (change)="onSignerP12FileSelected($event)" />
           <small *ngIf="signerP12FileName">{{ signerP12FileName }}</small>
           <label for="adminSignerP12Password">Contraseña del archivo .p12</label>

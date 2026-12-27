@@ -156,7 +156,8 @@ export class ReceptionComponent {
     this.selected = checked ? [...new Set([...this.selected, id])] : this.selected.filter(value => value !== id);
   }
   get participationCategories(): string[] {
-    return [...new Set((this.applicant?.participations ?? []).map(item => item.category))].sort();
+    return [...new Set((this.applicant?.participations ?? []).map(item => item.category))]
+      .sort((a, b) => a.localeCompare(b));
   }
   get filteredParticipations(): ReceptionParticipation[] {
     const query = this.participationQuery.trim().toLowerCase();

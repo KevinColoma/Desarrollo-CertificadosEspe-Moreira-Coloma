@@ -56,6 +56,8 @@ public final class JdbcDirectorDemoRepository implements DirectorDemoRepository 
     public Dashboard dashboard(Integer year, String department) {
         List<Object> projectArgs = new ArrayList<>();
         String projectFilter = projectFilter(year, department, projectArgs);
+        // Filtro armado solo con fragmentos constantes; los valores del usuario van enlazados como parametros JDBC.
+        // nosemgrep: java.spring.security.audit.spring-sqli.spring-sqli
         var totals = jdbc.queryForObject("""
                 SELECT COUNT(*),
                        COALESCE(SUM(CASE WHEN p.estado IN ('CERRADO', 'LIQUIDADO') THEN 1 ELSE 0 END), 0),
@@ -126,6 +128,8 @@ public final class JdbcDirectorDemoRepository implements DirectorDemoRepository 
                 + " JOIN CERTIFICADOS.ACTIVIDAD_CERTIFICABLE a ON a.id_actividad = pu.id_actividad"
                 + " WHERE pu.fecha_publicacion IS NOT NULL" + departmentJoin
                 + " GROUP BY TO_NUMBER(TO_CHAR(pu.fecha_publicacion, 'YYYY')) ORDER BY 1";
+        // Filtro armado solo con fragmentos constantes; los valores del usuario van enlazados como parametros JDBC.
+        // nosemgrep: java.spring.security.audit.spring-sqli.spring-sqli
         var years = jdbc.query(yearsSql,
                 (rs, row) -> new PublicationYear(rs.getInt(1), rs.getLong(2)), yearArgs.toArray());
         List<Object> projectYearArgs = new ArrayList<>();
@@ -134,6 +138,8 @@ public final class JdbcDirectorDemoRepository implements DirectorDemoRepository 
                 + " FROM CERTIFICADOS.PROYECTO_INVESTIGACION p"
                 + " WHERE p.fecha_inicio IS NOT NULL" + projectDepartmentFilter
                 + " GROUP BY TO_NUMBER(TO_CHAR(p.fecha_inicio, 'YYYY')) ORDER BY 1";
+        // Filtro armado solo con fragmentos constantes; los valores del usuario van enlazados como parametros JDBC.
+        // nosemgrep: java.spring.security.audit.spring-sqli.spring-sqli
         var projectsByYear = jdbc.query(projectsByYearSql,
                 (rs, row) -> new YearCount(rs.getInt(1), rs.getLong(2)), projectYearArgs.toArray());
         List<Object> quartileArgs = new ArrayList<>();
