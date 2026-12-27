@@ -27,20 +27,29 @@ public class ReceptionService {
     private final Clock clock;
     private final Validator validator;
     private final ec.edu.espe.sigi.certificates.core.repository.administration.AdministrativeCaseRepository analystCases;
+    private final ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications;
 
     public static class Conflict extends RuntimeException {
         public Conflict(String message) { super(message); }
     }
     public ReceptionService(ReceptionRepository repository, LongSupplier receptionActor,
                             PlatformTransactionManager manager, Clock clock, Validator validator) {
-        this(repository, receptionActor, manager, clock, validator, null);
+        this(repository, receptionActor, manager, clock, validator, null, null);
     }
     public ReceptionService(ReceptionRepository repository, LongSupplier receptionActor,
                             PlatformTransactionManager manager, Clock clock, Validator validator,
                             ec.edu.espe.sigi.certificates.core.repository.administration.AdministrativeCaseRepository analystCases) {
+        this(repository, receptionActor, manager, clock, validator, analystCases, null);
+    }
+    public ReceptionService(ReceptionRepository repository, LongSupplier receptionActor,
+                            PlatformTransactionManager manager, Clock clock, Validator validator,
+                            ec.edu.espe.sigi.certificates.core.repository.administration.AdministrativeCaseRepository analystCases,
+                            ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications) {
         this.repository = repository; this.receptionActor = receptionActor;
         transaction = new TransactionTemplate(manager); this.clock = clock; this.validator = validator;
         this.analystCases = analystCases;
+        this.notifications = notifications == null
+                ? ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort.NO_OP : notifications;
     }
     public Applicant applicant(String identification) {
         receptionActor.getAsLong();
@@ -82,6 +91,7 @@ public class ReceptionService {
                 for (long participation : input.participationIds().stream().sorted().toList())
                     repository.insertRequest(caseId, input.personId(), participation, now);
                 repository.insertReceipt(key, actor, fingerprint, caseId, input.sender().trim());
+                notifications.caseCreated(caseId, input.subject(), actor);
                 return new Result(true, repository.detail(caseId));
             });
         } catch (DataIntegrityViolationException exception) {

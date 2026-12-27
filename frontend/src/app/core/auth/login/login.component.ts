@@ -63,7 +63,8 @@ export class LoginComponent implements OnInit {
 
   fillAccount(account: QuickAccessAccount): void {
     this.loginError = '';
-    this.loginForm.patchValue({ username: account.username, password: account.password ?? '' });
+    // El acceso rapido solo completa el usuario; la contrasena se escribe manualmente.
+    this.loginForm.patchValue({ username: account.username, password: '' });
   }
 
   ingresar(): void {

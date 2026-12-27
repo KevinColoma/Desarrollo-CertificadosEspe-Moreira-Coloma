@@ -1,42 +1,43 @@
-<!-- Archivo: participation-request.component.html. Modulo: certificados. Presenta el seguimiento y la confirmacion de alta. -->
-<section aria-label="Solicitud de certificado" class="mt-4">
-  <h3>Solicitud de certificado</h3>
+<!-- Archivo: participation-request.component.html. Modulo: certificados. Presenta el certificado emitido o permite generarlo. -->
+<section aria-label="Certificado de la participación" class="mt-4">
+  <h3>Certificado de esta participación</h3>
   @if (!canRegister) {
-    <p>La recepción de nuevas solicitudes aún no está habilitada.</p>
+    <p>La emisión de certificados aún no está habilitada.</p>
   }
   @if (request(); as item) {
     @if (notice()) { <output>{{ notice() }}</output> }
-    <p>Solicitud N.º {{ item.requestId }} · {{ labels[item.status] }}</p>
     @if (item.certificate; as certificate) {
-      <p>Certificado: {{ certificate.identifier }}</p>
+      <p>Certificado emitido: <strong>{{ certificate.identifier }}</strong></p>
       @if (syntheticEmission && item.status === 'EMITIDA') {
         <app-technical-pdf-preview [requestId]="item.requestId" [revision]="session.revision" />
       }
+    } @else {
+      <p>El certificado de esta participación todavía no está emitido.</p>
     }
   } @else if (loading()) {
-    <output>Consultando solicitud…</output>
+    <output>Consultando certificado…</output>
   } @else if (queryError()) {
     <p-message severity="error" [text]="queryError()" />
     <button pButton type="button" label="Reintentar consulta" (click)="load()"></button>
   } @else {
     @if (!error() && !sending()) {
-      <p>No hay una solicitud interna registrada para esta participación.</p>
+      <p>Esta participación todavía no tiene un certificado generado.</p>
     }
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
     @if (canRegister) {
       @if (confirming()) {
-        <p>¿Confirmas la solicitud de un certificado para esta participación?</p>
+        <p>¿Confirmas la generación del certificado para esta participación?</p>
         <div class="flex flex-wrap gap-2">
-          <button pButton type="button" label="Confirmar solicitud" (click)="register()"></button>
+          <button pButton type="button" label="Confirmar generación" (click)="register()"></button>
           <button pButton type="button" class="p-button-text" label="Cancelar" (click)="confirming.set(false)"></button>
         </div>
       } @else {
-        <button pButton type="button" label="Solicitar certificado" [disabled]="sending()"
+        <button pButton type="button" label="Generar certificado" [disabled]="sending()"
           (click)="beginConfirmation()"></button>
       }
-      @if (sending()) { <output>Enviando solicitud…</output> }
+      @if (sending()) { <output>Generando certificado…</output> }
     }
   }
 </section>

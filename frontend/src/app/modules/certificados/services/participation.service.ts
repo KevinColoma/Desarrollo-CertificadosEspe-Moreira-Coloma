@@ -29,6 +29,12 @@ export class ParticipationService {
     if (query.participationStatus !== null) {
       params = params.set('participationStatus', query.participationStatus);
     }
+    if (query.query && query.query.trim()) {
+      params = params.set('q', query.query.trim());
+    }
+    if (query.year !== null) {
+      params = params.set('year', query.year);
+    }
     return this.http.get<ParticipationPageResponseDTO>(this.baseUrl, { params, withCredentials: true });
   }
 

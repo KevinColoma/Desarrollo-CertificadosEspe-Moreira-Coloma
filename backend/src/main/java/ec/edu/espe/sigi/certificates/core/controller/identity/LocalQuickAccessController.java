@@ -1,6 +1,7 @@
 /**
  * Archivo: LocalQuickAccessController.java. Modulo: certificados.
- * Acceso rapido solo para desarrollo local: expone las cuentas semilla y su clave inicial del entorno.
+ * Acceso rapido solo para desarrollo local: expone las cuentas semilla para completar el usuario
+ * sin devolver ni autocompletar contraseñas.
  */
 package ec.edu.espe.sigi.certificates.core.controller.identity;
 
@@ -39,41 +40,34 @@ public class LocalQuickAccessController {
             "RECEPCION", "Recepción");
 
     private final UserAccountRepository accounts;
-    private final String adminPassword;
-    private final String demoPassword;
     private final boolean seedDemoUsers;
 
     public LocalQuickAccessController(UserAccountRepository accounts,
-                                      @Value("${app.local.bootstrap-admin-password:}") String adminPassword,
-                                      @Value("${app.local.demo-password:}") String demoPassword,
                                       @Value("${app.local.seed-demo-users:false}") boolean seedDemoUsers) {
         this.accounts = accounts;
-        this.adminPassword = adminPassword;
-        this.demoPassword = demoPassword;
         this.seedDemoUsers = seedDemoUsers;
     }
 
     @GetMapping("/quick-access")
     public ResponseEntity<QuickAccessDTO.Response> quickAccess() {
         List<QuickAccessDTO.Account> result = new ArrayList<>();
-        add(result, "admin", adminPassword);
+        add(result, "admin");
         if (seedDemoUsers) {
             for (String username : DEMO_ACCOUNTS) {
-                add(result, username, demoPassword);
+                add(result, username);
             }
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new QuickAccessDTO.Response(true, List.copyOf(result)));
     }
 
-    private void add(List<QuickAccessDTO.Account> result, String username, String password) {
+    private void add(List<QuickAccessDTO.Account> result, String username) {
         accounts.findByUsername(username)
                 .filter(UserAccount::isActive)
                 .ifPresent(account -> {
                     String role = account.roles().isEmpty() ? "" : account.roles().get(0);
                     result.add(new QuickAccessDTO.Account(account.username(), account.displayName(), role,
-                            ROLE_LABELS.getOrDefault(role, role),
-                            password == null || password.isBlank() ? null : password));
+                            ROLE_LABELS.getOrDefault(role, role)));
                 });
     }
 }

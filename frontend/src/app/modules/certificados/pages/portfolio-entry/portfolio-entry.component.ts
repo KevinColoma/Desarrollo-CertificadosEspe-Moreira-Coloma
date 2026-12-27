@@ -25,7 +25,7 @@ import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
         }
         @for (context of [session]; track context.revision) {
           @if (context.canViewRequests) {
-            <app-internal-request-list [revision]="context.revision" />
+            <app-my-certificates [revision]="context.revision" />
           }
           @if (context.canViewPortfolio) {
             <app-participation-portfolio [session]="context"

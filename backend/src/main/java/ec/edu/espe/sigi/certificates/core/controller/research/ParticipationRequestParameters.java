@@ -23,7 +23,8 @@ final class ParticipationRequestParameters {
 
     private static final String CATEGORY_PARAM = "category";
     private static final String STATUS_PARAM = "participationStatus";
-    private static final Set<String> LIST_PARAMETERS = Set.of(CATEGORY_PARAM, STATUS_PARAM, "page", "size", "sort");
+    private static final Set<String> LIST_PARAMETERS = Set.of(CATEGORY_PARAM, STATUS_PARAM, "page", "size",
+            "sort", "q", "year");
 
     private ParticipationRequestParameters() {
     }
@@ -35,9 +36,31 @@ final class ParticipationRequestParameters {
                 STATUS_PARAM);
         int page = page(parameters);
         int size = size(parameters);
+        String query = parameters.getFirst("q");
+        if (query != null) {
+            query = query.trim();
+            if (query.isEmpty()) {
+                query = null;
+            } else if (query.length() > 100) {
+                throw invalid("q");
+            }
+        }
+        String rawYear = parameters.getFirst("year");
+        Integer year = null;
+        if (rawYear != null) {
+            if (!rawYear.trim().matches("\\d{4}")) {
+                throw invalid("year");
+            }
+            int parsed = Integer.parseInt(rawYear.trim());
+            if (parsed < 2000 || parsed > 2100) {
+                throw invalid("year");
+            }
+            year = parsed;
+        }
         String sort = parameters.getFirst("sort");
         if (sort == null) {
-            return new ParticipationSearch(category, status, page, size, SortField.START_DATE, Direction.DESC);
+            return new ParticipationSearch(category, status, page, size, SortField.START_DATE, Direction.DESC,
+                    query, year);
         }
         String[] parts = sort.split(",", -1);
         if (parts.length != 2) {
@@ -54,7 +77,7 @@ final class ParticipationRequestParameters {
             case "desc" -> Direction.DESC;
             default -> throw invalid("sort");
         };
-        return new ParticipationSearch(category, status, page, size, field, direction);
+        return new ParticipationSearch(category, status, page, size, field, direction, query, year);
     }
 
     static long participationId(String value, MultiValueMap<String, String> parameters) {

@@ -8,12 +8,12 @@ import ec.edu.espe.sigi.certificates.core.mapper.certificates.CertificateDocumen
 import ec.edu.espe.sigi.certificates.core.mapper.requests.InternalRequestMapper;
 import ec.edu.espe.sigi.certificates.core.repository.administration.JdbcAdministrativeCaseRepository;
 import ec.edu.espe.sigi.certificates.core.repository.administration.JdbcAdministrativeFollowupRepository;
-import ec.edu.espe.sigi.certificates.core.repository.administration.JdbcCertificateNotificationRepository;
 import ec.edu.espe.sigi.certificates.core.repository.administration.JdbcDirectorDemoRepository;
 import ec.edu.espe.sigi.certificates.core.repository.administration.JdbcExternalReviewRepository;
 import ec.edu.espe.sigi.certificates.core.repository.certificates.GroupedCertificateRepository;
 import ec.edu.espe.sigi.certificates.core.repository.certificates.InternalCertificateIssuanceRepository;
 import ec.edu.espe.sigi.certificates.core.repository.identity.PersonIdentityReader;
+import ec.edu.espe.sigi.certificates.core.repository.notifications.NotificationRepository;
 import ec.edu.espe.sigi.certificates.core.repository.reception.JdbcReceptionRepository;
 import ec.edu.espe.sigi.certificates.core.repository.reception.ReceptionRepository;
 import ec.edu.espe.sigi.certificates.core.repository.requests.InternalRequestCommandRepository;
@@ -31,6 +31,8 @@ import ec.edu.espe.sigi.certificates.core.service.certificates.CertificatePrevie
 import ec.edu.espe.sigi.certificates.core.service.certificates.CertificateTechnicalPdfService;
 import ec.edu.espe.sigi.certificates.core.service.certificates.GroupedCertificateService;
 import ec.edu.espe.sigi.certificates.core.service.certificates.InternalCertificateIssuanceService;
+import ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort;
+import ec.edu.espe.sigi.certificates.core.service.notifications.NotificationService;
 import ec.edu.espe.sigi.certificates.core.service.reception.ReceptionService;
 import ec.edu.espe.sigi.certificates.core.service.requests.InternalRequestCommandService;
 import ec.edu.espe.sigi.certificates.core.service.requests.InternalRequestQueryService;
@@ -78,7 +80,9 @@ public class CertificatesConfiguration {
     @Bean
     public CertificatePdfGenerator certificatePdfGenerator(CertificatePreviewRenderer renderer,
                                                            SignerService signers) {
-        return new CertificatePdfGenerator(renderer, CertificatePdfGenerator.DEFAULT_MAX_BYTES, signers::activeImage);
+        return new CertificatePdfGenerator(renderer, CertificatePdfGenerator.DEFAULT_MAX_BYTES,
+                signers::activeImage,
+                (pdf, signedAt, directorSignerId) -> signers.signPdf(pdf, signedAt, directorSignerId));
     }
 
     @Bean
@@ -89,11 +93,6 @@ public class CertificatesConfiguration {
     @Bean
     public JdbcAdministrativeFollowupRepository administrativeFollowupRepository(DataSource dataSource) {
         return new JdbcAdministrativeFollowupRepository(dataSource);
-    }
-
-    @Bean
-    public JdbcCertificateNotificationRepository certificateNotificationRepository(DataSource dataSource) {
-        return new JdbcCertificateNotificationRepository(dataSource);
     }
 
     @Bean
@@ -114,39 +113,45 @@ public class CertificatesConfiguration {
     @Bean
     public InternalRequestCommandService internalRequestCommandService(InternalRequestCommandRepository repository,
             OwnResourceAccess access, InternalRequestMapper mapper, PlatformTransactionManager manager,
-            InternalCertificateIssuanceRepository certificates, ParameterService parameters, Clock clock) {
+            InternalCertificateIssuanceRepository certificates, ParameterService parameters, Clock clock,
+            NotificationPort notifications) {
         var continuation = new InternalCertificateIssuanceService(repository, certificates, access, clock,
-                () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"));
+                () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"), notifications);
         return new InternalRequestCommandService(repository, access, mapper, manager, continuation);
     }
 
     @Bean
     public ReceptionService receptionService(ReceptionRepository repository, LocalAccessControl access,
-                                             PlatformTransactionManager manager, Clock clock, Validator validator) {
+                                             PlatformTransactionManager manager, Clock clock, Validator validator,
+                                             NotificationPort notifications) {
         return new ReceptionService(repository, () -> access.requirePermission(ReceptionService.PERMISSION),
-                manager, clock, validator);
+                manager, clock, validator, null, notifications);
     }
 
     @Bean
     public AdministrativeCaseService administrativeCaseService(JdbcAdministrativeCaseRepository repository,
-            LocalAccessControl access, PlatformTransactionManager manager, Clock clock) {
-        return new AdministrativeCaseService(repository, access, manager, clock);
+            LocalAccessControl access, PlatformTransactionManager manager, Clock clock,
+            NotificationPort notifications) {
+        return new AdministrativeCaseService(repository, access, manager, clock, notifications);
     }
 
     @Bean
     public AdministrativeFollowupService administrativeFollowupService(JdbcAdministrativeCaseRepository cases,
             JdbcExternalReviewRepository reviews, JdbcAdministrativeFollowupRepository followups,
-            LocalAccessControl access, PlatformTransactionManager manager, Clock clock) {
-        return new AdministrativeFollowupService(cases, reviews, followups, access, manager, clock, true);
+            LocalAccessControl access, PlatformTransactionManager manager, Clock clock,
+            NotificationPort notifications) {
+        return new AdministrativeFollowupService(cases, reviews, followups, access, manager, clock, true,
+                notifications);
     }
 
     @Bean
     public ExternalReviewService externalReviewService(JdbcExternalReviewRepository repository,
             JdbcAdministrativeCaseRepository cases, LocalAccessControl access,
-            PlatformTransactionManager manager, Clock clock, ParameterService parameters) {
+            PlatformTransactionManager manager, Clock clock, ParameterService parameters,
+            NotificationPort notifications) {
         return new ExternalReviewService(repository, cases, access, manager, clock,
                 () -> parameters.booleanValue("FIRMA_REQUERIDA_EXTERNA", true),
-                () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"));
+                () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"), notifications);
     }
 
     @Bean
@@ -160,23 +165,27 @@ public class CertificatesConfiguration {
     public DirectorDemoService directorDemoService(JdbcDirectorDemoRepository repository,
             JdbcAdministrativeCaseRepository cases, JdbcExternalReviewRepository reviews,
             LocalAccessControl access, PlatformTransactionManager manager, Clock clock,
-            CertificatePdfGenerator generator, ParameterService parameters) {
+            CertificatePdfGenerator generator, ParameterService parameters, NotificationPort notifications) {
         return new DirectorDemoService(repository, cases, reviews,
                 () -> access.requirePermission(DirectorDemoService.SIGN),
                 () -> access.requirePermission(DirectorDemoService.DASHBOARD),
                 manager, clock, generator::generateExternalPreview,
-                (java.util.function.Supplier<String>) () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"));
+                (java.util.function.Supplier<String>) () -> parameters.value(CERTIFICATE_PREFIX_KEY, "CERT"),
+                notifications);
+    }
+
+    @Bean
+    public NotificationService notificationService(NotificationRepository repository, Clock clock,
+                                                   ParameterService parameters) {
+        return new NotificationService(repository, clock,
+                () -> parameters.booleanValue("NOTIFICACIONES_HABILITADAS", true));
     }
 
     @Bean
     public CertificateNotificationService certificateNotificationService(
-            JdbcCertificateNotificationRepository repository, DirectorDemoService director,
-            LocalAccessControl access, PlatformTransactionManager manager, ParameterService parameters) {
-        return new CertificateNotificationService(repository, director,
-                () -> access.requirePermission(DirectorDemoService.SIGN),
-                () -> access.requirePermission(
-                        ec.edu.espe.sigi.certificates.core.model.identity.IdentityPermission.START_ASSIGNED_EXTERNAL_CASE),
-                manager, () -> parameters.booleanValue("NOTIFICACIONES_HABILITADAS", true));
+            NotificationService notifications, ParameterService parameters) {
+        return new CertificateNotificationService(notifications,
+                () -> parameters.booleanValue("NOTIFICACIONES_HABILITADAS", true));
     }
 
     @Bean
@@ -184,9 +193,9 @@ public class CertificatesConfiguration {
             ParticipationQueryService portfolio, PersonIdentityReader people, SignerService signers,
             OwnResourceAccess access, PlatformTransactionManager manager, Clock clock,
             CertificatePreviewRenderer renderer, CertificatePdfGenerator generator,
-            ParameterService parameters) {
+            ParameterService parameters, NotificationPort notifications) {
         return new GroupedCertificateService(repository, portfolio, people, signers, access, manager, clock,
-                renderer, generator, () -> parameters.intValue("CERTIFICADO_MAX_GRUPAL", 50));
+                renderer, generator, () -> parameters.intValue("CERTIFICADO_MAX_GRUPAL", 50), notifications);
     }
 
     @Bean

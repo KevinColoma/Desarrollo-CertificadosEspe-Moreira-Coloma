@@ -6,7 +6,7 @@ package ec.edu.espe.sigi.certificates.core.model.research;
 
 public record ParticipationSearch(
         ParticipationCategory category, ParticipationStatus status, int page, int size,
-        SortField sortField, Direction direction
+        SortField sortField, Direction direction, String query, Integer year
 ) {
 
     public enum SortField {

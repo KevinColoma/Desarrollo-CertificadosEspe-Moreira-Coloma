@@ -7,9 +7,13 @@ import { CommonModule } from '@angular/common';
 import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
+import { DropdownModule } from 'primeng/dropdown';
+import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
+import { PaginatorModule } from 'primeng/paginator';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { AuthService } from 'src/app/core/service/auth.service';
 import { SessionPermissions, VIEW_DIRECTOR_DASHBOARD, CONFIRM_EXTERNAL_SIGNATURE } from 'src/app/core/auth/auth.types';
@@ -57,7 +61,8 @@ describe('Director demo H2', () => {
     auth.isLocalMode.and.returnValue(true);
     TestBed.configureTestingModule({
       declarations: [DirectorDemoComponent, NavigationStateDirective],
-      imports: [CommonModule, ButtonModule, DialogModule, MessageModule, NoopAnimationsModule],
+      imports: [CommonModule, FormsModule, ButtonModule, DialogModule, DropdownModule, InputTextModule,
+        MessageModule, PaginatorModule, NoopAnimationsModule],
       providers: [{ provide: DirectorDemoService, useValue: api }, { provide: AuthService, useValue: auth },
         { provide: ActivatedRoute, useValue: { data: route } }, { provide: TECHNICAL_PDF_PREVIEW, useValue: true }],
     });
@@ -125,6 +130,42 @@ describe('Director demo H2', () => {
     expect(fixture.nativeElement.querySelector('.department-doughnut')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('No hay proyectos registrados.');
     expect(fixture.nativeElement.querySelectorAll('.kpis article').length).toBe(3);
+  });
+  it('renders operational cards, quality coverage, trends and server filters', () => {
+    api.dashboard.and.returnValue(of({ totalProjects: 8, finishedProjects: 4, ongoingProjects: 4,
+      generatedAt: '2026-06-01T10:00:00',
+      departments: [{ department: 'Computación', projects: 4 }, { department: 'Eléctrica', projects: 4 }],
+      categories: [], productionByDepartment: Array.from({ length: 6 }, (unused, index) => ({
+        department: 'Depto ' + index, projects: 1, books: 0, publications: 1, groups: 0, networks: 0, total: 2,
+      })),
+      publicationsByYear: [{ year: 2025, count: 3 }, { year: 2024, count: 1 }],
+      projectsByYear: [{ year: 2025, count: 2 }],
+      publicationsByQuartile: [{ quartile: 'Q1', count: 2 }],
+      operational: { pendingSignatures: 1, receivedCases: 1, assignedCases: 2, inReviewCases: 3,
+        openCases: 6, closedCases: 4, issuedCertificates: 5, groupedCertificates: 2 },
+      quality: { booksWithIsbn: 5, publicationsWithDoi: 4, publicationsWithQuartile: 3,
+        projectsWithDepartment: 7, totalBooks: 7, totalPublications: 5, totalProjects: 8 } }));
+    component.load(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.operational-strip').textContent).toContain('6');
+    expect(fixture.nativeElement.querySelectorAll('.quality-card').length).toBe(4);
+    expect(fixture.nativeElement.querySelector('.quality-card').textContent).toContain('71.4');
+    expect(fixture.nativeElement.querySelectorAll('.bar-chart').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('table tbody tr').length).toBeGreaterThan(0);
+    component.setDashboardYear(2025);
+    expect(api.dashboard).toHaveBeenCalledWith({ year: 2025, department: null });
+    component.setDashboardDepartment('Computación');
+    component.clearDashboardFilters();
+    expect(api.dashboard).toHaveBeenCalledWith({ year: null, department: null });
+  });
+  it('filters and paginates pending signatures with page size options', () => {
+    route.next({ mode: 'signatures' }); fixture.detectChanges();
+    component.signatureQuery = 'Demo'; component.signatureFrom = '2026-01-01'; component.signatureTo = '2026-12-31';
+    component.searchSignatures();
+    expect(api.pending).toHaveBeenCalledWith(0, 20, { query: 'Demo', from: '2026-01-01', to: '2026-12-31' });
+    component.onSignaturePage({ page: 1, rows: 10 });
+    expect(api.pending).toHaveBeenCalledWith(1, 10, jasmine.objectContaining({ query: 'Demo' }));
+    component.clearSignatureFilters();
+    expect(api.pending.calls.mostRecent().args).toEqual([0, 10, { query: '', from: null, to: null }]);
   });
   it('carga la bandeja y confirma solo tras la acción del modal', () => {
     route.next({ mode: 'signatures' }); component.open(item); fixture.detectChanges();

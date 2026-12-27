@@ -13,4 +13,7 @@ label { display: flex; flex-direction: column; gap: .5rem; font-weight: 500; min
 select { padding: .75rem; font: inherit; color: var(--text-color); background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: .4rem; }
 select:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .message { padding: 1rem; border-left: 3px solid var(--primary-color); background: var(--surface-ground); }
+.case-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .85rem; margin: 1rem 0; }
+.case-filters > div { display: flex; flex-direction: column; gap: .3rem; min-width: 10rem; }
+.case-filters label { font-size: .85rem; color: var(--text-color-secondary); min-width: 0; }
 @media (max-width: 640px) { .facts { grid-template-columns: 1fr; } }

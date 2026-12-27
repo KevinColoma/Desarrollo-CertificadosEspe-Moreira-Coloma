@@ -97,6 +97,32 @@
   font-size: 0.9rem;
 }
 
+.admin-grid-tight {
+  margin-top: 0;
+}
+
+.admin-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.admin-section-head h3 {
+  margin: 0;
+}
+
+.config-actions {
+  margin-bottom: 1rem;
+}
+
+.signer-p12-meta {
+  display: block;
+  color: var(--text-color-secondary);
+}
+
 .admin-kpis {
   display: flex;
   gap: 1rem;

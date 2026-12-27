@@ -55,7 +55,10 @@ describe('AdministrationService', () => {
     service.deleteRole(7);
     service.updateRolePermissions(7, [1, 2]);
     service.updateParameter('CERTIFICADO PREFIJO', 'CERT');
-    service.createSigner({ personId: 1, position: 'Dir', startDate: '2026-01-01', contentType: 'image/png', imageBase64: 'x' });
+    service.createSigner({ personId: 1, newPerson: null, position: 'Dir', startDate: '2026-01-01',
+      contentType: 'image/png', imageBase64: 'x', electronicSignature: null });
+    service.updateSigner(3, { personId: 1, newPerson: null, position: 'Dir', startDate: '2026-01-01',
+      contentType: null, imageBase64: null, electronicSignature: null, removeElectronicSignature: false });
     service.deactivateSigner(3);
     service.updateTemplate(3, 'v7', '<p>{{content}}</p>');
     service.upsertCatalogItem('AREA', { code: 'A', value: 'Área' });
@@ -74,7 +77,8 @@ describe('AdministrationService', () => {
       ['DELETE', '/private/admin/roles/7', {}],
       ['PUT', '/private/admin/roles/7/permissions', { permissionIds: [1, 2] }],
       ['PUT', '/private/admin/parameters/CERTIFICADO%20PREFIJO', { value: 'CERT' }],
-      ['POST', '/private/admin/signers', { personId: 1, position: 'Dir', startDate: '2026-01-01', contentType: 'image/png', imageBase64: 'x' }],
+      ['POST', '/private/admin/signers', { personId: 1, newPerson: null, position: 'Dir', startDate: '2026-01-01', contentType: 'image/png', imageBase64: 'x', electronicSignature: null }],
+      ['PUT', '/private/admin/signers/3', { personId: 1, newPerson: null, position: 'Dir', startDate: '2026-01-01', contentType: null, imageBase64: null, electronicSignature: null, removeElectronicSignature: false }],
       ['POST', '/private/admin/signers/3/deactivate', {}],
       ['PUT', '/private/admin/templates/3', { version: 'v7', content: '<p>{{content}}</p>' }],
       ['POST', '/private/admin/catalogs/AREA/items', { code: 'A', value: 'Área' }],

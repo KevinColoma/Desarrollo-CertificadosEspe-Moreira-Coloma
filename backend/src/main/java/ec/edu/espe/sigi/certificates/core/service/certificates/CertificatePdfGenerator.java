@@ -24,6 +24,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayOutputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -38,19 +39,31 @@ public final class CertificatePdfGenerator {
     private final CertificatePreviewRenderer renderer;
     private final int maxBytes;
     private final Supplier<byte[]> signatureSupplier;
+    private final FinalPdfSigner finalPdfSigner;
+
+    @FunctionalInterface
+    public interface FinalPdfSigner {
+        byte[] sign(byte[] pdf, Instant signedAt, Long directorSignerId);
+    }
 
     public CertificatePdfGenerator(CertificatePreviewRenderer renderer, int maxBytes) {
-        this(renderer, maxBytes, () -> null);
+        this(renderer, maxBytes, () -> null, (pdf, signedAt, signerId) -> pdf);
     }
 
     public CertificatePdfGenerator(CertificatePreviewRenderer renderer, int maxBytes,
                                    Supplier<byte[]> signatureSupplier) {
+        this(renderer, maxBytes, signatureSupplier, (pdf, signedAt, signerId) -> pdf);
+    }
+
+    public CertificatePdfGenerator(CertificatePreviewRenderer renderer, int maxBytes,
+                                   Supplier<byte[]> signatureSupplier, FinalPdfSigner finalPdfSigner) {
         if (renderer == null || maxBytes < 1024 || maxBytes > DEFAULT_MAX_BYTES) {
             throw new IllegalArgumentException("Invalid technical PDF configuration.");
         }
         this.renderer = renderer;
         this.maxBytes = maxBytes;
         this.signatureSupplier = signatureSupplier == null ? () -> null : signatureSupplier;
+        this.finalPdfSigner = finalPdfSigner == null ? (pdf, signedAt, signerId) -> pdf : finalPdfSigner;
     }
 
     public byte[] generate(CertificateDocumentMetadata metadata) {
@@ -68,7 +81,11 @@ public final class CertificatePdfGenerator {
 
     public byte[] generateExternal(CertificateDocumentMetadata metadata, CertificatePreviewContext context) {
         try {
-            return generateHtml(renderer.renderExternal(metadata, context), true, false);
+            var signer = context == null ? null : context.signer();
+            Instant signedAt = signer == null ? metadata.issuedAt().toInstant() : signer.signedAt().toInstant();
+            Long signerId = signer == null ? null : signer.directorSignerId();
+            return signFinal(generateHtml(renderer.renderExternal(metadata, context), true, false),
+                    false, signedAt, signerId);
         } catch (Exception failure) {
             throw new PdfGenerationException();
         }
@@ -84,7 +101,15 @@ public final class CertificatePdfGenerator {
 
     // Solo HTML generado por el servidor y almacenado como snapshot H2, nunca cuerpo HTTP del cliente.
     public byte[] generateGroupedSnapshot(String html) {
-        return generateHtml(html, true, true);
+        return generateGroupedSnapshot(html, null, null);
+    }
+
+    public byte[] generateGroupedSnapshot(String html, Instant signedAt, Long directorSignerId) {
+        try {
+            return signFinal(generateHtml(html, true, true), true, signedAt, directorSignerId);
+        } catch (Exception failure) {
+            throw new PdfGenerationException();
+        }
     }
 
     public byte[] generateGroupedPreview(String html) {
@@ -150,6 +175,41 @@ public final class CertificatePdfGenerator {
             }
         }
         return document;
+    }
+
+    private byte[] signFinal(byte[] unsigned, boolean grouped, Instant signedAt, Long directorSignerId)
+            throws java.io.IOException {
+        if (directorSignerId == null || signedAt == null) {
+            return unsigned;
+        }
+        byte[] signed = finalPdfSigner.sign(unsigned, signedAt, directorSignerId);
+        if (signed == null || signed == unsigned) {
+            return unsigned;
+        }
+        validateSigned(signed, grouped);
+        return signed;
+    }
+
+    private void validateSigned(byte[] bytes, boolean grouped) throws java.io.IOException {
+        int limit = grouped ? GROUPED_MAX_BYTES : maxBytes;
+        if (bytes.length < 512 || bytes.length > limit
+                || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) {
+            throw new PdfGenerationException();
+        }
+        try (var pdf = Loader.loadPDF(bytes)) {
+            if (pdf.getNumberOfPages() < 1 || pdf.getNumberOfPages() > (grouped ? 100 : 1) || pdf.isEncrypted()
+                    || pdf.getDocumentCatalog().getOpenAction() != null
+                    || pdf.getSignatureDictionaries().size() != 1) {
+                throw new PdfGenerationException();
+            }
+            for (var page : pdf.getPages()) {
+                var size = page.getMediaBox();
+                if (Math.abs(size.getWidth() - PDRectangle.A4.getWidth()) > 1
+                        || Math.abs(size.getHeight() - PDRectangle.A4.getHeight()) > 1) {
+                    throw new PdfGenerationException();
+                }
+            }
+        }
     }
 
     private void validate(byte[] bytes, boolean demoImages, boolean grouped, String html) throws java.io.IOException {

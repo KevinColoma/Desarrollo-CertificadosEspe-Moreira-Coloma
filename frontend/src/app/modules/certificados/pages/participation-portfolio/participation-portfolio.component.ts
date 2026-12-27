@@ -22,6 +22,7 @@ import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
 
 const DEFAULT_QUERY: ParticipationQuery = {
   category: null, participationStatus: null, page: 0, size: 20, sortField: 'startDate', direction: 'desc',
+  query: null, year: null,
 };
 
 type PageState =
@@ -43,6 +44,10 @@ export class ParticipationPortfolioComponent implements OnChanges {
     category: new FormControl<ParticipationCategory | null>(null),
     participationStatus: new FormControl<ParticipationStatus | null>(null),
   });
+  readonly advancedFilters = new FormGroup({
+    query: new FormControl<string>('', { nonNullable: true }),
+    year: new FormControl<number | null>(null),
+  });
   readonly categoryOptions = [
     { label: 'Todas las categorías', value: null },
     ...Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ label, value })),
@@ -63,11 +68,13 @@ export class ParticipationPortfolioComponent implements OnChanges {
   query = DEFAULT_QUERY;
   totalRecords = 0;
   selectedId: number | null = null;
+  selectionVisible = false;
   selectedItems: ParticipationSummaryResponseDTO[] = [];
   selectedIds: number[] = [];
   generating = false;
   displayedItems: ParticipationSummaryResponseDTO[] = [];
   private detailTrigger?: HTMLButtonElement;
+  private selectionTrigger?: HTMLButtonElement;
   private readonly requests = new Subject<ParticipationQuery>();
   private readonly tableEvents = new Subject<TableLazyLoadEvent>();
   readonly state$ = this.requests.pipe(
@@ -89,7 +96,29 @@ export class ParticipationPortfolioComponent implements OnChanges {
     return this.demonstration && !!this.session?.permissions.includes(GENERATE_OWN_GROUPED_CERTIFICATE);
   }
 
-  ngOnChanges(): void { this.clearSelection(); this.displayedItems = []; }
+  ngOnChanges(): void {
+    this.clearSelection();
+    this.selectionVisible = false;
+    this.displayedItems = [];
+  }
+
+  openSelection(trigger: HTMLButtonElement): void {
+    if (!this.canGenerate) return;
+    this.selectionTrigger = trigger;
+    this.selectionVisible = true;
+  }
+
+  closeSelection(): void {
+    if (this.generating) return;
+    this.selectionVisible = false;
+  }
+
+  restoreSelectionFocus(): void {
+    if (this.selectionTrigger?.isConnected) {
+      this.selectionTrigger.focus();
+    }
+    this.selectionTrigger = undefined;
+  }
 
   isSelected(id: number): boolean { return this.selectedIds.includes(id); }
 
@@ -107,15 +136,28 @@ export class ParticipationPortfolioComponent implements OnChanges {
   }
 
   get hasFilters(): boolean {
-    return this.query.category !== null || this.query.participationStatus !== null;
+    return this.query.category !== null || this.query.participationStatus !== null
+      || this.query.query !== null || this.query.year !== null;
+  }
+
+  applyAdvancedFilters(): void {
+    const raw = this.advancedFilters.getRawValue();
+    const queryText = raw.query.trim();
+    const rawYear = raw.year === null || raw.year === undefined ? null : Number(raw.year);
+    const year = rawYear !== null && Number.isInteger(rawYear) && rawYear >= 2000 && rawYear <= 2100
+      ? rawYear : null;
+    this.updateQuery({ ...this.query, query: queryText || null, year, page: 0 });
   }
 
   clearFilters(): void {
-    this.filters.reset({ category: null, participationStatus: null });
+    this.filters.reset({ category: null, participationStatus: null }, { emitEvent: false });
+    this.advancedFilters.reset({ query: '', year: null }, { emitEvent: false });
+    this.updateQuery({ ...this.query, category: null, participationStatus: null, query: null, year: null, page: 0 });
   }
 
   resetQuery(): void {
     this.filters.reset({ category: null, participationStatus: null }, { emitEvent: false });
+    this.advancedFilters.reset({ query: '', year: null }, { emitEvent: false });
     this.updateQuery(DEFAULT_QUERY, true);
   }
 
@@ -163,7 +205,7 @@ export class ParticipationPortfolioComponent implements OnChanges {
     const current = this.query;
     if (!force && query.category === current.category && query.participationStatus === current.participationStatus
         && query.page === current.page && query.size === current.size && query.sortField === current.sortField
-        && query.direction === current.direction) {
+        && query.direction === current.direction && query.query === current.query && query.year === current.year) {
       return;
     }
     this.query = query;

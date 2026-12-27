@@ -23,6 +23,36 @@
   max-width: 100%;
 }
 
+.selection-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-block: .5rem 1rem;
+}
+
+.selection-list {
+  padding-left: 1.25rem;
+  margin: .75rem 0;
+}
+
+.selection-list li {
+  margin-bottom: .35rem;
+}
+
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-top: .75rem;
+}
+
+.selection-empty {
+  color: var(--text-color-secondary);
+  margin: .75rem 0;
+}
+
 .portfolio-feedback,
 .function-tags {
   display: flex;

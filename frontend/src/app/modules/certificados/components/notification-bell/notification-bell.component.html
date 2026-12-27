@@ -1,30 +1,37 @@
-<!-- Archivo: notification-bell.component.html. Modulo: certificados. Avisos internos y lectura explicita. -->
+<!-- Archivo: notification-bell.component.html. Modulo: certificados. Avisos personales y lectura explicita. -->
 @if (state.visible) {
   <button type="button" class="notification-bell" (click)="toggle($event)"
-    [attr.aria-label]="'Notificaciones' + (state.total ? ', ' + state.total + ' pendientes' : '')"
+    [attr.aria-label]="'Notificaciones' + (state.unread ? ', ' + state.unread + ' sin leer' : '')"
     aria-haspopup="dialog" [attr.aria-controls]="panelId" [attr.aria-expanded]="opened">
     <i class="pi pi-bell" aria-hidden="true"></i>
-    @if (state.total) { <span class="notification-count" aria-hidden="true">{{ state.total > 99 ? '99+' : state.total }}</span> }
+    @if (state.unread) { <span class="notification-count" aria-hidden="true">{{ state.unread > 99 ? '99+' : state.unread }}</span> }
   </button>
+  <span class="sr-only" aria-live="polite">{{ state.unread ? state.unread + ' notificaciones sin leer' : '' }}</span>
   <p-overlayPanel #panel appendTo="body" styleClass="certificate-notifications" [showCloseIcon]="true"
-    [style]="{width:'min(26rem, calc(100vw - 2rem))'}" (onShow)="opened = true" (onHide)="opened = false">
-    <section [id]="panelId" class="notification-panel" aria-label="Notificaciones internas">
-      <h2>Notificaciones</h2>
-      @if (state.error || actionError) { <output>{{ actionError || state.error }}</output> }
+    [style]="{width:'min(28rem, calc(100vw - 2rem))'}" (onShow)="opened = true" (onHide)="opened = false">
+    <section [id]="panelId" class="notification-panel" role="dialog" aria-label="Notificaciones internas">
+      <div class="notification-head">
+        <h2>Notificaciones</h2>
+        @if (state.unread > 0) {
+          <button type="button" class="notification-link" [disabled]="markingAll" (click)="readAll()">
+            {{ markingAll ? 'Guardando…' : 'Marcar todas como leídas' }}
+          </button>
+        }
+      </div>
+      @if (state.error || actionError) { <output class="notification-error" role="alert">{{ actionError || state.error }}</output> }
       <ul>
-        @for (item of state.items; track item.requestId) {
-          <li>
-            <i [class]="item.kind === 'PENDING_SIGNATURE' ? 'pi pi-file-edit' : 'pi pi-check-circle'" aria-hidden="true"></i>
+        @for (item of state.items; track item.id) {
+          <li [class.notification-read]="item.read">
+            <i [class]="icon(item.kind)" aria-hidden="true"></i>
             <div>
+              <strong class="notification-title">{{ item.title }}</strong>
               <p>{{ item.message }}</p>
-              <small>Caso {{ item.caseId }} · Solicitud {{ item.requestId }}</small>
+              <small>{{ formatDate(item.occurredAt) }}</small>
               <div class="notification-actions">
-                <button type="button" class="notification-link" (click)="go(item)">
-                  {{ item.kind === 'PENDING_SIGNATURE' ? 'Ir a firmas pendientes' : 'Abrir caso' }}
-                </button>
-                @if (item.kind === 'SIGNED_CERTIFICATE') {
+                <button type="button" class="notification-link" (click)="go(item)">{{ actionLabel(item.kind) }}</button>
+                @if (!item.read) {
                   <button type="button" class="notification-link" [disabled]="marking !== undefined" (click)="read(item)">
-                    {{ marking === item.requestId ? 'Guardando…' : 'Marcar como leído' }}
+                    {{ marking === item.id ? 'Guardando…' : 'Marcar como leída' }}
                   </button>
                 }
               </div>

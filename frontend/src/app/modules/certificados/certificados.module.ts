@@ -13,15 +13,15 @@ import { InputTextModule } from 'primeng/inputtext';
 import { InputTextareaModule } from 'primeng/inputtextarea';
 import { MessageModule } from 'primeng/message';
 import { MultiSelectModule } from 'primeng/multiselect';
+import { PaginatorModule } from 'primeng/paginator';
 import { TabViewModule } from 'primeng/tabview';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { CertificadosRoutingModule } from './certificados-routing.module';
-import { InternalRequestListComponent } from './components/internal-request-list/internal-request-list.component';
-import { InternalRequestDetailComponent } from './components/internal-request-detail/internal-request-detail.component';
 import { TechnicalPdfPreviewComponent } from './components/technical-pdf-preview/technical-pdf-preview.component';
 import { ParticipationDetailComponent } from './components/participation-detail/participation-detail.component';
 import { ParticipationRequestComponent } from './components/participation-request/participation-request.component';
+import { MyCertificatesComponent } from './components/my-certificates/my-certificates.component';
 import { ParticipationPortfolioComponent } from './pages/participation-portfolio/participation-portfolio.component';
 import { PortfolioEntryComponent } from './pages/portfolio-entry/portfolio-entry.component';
 import { ReceptionComponent } from './pages/reception/reception.component';
@@ -50,8 +50,7 @@ import { NavigationStateDirective } from './components/module-navigation/navigat
     ParticipationPortfolioComponent,
     ParticipationDetailComponent,
     ParticipationRequestComponent,
-    InternalRequestListComponent,
-    InternalRequestDetailComponent,
+    MyCertificatesComponent,
     TechnicalPdfPreviewComponent,
   ],
   imports: [
@@ -68,6 +67,7 @@ import { NavigationStateDirective } from './components/module-navigation/navigat
     InputTextareaModule,
     MessageModule,
     MultiSelectModule,
+    PaginatorModule,
     TabViewModule,
     TableModule,
     TagModule,

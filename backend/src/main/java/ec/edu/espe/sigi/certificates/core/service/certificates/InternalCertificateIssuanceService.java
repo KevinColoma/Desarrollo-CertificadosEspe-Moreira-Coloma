@@ -23,16 +23,27 @@ public class InternalCertificateIssuanceService implements RegistrationContinuat
     private final OwnResourceAccess access;
     private final Clock clock;
     private final Supplier<String> certificatePrefix;
+    private final ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications;
 
     public InternalCertificateIssuanceService(InternalRequestCommandRepository requests,
                                               InternalCertificateIssuanceRepository certificates,
                                               OwnResourceAccess access, Clock clock,
                                               Supplier<String> certificatePrefix) {
+        this(requests, certificates, access, clock, certificatePrefix, null);
+    }
+
+    public InternalCertificateIssuanceService(InternalRequestCommandRepository requests,
+                                              InternalCertificateIssuanceRepository certificates,
+                                              OwnResourceAccess access, Clock clock,
+                                              Supplier<String> certificatePrefix,
+                                              ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications) {
         this.requests = requests;
         this.certificates = certificates;
         this.access = access;
         this.clock = clock;
         this.certificatePrefix = certificatePrefix;
+        this.notifications = notifications == null
+                ? ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort.NO_OP : notifications;
     }
 
     @Override
@@ -53,5 +64,6 @@ public class InternalCertificateIssuanceService implements RegistrationContinuat
         String identifier = certificatePrefix.get() + "-" + issuedAt.getYear() + "-" + row.requestId();
         certificates.insertCertificate(row.requestId(), identifier, issuedAt);
         certificates.markIssued(ownerId, row.requestId());
+        notifications.internalCertificateIssued(ownerId, row.requestId(), identifier);
     }
 }

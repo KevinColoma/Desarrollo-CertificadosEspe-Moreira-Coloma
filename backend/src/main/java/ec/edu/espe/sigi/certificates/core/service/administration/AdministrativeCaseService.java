@@ -20,20 +20,53 @@ public class AdministrativeCaseService {
     private final TransactionTemplate write;
     private final TransactionTemplate read;
     private final Clock clock;
+    private final ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications;
     public static class Conflict extends RuntimeException {
         public Conflict() { super("El caso cambió de estado o ya tiene otra asignación. Actualiza el detalle."); }
     }
     public AdministrativeCaseService(AdministrativeCaseRepository repository, AdministrativeCaseAccess access,
                                      PlatformTransactionManager manager, Clock clock) {
+        this(repository, access, manager, clock, null);
+    }
+    public AdministrativeCaseService(AdministrativeCaseRepository repository, AdministrativeCaseAccess access,
+                                     PlatformTransactionManager manager, Clock clock,
+                                     ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications) {
         this.repository=repository; this.access=access; this.clock=clock;
+        this.notifications = notifications == null
+                ? ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort.NO_OP : notifications;
         write=new TransactionTemplate(manager);
         read=new TransactionTemplate(manager); read.setReadOnly(true);
         read.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
     public Page list(int page,int size) {
+        return list(page, size, null);
+    }
+    public Page list(int page,int size,CaseFilter filter) {
         var scope=access.readScope();
         if(page<0 || size<1 || size>100) throw new BusinessException("La página o el tamaño no son válidos.");
-        return read.execute(status -> new Page(repository.list(scope,page,size),repository.count(scope),page,size));
+        String query = filter == null ? null : filter.query();
+        if (query != null) {
+            query = query.trim();
+            if (query.isEmpty()) query = null;
+            if (query != null && query.length() > 120) {
+                throw new BusinessException("La búsqueda admite hasta 120 caracteres.");
+            }
+        }
+        String state = filter == null ? null : filter.state();
+        if (state != null && !java.util.Set.of("RECIBIDO", "ASIGNADO", "EN_REVISION", "CERRADO").contains(state)) {
+            throw new BusinessException("El estado del filtro no es válido.");
+        }
+        Long analystId = filter == null ? null : filter.analystId();
+        if (analystId != null && analystId <= 0) {
+            throw new BusinessException("El analista del filtro no es válido.");
+        }
+        if (filter != null && filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
+            throw new BusinessException("La fecha inicial no puede ser posterior a la fecha final.");
+        }
+        CaseFilter normalized = new CaseFilter(query, state, analystId,
+                filter == null ? null : filter.from(), filter == null ? null : filter.to());
+        return read.execute(status -> new Page(repository.list(scope,page,size,normalized),
+                repository.count(scope, normalized),page,size));
     }
     public Detail detail(long caseId) {
         var scope=access.readScope();
@@ -59,6 +92,7 @@ public class AdministrativeCaseService {
                 return requiredDetail(scope,caseId);
             if(!"RECIBIDO".equals(current.state()) || repository.assign(caseId,analystId,actor,now())!=1)
                 throw new Conflict();
+            notifications.caseAssigned(caseId, analystId, actor);
             return requiredDetail(scope,caseId);
         });
     }
@@ -72,6 +106,7 @@ public class AdministrativeCaseService {
                 return requiredDetail(scope,caseId);
             if(!"ASIGNADO".equals(current.state()) || repository.start(caseId,actor,now())!=1)
                 throw new Conflict();
+            notifications.caseStarted(caseId, actor);
             return requiredDetail(scope,caseId);
         });
     }

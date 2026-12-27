@@ -14,6 +14,8 @@ export interface ParticipationQuery {
   readonly size: number;
   readonly sortField: ParticipationSortField;
   readonly direction: SortDirection;
+  readonly query: string | null;
+  readonly year: number | null;
 }
 
 interface ParticipationFields {

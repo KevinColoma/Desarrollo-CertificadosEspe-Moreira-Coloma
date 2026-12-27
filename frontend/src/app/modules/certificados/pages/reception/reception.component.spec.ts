@@ -106,6 +106,30 @@ describe('Recepción externa H2', () => {
     expect(component.allowed).toBeFalse(); expect(api.applicant).not.toHaveBeenCalled();
     expect(api.register).not.toHaveBeenCalled();
   });
+  it('filters and paginates participations preserving selection across pages', () => {
+    const many: ReceptionApplicant = { ...applicant, participations: Array.from({ length: 8 }, (unused, index) => ({
+      participationId: 9000 + index, category: index % 2 ? 'LIBRO' : 'RED', title: 'Actividad ' + index,
+    })) };
+    api.applicant.and.returnValue(of(many));
+    component.search();
+    expect(component.pagedParticipations.length).toBe(5);
+    component.select(9000, true);
+    component.participationPageChange(1);
+    expect(component.participationPage).toBe(2);
+    expect(component.selected).toContain(9000);
+    component.onParticipationCategory({ target: { value: 'LIBRO' } } as unknown as Event);
+    expect(component.filteredParticipations.length).toBe(4);
+    expect(component.participationPage).toBe(1);
+    component.selectFiltered(true);
+    expect(component.selected.length).toBe(5);
+    component.onParticipationQuery({ target: { value: 'Actividad 7' } } as unknown as Event);
+    expect(component.filteredParticipations.length).toBe(1);
+    component.onParticipationPageSize({ target: { value: '10' } } as unknown as Event);
+    expect(component.participationPageSize).toBe(10);
+    component.clearParticipationFilters();
+    expect(component.participationFiltersActive).toBeFalse();
+    expect(component.participationPage).toBe(1);
+  });
   it('impide fechas futuras y correos fuera de .test antes de enviar', () => {
     component.search();
     component.form.setValue({ sender: 'docente@example.com', subject: 'Pedido', summary: 'Tres certificados', receivedAt: '2999-01-01T09:00' });

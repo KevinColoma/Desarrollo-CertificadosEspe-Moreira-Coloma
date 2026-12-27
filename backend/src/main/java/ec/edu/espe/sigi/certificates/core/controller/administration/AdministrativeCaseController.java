@@ -28,7 +28,40 @@ public class AdministrativeCaseController {
     @GetMapping
     public ResponseEntity<Page> list(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,
                                     @RequestParam MultiValueMap<String,String> params) {
-        validateParameters(params,Set.of("page","size")); return ok(service.list(page,size));
+        validateParameters(params,Set.of("page","size","q","state","analystId","from","to"));
+        String q = trimToNull(params.getFirst("q"));
+        if (q != null && q.length() > 120) throw new BusinessException("La búsqueda admite hasta 120 caracteres.");
+        String state = trimToNull(params.getFirst("state"));
+        if (state != null && !Set.of("RECIBIDO","ASIGNADO","EN_REVISION","CERRADO").contains(state)) {
+            throw new BusinessException("El estado del filtro no es válido.");
+        }
+        Long analystId = null;
+        String rawAnalyst = trimToNull(params.getFirst("analystId"));
+        if (rawAnalyst != null) {
+            if (!rawAnalyst.matches("\\d{1,10}")) throw new BusinessException("El analista del filtro no es válido.");
+            analystId = Long.parseLong(rawAnalyst);
+            if (analystId <= 0) throw new BusinessException("El analista del filtro no es válido.");
+        }
+        java.time.LocalDate from = parseDate(params.getFirst("from"));
+        java.time.LocalDate to = parseDate(params.getFirst("to"));
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new BusinessException("La fecha inicial no puede ser posterior a la fecha final.");
+        }
+        return ok(service.list(page,size,new CaseFilter(q, state, analystId, from, to)));
+    }
+    private static String trimToNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+    private static java.time.LocalDate parseDate(String value) {
+        String text = trimToNull(value);
+        if (text == null) return null;
+        try {
+            return java.time.LocalDate.parse(text);
+        } catch (java.time.format.DateTimeParseException invalid) {
+            throw new BusinessException("La fecha del filtro no es válida.");
+        }
     }
     @GetMapping("/analysts")
     public ResponseEntity<List<Analyst>> analysts() { return ok(service.analysts()); }

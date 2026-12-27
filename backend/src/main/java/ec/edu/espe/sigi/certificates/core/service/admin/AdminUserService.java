@@ -41,17 +41,28 @@ public class AdminUserService {
     private final LocalAuthService authService;
     private final AuditService audit;
     private final Clock clock;
+    private final ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications;
     private final SecureRandom random = new SecureRandom();
 
     public AdminUserService(UserAccountRepository accounts, AdminUserRepository repository,
                             PasswordEncoder passwordEncoder, LocalAuthService authService,
                             AuditService audit, Clock clock) {
+        this(accounts, repository, passwordEncoder, authService, audit, clock, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AdminUserService(UserAccountRepository accounts, AdminUserRepository repository,
+                            PasswordEncoder passwordEncoder, LocalAuthService authService,
+                            AuditService audit, Clock clock,
+                            ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort notifications) {
         this.accounts = accounts;
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.authService = authService;
         this.audit = audit;
         this.clock = clock;
+        this.notifications = notifications == null
+                ? ec.edu.espe.sigi.certificates.core.service.notifications.NotificationPort.NO_OP : notifications;
     }
 
     public List<AdminUserDTO.UserView> listUsers() {
@@ -96,6 +107,7 @@ public class AdminUserService {
         }
         audit.writeEvent(actor, null, "USUARIO_CREADO", USER_ENTITY, Long.toString(id),
                 "Cuenta " + username + " creada para persona " + request.personId(), ip);
+        notifications.accountCreated(request.personId(), username);
         return findUserView(id);
     }
 
@@ -113,6 +125,7 @@ public class AdminUserService {
         repository.replacePersonRoles(account.idPersona(), ids);
         audit.writeEvent(actor, null, "USUARIO_ROLES_ACTUALIZADOS", USER_ENTITY, Long.toString(userId),
                 "Roles asignados: " + ids, ip);
+        notifications.accountRolesUpdated(account.idPersona(), account.username());
         return findUserView(userId);
     }
 
@@ -133,6 +146,7 @@ public class AdminUserService {
         }
         audit.writeEvent(actor, null, "USUARIO_ESTADO_ACTUALIZADO", USER_ENTITY, Long.toString(userId),
                 "Estado " + status, ip);
+        notifications.accountStatusUpdated(account.idPersona(), account.username(), status);
         return findUserView(userId);
     }
 
@@ -152,6 +166,7 @@ public class AdminUserService {
         }
         audit.writeEvent(actor, null, "USUARIO_CLAVE_RESTABLECIDA", USER_ENTITY, Long.toString(userId),
                 "Contraseña restablecida con cambio obligatorio", ip);
+        notifications.accountPasswordReset(account.idPersona(), account.username());
         return new AdminUserDTO.ResetPasswordResult(account.username(), temporary);
     }
 

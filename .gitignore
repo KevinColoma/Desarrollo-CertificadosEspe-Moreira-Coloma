@@ -14,6 +14,8 @@ target/
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
 
 # Respaldos logicos generados en local
 backend/backups/

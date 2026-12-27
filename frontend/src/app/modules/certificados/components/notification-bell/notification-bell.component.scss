@@ -5,7 +5,13 @@
 .notification-bell > i { font-size: 1.35rem; }
 .notification-count { position: absolute; top: 0; right: -.15rem; min-width: 1.15rem; padding: .1rem .25rem; border-radius: 1rem; font-size: .65rem; font-weight: 700; background: var(--surface-overlay); color: var(--primary-color); }
 .notification-panel { max-height: min(65vh, 32rem); overflow-y: auto; color: var(--text-color); }
-.notification-panel h2 { font-size: 1.15rem; margin: 0 0 1rem; padding-right: 1rem; }
+.notification-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; padding-right: 1rem; }
+.notification-panel h2 { font-size: 1.15rem; margin: 0; }
+.notification-error { display: block; margin-bottom: .5rem; color: var(--red-700); font-size: .875rem; }
+.notification-title { display: block; margin-bottom: .25rem; }
+.notification-read { opacity: .72; }
+.notification-empty { color: var(--text-color-secondary); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .notification-panel ul { list-style: none; padding: 0; margin: 0; }
 .notification-panel li { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem 0; }
 .notification-panel li + li { border-top: 1px solid var(--surface-border); }

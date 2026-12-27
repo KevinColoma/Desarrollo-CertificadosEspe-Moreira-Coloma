@@ -13,7 +13,7 @@
       <p class="login-hint">Ingresa con tu usuario y contraseña del módulo.</p>
 
       <section *ngIf="quickAccounts.length" class="quick-access" aria-label="Acceso rápido local">
-        <p class="login-hint">Acceso rápido local: completa las credenciales iniciales.</p>
+        <p class="login-hint">Acceso rápido local: completa solo el usuario.</p>
         <div class="quick-accounts">
           <button type="button" class="quick-account" *ngFor="let account of quickAccounts"
                   (click)="fillAccount(account)">
@@ -21,7 +21,7 @@
             <small>{{ account.roleLabel }} · {{ account.displayName }}</small>
           </button>
         </div>
-        <p class="login-hint">Si ya cambiaste tu contraseña, escríbela manualmente.</p>
+        <p class="login-hint">Escribe tu contraseña manualmente después de elegir la cuenta.</p>
       </section>
 
       <label for="username">Usuario</label>

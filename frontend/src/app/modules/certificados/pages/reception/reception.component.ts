@@ -5,7 +5,8 @@ import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from 'src/app/core/service/auth.service';
 import { REGISTER_EXTERNAL_CASE } from 'src/app/core/auth/auth.types';
 import { TECHNICAL_PDF_PREVIEW } from '../../models/technical-pdf-feature';
-import { ReceptionApplicant, ReceptionCreate, ReceptionDetail } from '../../interfaces/reception.interface';
+import { ReceptionApplicant, ReceptionCreate, ReceptionDetail, ReceptionParticipation }
+  from '../../interfaces/reception.interface';
 import { ReceptionService } from '../../services/reception.service';
 
 const nonBlank = (control: AbstractControl): ValidationErrors | null =>
@@ -35,6 +36,12 @@ export class ReceptionComponent {
   selected: number[] = [];
   confirmVisible = false;
   confirmClosing = false;
+  resultVisible = false;
+  participationQuery = '';
+  participationCategory: string | null = null;
+  participationPage = 1;
+  participationPageSize = 5;
+  readonly participationPageSizes = [5, 10, 20];
   readonly maxReceivedAt = this.localDateTimeValue(new Date());
   readonly identification = this.fb.nonNullable.control('SYNTHETIC-EXT-1', [Validators.required, Validators.maxLength(20)]);
   readonly form = this.fb.nonNullable.group({
@@ -46,6 +53,7 @@ export class ReceptionComponent {
   private key?: string;
   private pending?: ReceptionCreate;
   private revision?: number;
+  private resultTrigger?: HTMLButtonElement;
   private readonly cancelled = new Subject<void>();
 
   constructor(private readonly fb: FormBuilder, private readonly api: ReceptionService,
@@ -96,6 +104,7 @@ export class ReceptionComponent {
   search() {
     if (!this.allowed || this.busy || this.pending || this.identification.invalid) return;
     this.busy = true; this.message = ''; this.applicant = undefined; this.selected = [];
+    this.resetParticipationView();
     this.api.applicant(this.identification.value.trim()).pipe(takeUntil(this.cancelled)).subscribe({
       next: applicant => { this.applicant = applicant; this.busy = false; },
       error: error => this.failure(error),
@@ -104,6 +113,67 @@ export class ReceptionComponent {
   select(id: number, checked: boolean) {
     if (this.busy || this.pending || this.result) return;
     this.selected = checked ? [...new Set([...this.selected, id])] : this.selected.filter(value => value !== id);
+  }
+  get participationCategories(): string[] {
+    return [...new Set((this.applicant?.participations ?? []).map(item => item.category))].sort();
+  }
+  get filteredParticipations(): ReceptionParticipation[] {
+    const query = this.participationQuery.trim().toLowerCase();
+    return (this.applicant?.participations ?? []).filter(item =>
+      (!this.participationCategory || item.category === this.participationCategory)
+      && (!query || item.title.toLowerCase().includes(query) || item.category.toLowerCase().includes(query)
+        || String(item.participationId).includes(query)));
+  }
+  get pagedParticipations(): ReceptionParticipation[] {
+    const start = (this.participationPage - 1) * this.participationPageSize;
+    return this.filteredParticipations.slice(start, start + this.participationPageSize);
+  }
+  get participationPageCount(): number {
+    return Math.max(1, Math.ceil(this.filteredParticipations.length / this.participationPageSize));
+  }
+  get participationFiltersActive(): boolean {
+    return !!this.participationQuery.trim() || this.participationCategory !== null;
+  }
+  get allFilteredSelected(): boolean {
+    const filtered = this.filteredParticipations;
+    return filtered.length > 0 && filtered.every(item => this.selected.includes(item.participationId));
+  }
+  onParticipationQuery(event: Event): void {
+    this.participationQuery = (event.target as HTMLInputElement).value;
+    this.participationPage = 1;
+  }
+  onParticipationCategory(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.participationCategory = value || null;
+    this.participationPage = 1;
+  }
+  onParticipationPageSize(event: Event): void {
+    const size = Number((event.target as HTMLSelectElement).value);
+    if (this.participationPageSizes.includes(size)) this.participationPageSize = size;
+    this.participationPage = 1;
+  }
+  clearParticipationFilters(): void {
+    this.participationQuery = '';
+    this.participationCategory = null;
+    this.participationPage = 1;
+  }
+  participationPageChange(delta: number): void {
+    const next = this.participationPage + delta;
+    if (next < 1 || next > this.participationPageCount) return;
+    this.participationPage = next;
+  }
+  selectFiltered(checked: boolean): void {
+    if (this.busy || this.pending || this.result) return;
+    const ids = this.filteredParticipations.map(item => item.participationId);
+    this.selected = checked
+      ? [...new Set([...this.selected, ...ids])]
+      : this.selected.filter(id => !ids.includes(id));
+  }
+  private resetParticipationView(): void {
+    this.participationQuery = '';
+    this.participationCategory = null;
+    this.participationPage = 1;
+    this.participationPageSize = 5;
   }
   submit() {
     if (!this.allowed || this.busy || this.result) return;
@@ -125,7 +195,10 @@ export class ReceptionComponent {
     }
     this.busy = true; this.message = '';
     this.api.register(this.pending, this.key!).pipe(takeUntil(this.cancelled)).subscribe({
-      next: detail => { this.result = detail; this.pending = undefined; this.busy = false; },
+      next: detail => {
+        this.result = detail; this.pending = undefined; this.busy = false;
+        this.resultVisible = true; this.confirmVisible = false; this.confirmClosing = true;
+      },
       error: error => this.failure(error),
     });
   }
@@ -137,11 +210,33 @@ export class ReceptionComponent {
       error: error => this.failure(error),
     });
   }
-  newRegistration() { if (!this.busy && !this.pending) this.clear(); }
+  openResult(trigger?: HTMLButtonElement) {
+    if (this.result && !this.busy && !this.pending) {
+      this.resultTrigger = trigger;
+      this.resultVisible = true;
+    }
+  }
+  closeResult() {
+    if (this.busy || this.pending) return;
+    this.resultVisible = false;
+  }
+  restoreResultFocus(): void {
+    if (this.resultTrigger?.isConnected) this.resultTrigger.focus();
+    this.resultTrigger = undefined;
+  }
+  newRegistration() {
+    if (!this.busy && !this.pending) {
+      this.resultVisible = false;
+      this.clear();
+    }
+  }
   private clear() {
     this.confirmVisible = false;
+    this.resultVisible = false;
     this.busy = false; this.pending = undefined; this.key = undefined; this.result = undefined;
     this.applicant = undefined; this.selected = []; this.message = '';
+    this.resultTrigger = undefined;
+    this.resetParticipationView();
     this.form.reset(); this.form.enable(); this.identification.enable({ emitEvent: false });
   }
   private localDateTimeValue(date: Date): string {

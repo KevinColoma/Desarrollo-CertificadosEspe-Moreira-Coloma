@@ -6,6 +6,7 @@ package ec.edu.espe.sigi.certificates.core.repository.administration;
 
 import ec.edu.espe.sigi.certificates.core.dto.administration.AdministrativeCaseDTO.*;
 import ec.edu.espe.sigi.certificates.core.service.administration.AdministrativeCaseAccess.Scope;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
@@ -17,6 +18,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class JdbcAdministrativeCaseRepository implements AdministrativeCaseRepository {
     private final JdbcTemplate jdbc;
@@ -39,28 +41,70 @@ public class JdbcAdministrativeCaseRepository implements AdministrativeCaseRepos
             nullableLong(rs, "id_asignador"), time(rs, "fecha_asignacion"),
             time(rs, "fecha_inicio_atencion"), time(rs, "fecha_cierre"));
 
+    @Autowired
     public JdbcAdministrativeCaseRepository(DataSource source) {
-        jdbc = new JdbcTemplate(source);
+        this(new JdbcTemplate(source));
+    }
+
+    JdbcAdministrativeCaseRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
     }
 
     @Override
-    public long count(Scope scope) {
+    public long count(Scope scope, CaseFilter filter) {
         List<Object> args = new ArrayList<>();
-        String filter = scopeFilter(scope, "c", args);
-        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM CERTIFICADOS.CASO_ADMINISTRATIVO c WHERE 1 = 1"
-                + filter, Long.class, args.toArray());
+        String filterSql = scopeFilter(scope, "c", args) + caseFilter(filter, args);
+        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM CERTIFICADOS.CASO_ADMINISTRATIVO c"
+                + " JOIN CERTIFICADOS.PERSONA p ON p.id_persona = c.id_persona_solicitante WHERE 1 = 1"
+                + filterSql, Long.class, args.toArray());
         return total == null ? 0 : total;
     }
 
     @Override
-    public List<Case> list(Scope scope, int page, int size) {
+    public List<Case> list(Scope scope, int page, int size, CaseFilter filter) {
         List<Object> args = new ArrayList<>();
-        String filter = scopeFilter(scope, "c", args);
+        String filterSql = scopeFilter(scope, "c", args) + caseFilter(filter, args);
         args.add((long) page * size);
         args.add(size);
-        return jdbc.query(SELECT_CASE + " WHERE 1 = 1" + filter
+        return jdbc.query(SELECT_CASE + " WHERE 1 = 1" + filterSql
                 + " ORDER BY c.fecha_recepcion DESC, c.id_caso DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
                 CASE, args.toArray());
+    }
+
+    private static String caseFilter(CaseFilter filter, List<Object> args) {
+        if (filter == null) {
+            return "";
+        }
+        StringBuilder sql = new StringBuilder();
+        if (filter.state() != null) {
+            sql.append(" AND c.estado = ?");
+            args.add(filter.state());
+        }
+        if (filter.analystId() != null) {
+            sql.append(" AND c.id_analista = ?");
+            args.add(filter.analystId());
+        }
+        if (filter.from() != null) {
+            sql.append(" AND c.fecha_recepcion >= ?");
+            args.add(Timestamp.valueOf(filter.from().atStartOfDay()));
+        }
+        if (filter.to() != null) {
+            sql.append(" AND c.fecha_recepcion < ?");
+            args.add(Timestamp.valueOf(filter.to().plusDays(1).atStartOfDay()));
+        }
+        if (filter.query() != null) {
+            String escaped = filter.query().trim().toLowerCase(Locale.ROOT)
+                    .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            String pattern = "%" + escaped + "%";
+            sql.append(" AND (LOWER(COALESCE(c.asunto, ' ')) LIKE ? ESCAPE '\\'"
+                    + " OR LOWER(p.nombres || ' ' || p.apellidos) LIKE ? ESCAPE '\\'"
+                    + " OR LOWER(p.cedula) LIKE ? ESCAPE '\\' OR TO_CHAR(c.id_caso) = ?)");
+            args.add(pattern);
+            args.add(pattern);
+            args.add(pattern);
+            args.add(filter.query().trim());
+        }
+        return sql.toString();
     }
 
     @Override

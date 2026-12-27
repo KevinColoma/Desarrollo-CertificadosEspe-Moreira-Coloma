@@ -1,6 +1,6 @@
 /**
  * Archivo: QuickAccessDTO.java. Modulo: certificados.
- * Contratos del acceso rapido local: cuentas de desarrollo con su clave inicial configurada en el entorno.
+ * Contratos del acceso rapido local: cuentas de desarrollo para completar solo el usuario.
  */
 package ec.edu.espe.sigi.certificates.core.dto.identity;
 
@@ -11,7 +11,7 @@ public final class QuickAccessDTO {
     private QuickAccessDTO() {
     }
 
-    public record Account(String username, String displayName, String role, String roleLabel, String password) {
+    public record Account(String username, String displayName, String role, String roleLabel) {
     }
 
     public record Response(boolean enabled, List<Account> accounts) {

@@ -27,4 +27,5 @@ public final class AdministrativeCaseDTO {
     }
     public record Detail(Case caseInfo, String summary, List<Request> requests) {}
     public record Page(List<Case> content, long totalElements, int page, int size) {}
+    public record CaseFilter(String query, String state, Long analystId, LocalDate from, LocalDate to) {}
 }

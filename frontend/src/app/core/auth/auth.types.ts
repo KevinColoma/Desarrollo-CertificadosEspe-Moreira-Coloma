@@ -49,7 +49,6 @@ export interface QuickAccessAccount {
   displayName: string;
   role: string;
   roleLabel: string;
-  password?: string | null;
 }
 
 export const VIEW_OWN_PARTICIPATIONS = 'VIEW_OWN_PARTICIPATIONS';

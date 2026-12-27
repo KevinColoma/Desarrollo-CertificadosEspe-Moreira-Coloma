@@ -205,6 +205,21 @@ describe('ParticipationPortfolioComponent', () => {
     expect(request().request.params.keys().sort()).toEqual(['page', 'size', 'sort']);
   }));
 
+  it('applies text and year filters through the advanced search form', fakeAsync(() => {
+    request().flush(page([row]));
+    fixture.detectChanges();
+    component.advancedFilters.setValue({ query: '  proyecto ', year: 2025 });
+    component.applyAdvancedFilters();
+    const filtered = request();
+    expect(filtered.request.params.get('q')).toBe('proyecto');
+    expect(filtered.request.params.get('year')).toBe('2025');
+    filtered.flush(page([row]));
+    component.clearFilters();
+    const cleared = request();
+    expect(cleared.request.params.keys().sort()).toEqual(['page', 'size', 'sort']);
+    cleared.flush(page([row]));
+  }));
+
   it('recovers one out-of-range page after the remote total has fallen', fakeAsync(() => {
     request().flush(page([row], 65));
     fixture.detectChanges();

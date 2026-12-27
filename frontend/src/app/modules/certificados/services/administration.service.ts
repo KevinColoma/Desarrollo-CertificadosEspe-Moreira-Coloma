@@ -8,8 +8,8 @@ import { LocalSessionClient } from 'src/app/core/auth/local-session.client';
 import {
   AdminNotificationsOverview, AdminPermission, AdminRole, AdminUser, AuditPage, AvailablePerson,
   BackupView, Catalog, CatalogImportResult, CatalogItem, CreateUserRequest, ResetPasswordResult,
-  SignerCreateRequest, SignerPerson, SignerSummary, SystemOverview, SystemParameter, TemplateDetail,
-  TemplateSummary,
+  SignerCreateRequest, SignerPerson, SignerSummary, SignerUpdateRequest, SystemOverview, SystemParameter,
+  TemplateDetail, TemplateSummary,
 } from '../interfaces/administration.interface';
 
 @Injectable({ providedIn: 'root' })
@@ -84,6 +84,10 @@ export class AdministrationService {
 
   createSigner(request: SignerCreateRequest): Observable<SignerSummary> {
     return this.session.send('POST', '/private/admin/signers', request);
+  }
+
+  updateSigner(id: number, request: SignerUpdateRequest): Observable<SignerSummary> {
+    return this.session.send('PUT', `/private/admin/signers/${id}`, request);
   }
 
   deactivateSigner(id: number): Observable<SignerSummary> {

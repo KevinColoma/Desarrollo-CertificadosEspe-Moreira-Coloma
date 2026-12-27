@@ -7,8 +7,8 @@ import java.util.List;
 
 public interface AdministrativeCaseRepository {
     record Locked(String state, Long analystId, Long assignerId, LocalDateTime assignedAt, LocalDateTime startedAt) {}
-    long count(Scope scope);
-    List<Case> list(Scope scope, int page, int size);
+    long count(Scope scope, CaseFilter filter);
+    List<Case> list(Scope scope, int page, int size, CaseFilter filter);
     Detail detail(Scope scope, long caseId);
     Locked lock(Scope scope, long caseId);
     boolean lockEnabledAnalyst(long analystId);

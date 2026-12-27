@@ -6,6 +6,9 @@ import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/ro
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { DialogModule } from 'primeng/dialog';
+import { DropdownModule } from 'primeng/dropdown';
+import { InputTextModule } from 'primeng/inputtext';
+import { PaginatorModule } from 'primeng/paginator';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { AuthService } from 'src/app/core/service/auth.service';
@@ -49,7 +52,8 @@ describe('Bandejas administrativas H2', () => {
     api.analysts.and.returnValue(of([{ personId: 7603, name: 'Analista Uno' }, { personId: 7604, name: 'Analista Dos' }]));
     api.assign.and.returnValue(of(assigned)); api.start.and.returnValue(of(started));
     TestBed.configureTestingModule({
-      imports: [CommonModule, ReactiveFormsModule, ButtonModule, TagModule, DialogModule, NoopAnimationsModule],
+      imports: [CommonModule, ReactiveFormsModule, ButtonModule, TagModule, DialogModule, DropdownModule,
+        InputTextModule, PaginatorModule, NoopAnimationsModule],
       declarations: [AdministrativeCasesComponent],
       schemas: [NO_ERRORS_SCHEMA], // El editor de revisiones tiene su propia prueba focalizada.
       providers: [{ provide: AdministrativeCaseService, useValue: api }, { provide: AuthService, useValue: auth },
@@ -68,7 +72,7 @@ describe('Bandejas administrativas H2', () => {
   }
   afterEach(() => { fixture.destroy(); session.complete(); params.complete(); });
   it('el director carga bandeja, detalle y tres participaciones sin token del recibo', () => {
-    expect(api.list).toHaveBeenCalledWith(0, 20); expect(api.detail).toHaveBeenCalledWith(12000);
+    expect(api.list).toHaveBeenCalledWith(0, 20, jasmine.objectContaining({ query: null, state: null })); expect(api.detail).toHaveBeenCalledWith(12000);
     expect(component.detail?.requests.length).toBe(3);
     expect(fixture.nativeElement.textContent).toContain('Casos externos');
     expect(fixture.nativeElement.textContent).toContain('8303');
@@ -109,7 +113,7 @@ describe('Bandejas administrativas H2', () => {
     api.detail.and.returnValue(throwError(() => ({ status: 404 })));
     session.next({ revision: 3, permissions: [VIEW_ASSIGNED_EXTERNAL_CASES, START_ASSIGNED_EXTERNAL_CASE] });
     fixture.detectChanges();
-    expect(component.detail).toBeUndefined(); expect(component.cases).toBeUndefined();
+    expect(component.detail).toBeUndefined(); expect(component.cases?.content).toEqual([]);
     expect(fixture.nativeElement.textContent).not.toContain('Exdocente Demo');
     component.start(); expect(api.start).not.toHaveBeenCalled();
   });
@@ -154,7 +158,28 @@ describe('Bandejas administrativas H2', () => {
   it('la navegación y paginación usan rutas del mismo módulo y consultas al servidor', () => {
     component.open(12000); expect(router.navigate).toHaveBeenCalledWith(['/certificados/casos', 12000]);
     api.list.and.returnValue(of({ ...page(received), totalElements: 21 }));
-    component.load(); component.paginate(1); expect(api.list).toHaveBeenCalledWith(1, 20);
+    component.load(); component.onPageChange({ page: 1 });
+    expect(api.list.calls.mostRecent().args).toEqual([1, 20, jasmine.objectContaining({ query: null, state: null })]);
+  });
+  it('aplica filtros y pagina con tamaño configurable', () => {
+    api.list.calls.reset();
+    component.filterForm.setValue({ query: ' Demo ', state: 'EN_REVISION', analystId: 7603,
+      from: '2026-01-01', to: '2026-12-31' });
+    component.applyFilters();
+    expect(api.list).toHaveBeenCalledWith(0, 20, { query: 'Demo', state: 'EN_REVISION', analystId: 7603,
+      from: '2026-01-01', to: '2026-12-31' });
+    component.onPageChange({ page: 1, rows: 10 });
+    expect(api.list.calls.mostRecent().args).toEqual([1, 10, jasmine.objectContaining({ query: 'Demo' })]);
+    component.clearFilters();
+    expect(component.filtersActive).toBeFalse();
+    expect(api.list.calls.mostRecent().args).toEqual([0, 10,
+      { query: null, state: null, analystId: null, from: null, to: null }]);
+  });
+  it('refresca el detalle activo con una sola consulta al servidor', () => {
+    api.list.calls.reset(); api.detail.calls.reset();
+    component.refreshDetail();
+    expect(api.list).toHaveBeenCalledOnceWith(0, 20, jasmine.objectContaining({ query: null, state: null }));
+    expect(api.detail).toHaveBeenCalledOnceWith(12000);
   });
   function readyToClose() {
     const ready: AdministrativeCaseDetail = { ...started,
