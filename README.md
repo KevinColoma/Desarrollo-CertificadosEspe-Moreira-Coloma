@@ -278,7 +278,7 @@ cd frontend
 npm run build           # local configuration
 npm run build -- --configuration production
 npm run lint                                            # Angular ESLint
-npx ng test --watch=false --browsers=ChromeHeadlessCI   # 270 specs
+npx ng test --watch=false --browsers=ChromeHeadlessCI   # 271 specs
 ```
 
 PDF digital signing uses BouncyCastle 1.87 (`bcprov-jdk18on`, `bcpkix-jdk18on`) over
