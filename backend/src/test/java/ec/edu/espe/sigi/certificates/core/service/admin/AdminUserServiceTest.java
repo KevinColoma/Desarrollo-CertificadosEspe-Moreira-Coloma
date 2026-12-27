@@ -301,4 +301,113 @@ class AdminUserServiceTest {
             SecurityContextHolder.clearContext();
         }
     }
+
+    @Test
+    void listUsersAvailablePersonsAndPermissionsDelegate() {
+        when(repository.findUsers()).thenReturn(List.of(new AdminUserRepository.UserRow(1L, 7606L,
+                "Administrador", "ADMIN-SISTEMA", null, "admin", "ACTIVO", false, 0, null, null, List.of())));
+        when(repository.findAvailablePersons("ana")).thenReturn(List.of());
+        when(repository.findPermissions()).thenReturn(List.of(
+                new AdminUserDTO.PermissionView(17L, "ADMIN_PANEL", "Administración", "ACTIVO")));
+
+        assertEquals(1, service.listUsers().size());
+        assertTrue(service.availablePersons("ana").isEmpty());
+        assertEquals(1, service.listPermissions().size());
+    }
+
+    @Test
+    void createUserRejectsInvalidPersonDataUsernameAndPassword() {
+        assertThrows(BusinessException.class, () -> service.createUser(null, "admin", "ip"));
+        assertThrows(BusinessException.class, () -> service.createUser(
+                new AdminUserDTO.CreateUserRequest(null, "usuario", "Demo2026*", true, List.of()), "admin", "ip"));
+        when(repository.personExists(7506L)).thenReturn(false);
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.createUser(new AdminUserDTO.CreateUserRequest(7506L, "usuario.uno", "Demo2026*", true,
+                        List.of()), "admin", "ip"));
+        when(repository.personExists(7505L)).thenReturn(true);
+        when(repository.personAlreadyHasUser(7505L)).thenReturn(false);
+        when(accounts.usernameExists("usuario.dos", null)).thenReturn(true);
+        assertThrows(BusinessException.class, () -> service.createUser(new AdminUserDTO.CreateUserRequest(
+                7505L, "usuario.dos", "Demo2026*", true, List.of()), "admin", "ip"));
+        when(accounts.usernameExists("usuario.tres", null)).thenReturn(false);
+        assertThrows(BusinessException.class, () -> service.createUser(new AdminUserDTO.CreateUserRequest(
+                7505L, "usuario.tres", " ", true, List.of()), "admin", "ip"));
+        when(repository.roleExists(99L)).thenReturn(false);
+        assertThrows(BusinessException.class, () -> service.createUser(new AdminUserDTO.CreateUserRequest(
+                7505L, "usuario.tres", "Demo2026*", true, List.of(99L)), "admin", "ip"));
+    }
+
+    @Test
+    void updateRolesAndStatusCoverValidationAndNotFoundBranches() {
+        assertThrows(BusinessException.class, () -> service.updateStatus(5L, "OTRO", "admin", "ip"));
+        when(accounts.findById(5L)).thenReturn(Optional.empty());
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.updateStatus(5L, "ACTIVO", "admin", "ip"));
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.updateRoles(5L, List.of(), "admin", "ip"));
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.resetPassword(5L, "Nueva123*", "admin", "ip"));
+
+        when(accounts.findById(6L)).thenReturn(Optional.of(account(6L, 7102L, "otro.usuario")));
+        when(accounts.updateStatus(eq(6L), eq("ACTIVO"), any(java.time.LocalDateTime.class))).thenReturn(0);
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.updateStatus(6L, "ACTIVO", "admin", "ip"));
+        when(accounts.updatePassword(eq(6L), anyString(), eq(true))).thenReturn(0);
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.resetPassword(6L, "Nueva123*", "admin", "ip"));
+
+        when(repository.findUsers()).thenReturn(List.of(new AdminUserRepository.UserRow(6L, 7102L,
+                "Persona", "ID", null, "otro.usuario", "ACTIVO", false, 0, null, null, List.of())));
+        assertEquals("otro.usuario", service.updateRoles(6L, null, "admin", "ip").username());
+    }
+
+    @Test
+    void createRoleAndListRolesHandleInvalidInputsAndNullAssignments() {
+        assertThrows(BusinessException.class, () -> service.createRole(null, "admin", "ip"));
+        assertThrows(BusinessException.class, () -> service.createRole(
+                new AdminUserDTO.CreateRoleRequest("SOPORTE", "x".repeat(256)), "admin", "ip"));
+        when(repository.findPermissions()).thenReturn(List.of());
+        when(repository.countAssignmentsByRole()).thenReturn(null);
+        when(repository.findRoles()).thenReturn(List.of(
+                new AdminUserRepository.RoleRow(1L, "DOCENTE", "Docente", List.of())));
+        assertEquals(0L, service.listRoles().get(0).assignedPersons());
+    }
+
+    @Test
+    void updateRolePermissionsRejectsInvalidInputsAndProtectsSuperAdmin() {
+        when(repository.roleExists(1L)).thenReturn(true);
+        when(repository.findPermissions()).thenReturn(List.of(
+                new AdminUserDTO.PermissionView(17L, "ADMIN_PANEL", "Administración", "ACTIVO")));
+        when(repository.findRoles()).thenReturn(List.of(
+                new AdminUserRepository.RoleRow(1L, "DOCENTE", "Docente", List.of()),
+                new AdminUserRepository.RoleRow(6L, "SUPERADMIN", "Superadmin", List.of(17L))));
+        assertThrows(BusinessException.class, () -> service.updateRolePermissions(1L, null, "admin", "ip"));
+        when(repository.permissionExists(99L)).thenReturn(false);
+        assertThrows(BusinessException.class, () -> service.updateRolePermissions(1L, List.of(99L), "admin", "ip"));
+
+        when(repository.roleExists(6L)).thenReturn(true);
+        when(repository.permissionExists(17L)).thenReturn(true);
+        assertThrows(BusinessException.class, () -> service.updateRolePermissions(6L, List.of(17L), "admin", "ip"));
+
+        var principal = new LocalPrincipal("admin", 7606L, "Administrador", null, List.of("SUPERADMIN"),
+                List.of("ADMIN_PANEL"), false);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+        try {
+            when(repository.permissionExists(18L)).thenReturn(true);
+            assertThrows(BusinessException.class, () -> service.updateRolePermissions(6L, List.of(18L), "admin", "ip"));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void nonSuperAdminCannotManageSuperAdminAccounts() {
+        var target = new UserAccount(7L, 7103L, "super.otro", "Super Otro", null,
+                encoder.encode("Demo123*"), UserAccount.STATUS_ACTIVE, false, 0, null,
+                List.of("SUPERADMIN"), List.of("ADMIN_PANEL"));
+        when(accounts.findById(7L)).thenReturn(Optional.of(target));
+        assertThrows(BusinessException.class, () -> service.updateStatus(7L, "ACTIVO", "admin", "ip"));
+    }
+
 }

@@ -209,4 +209,127 @@ describe('AdministrationComponent', () => {
     expect(service.createUser).not.toHaveBeenCalled();
     expect(component.feedbackError).toContain('Completa persona');
   });
+
+  it('runs user, role and permission actions', () => {
+    const component = fixture.componentInstance;
+    service.updateUserRoles.and.returnValue(of(user as never));
+    component.openRolesDialog(user as never);
+    component.userRolesForm.controls.roleIds.setValue([6]);
+    component.saveUserRoles();
+    expect(service.updateUserRoles).toHaveBeenCalledWith(1, [6]);
+    expect(component.rolesDialogVisible).toBeFalse();
+
+    service.updateUserStatus.and.returnValue(of(user as never));
+    component.toggleUserStatus(user as never);
+    expect(service.updateUserStatus).toHaveBeenCalledWith(1, 'INACTIVO');
+
+    service.resetPassword.and.returnValue(of({ username: 'admin', temporaryPassword: 'Temp123*' } as never));
+    component.resetUserPassword(user as never);
+    expect(component.feedbackSuccess).toContain('Temp123*');
+
+    service.availablePersons.and.returnValue(of([]));
+    component.personSearch = 'nadie';
+    component.searchPersons();
+    expect(component.feedbackError).toContain('No hay personas');
+    service.availablePersons.and.returnValue(of([{ personId: 7505, identification: 'ID', fullName: 'Ana Pérez' } as never]));
+    component.searchPersons();
+    expect(component.userForm.controls.personId.value).toBe(7505);
+
+    service.updateRolePermissions.and.returnValue(of(role as never));
+    component.roleEditForm.controls.permissionIds.setValue([17]);
+    component.saveRolePermissions();
+    expect(component.feedbackError).toContain('Selecciona un rol');
+    component.roleEditForm.controls.roleId.setValue(6);
+    component.saveRolePermissions();
+    expect(service.updateRolePermissions).toHaveBeenCalledWith(6, [17]);
+    expect(component.feedbackSuccess).toContain('Permisos del rol');
+  });
+
+  it('runs signer, template, catalog, parameter, audit and backup actions', () => {
+    const component = fixture.componentInstance;
+    service.signerPersons.and.returnValue(of([{ personId: 7606, identification: 'ID', fullName: 'Patricia' } as never]));
+    component.signerSearch = 'Patricia';
+    component.searchSignerPersons();
+    expect(component.signerForm.controls.personId.value).toBe(7606);
+    component.onSignerFileSelected({ target: { files: [] } } as unknown as Event);
+    component.onSignerFileSelected({ target: { files: [{ type: 'text/plain', size: 10 }] } } as unknown as Event);
+    expect(component.feedbackError).toContain('PNG o JPEG');
+    component.onSignerFileSelected({ target: { files: [{ type: 'image/png', size: 6 * 1024 * 1024 }] } } as unknown as Event);
+    expect(component.feedbackError).toContain('5 MB');
+    component.createSigner();
+    expect(component.feedbackError).toContain('Selecciona persona');
+    component.signerForm.setValue({ personId: 7606, position: 'Directora', startDate: '2026-01-01',
+      contentType: 'image/png', imageBase64: 'AAA' });
+    service.createSigner.and.returnValue(of({ personName: 'Patricia' } as never));
+    component.createSigner();
+    expect(component.feedbackSuccess).toContain('Patricia');
+    service.deactivateSigner.and.returnValue(of({} as never));
+    component.deactivateSigner({ id: 1 } as never);
+    expect(component.feedbackSuccess).toContain('Vigencia del firmante');
+
+    component.selectedTemplateId = 1;
+    component.templateForm.setValue({ version: '', content: '' });
+    component.saveTemplate();
+    expect(component.feedbackError).toContain('obligatorios');
+    component.templateForm.setValue({ version: 'v7', content: '<p>{{content}}</p>' });
+    service.updateTemplate.and.returnValue(of({ code: 'CERTIFICADO_INVESTIGACION', version: 'v7' } as never));
+    component.saveTemplate();
+    expect(component.feedbackSuccess).toContain('v7');
+
+    const catalog = component.catalogs[0];
+    component.selectedCatalog = catalog;
+    component.editingItemId = null;
+    component.catalogForm.setValue({ code: 'nuevo', value: 'Valor', order: 2, status: 'ACTIVO' });
+    service.upsertCatalogItem.and.returnValue(of(catalog as never));
+    component.saveCatalogItem();
+    expect(service.upsertCatalogItem).toHaveBeenCalled();
+    component.editCatalogItem(catalog.items[0] as never);
+    expect(component.catalogForm.controls.code.disabled).toBeTrue();
+    service.updateCatalogItem.and.returnValue(of(catalog as never));
+    component.catalogForm.controls.value.setValue('Otro');
+    component.saveCatalogItem();
+    expect(service.updateCatalogItem).toHaveBeenCalled();
+    component.cancelItemEdit();
+    expect(component.editingItemId).toBeNull();
+    component.importForm.setValue({ csv: '' });
+    component.importCatalog();
+    expect(component.feedbackError).toContain('CSV');
+    component.importForm.setValue({ csv: 'CODIGO,VALOR' });
+    service.importCatalogCsv.and.returnValue(of({ inserted: 1, updated: 2, total: 3 } as never));
+    component.importCatalog();
+    expect(component.feedbackSuccess).toContain('Importación completada');
+
+    component.selectedCatalog = null;
+    component.saveCatalogItem();
+    component.importCatalog();
+
+    const parameter = component.parameters[0];
+    component.onParameterInput(parameter.key, { target: { value: 'CERTX' } } as unknown as Event);
+    component.onParameterBooleanChange('OTRO', 'true');
+    service.updateParameter.and.returnValue(of({ ...parameter, key: 'CERTIFICADO_PREFIJO', value: 'CERTX' } as never));
+    component.saveParameter(parameter);
+    expect(service.updateParameter).toHaveBeenCalledWith('CERTIFICADO_PREFIJO', 'CERTX');
+    expect(component.feedbackSuccess).toContain('actualizada');
+
+    component.auditPage = { items: [], page: 1, size: 20, totalElements: 40, totalPages: 2 };
+    component.auditPageIndex = 1;
+    component.auditPrevious();
+    expect(service.audit).toHaveBeenCalled();
+    component.auditPageIndex = 0;
+    component.auditNext();
+    component.auditPage = null;
+    component.auditNext();
+
+    service.generateBackup.and.returnValue(of({ id: 9, fileName: 'respaldo.zip', sizeBytes: 2048 } as never));
+    component.generateBackup();
+    expect(component.feedbackSuccess).toContain('respaldo.zip');
+    service.downloadBackup.and.returnValue(of(new Blob(['x']) as never));
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:respaldo');
+    spyOn(URL, 'revokeObjectURL');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+    component.downloadBackup({ id: 9, fileName: 'respaldo.zip', sizeBytes: 10, generatedAt: '', username: null,
+      status: 'GENERADO', observation: null });
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:respaldo');
+  });
+
 });

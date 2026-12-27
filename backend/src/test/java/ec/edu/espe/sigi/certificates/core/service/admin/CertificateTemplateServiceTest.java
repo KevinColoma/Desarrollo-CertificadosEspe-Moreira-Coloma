@@ -86,4 +86,38 @@ class CertificateTemplateServiceTest {
         verify(audit).record("admin", null, "PLANTILLA_ACTUALIZADA", "PLANTILLA_CERTIFICADO", "1",
                 "Versión v7", "127.0.0.1");
     }
+
+    @Test
+    void listExistsDetailAndValidationBranches() {
+        var summary = new TemplateDTO.Summary(1L, "CERTIFICADO_INVESTIGACION", "Certificado", "v6", "ACTIVA",
+                null, null, "admin", 10L);
+        when(repository.findAll()).thenReturn(java.util.List.of(summary));
+        assertEquals(1, service.list().size());
+        assertTrue(service.existsTemplateCode("certificado_investigacion"));
+        assertFalse(service.existsTemplateCode("OTRA"));
+        assertFalse(service.existsTemplateCode(null));
+
+        when(repository.findById(9L)).thenReturn(Optional.empty());
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.detail(9L));
+
+        assertThrows(BusinessException.class, () -> service.update(1L, null, "admin", "ip"));
+        assertThrows(BusinessException.class, () -> service.update(1L,
+                new TemplateDTO.UpdateRequest(" ", VALID), "admin", "ip"));
+        assertThrows(BusinessException.class, () -> service.update(1L,
+                new TemplateDTO.UpdateRequest("x".repeat(31), VALID), "admin", "ip"));
+        assertThrows(BusinessException.class, () -> service.update(1L,
+                new TemplateDTO.UpdateRequest("v7", "   "), "admin", "ip"));
+        assertThrows(BusinessException.class, () -> service.update(1L,
+                new TemplateDTO.UpdateRequest("v7", "x".repeat(150_001)), "admin", "ip"));
+        when(repository.updateContent(1L, "v7", VALID, "admin")).thenReturn(0);
+        assertThrows(ec.edu.espe.sigi.certificates.core.exception.ResourceNotFoundException.class,
+                () -> service.update(1L, new TemplateDTO.UpdateRequest("v7", VALID), "admin", "ip"));
+
+        service.refresh();
+        when(repository.findActive()).thenReturn(Optional.of(new TemplateDTO.Detail(1L, "C", "N", "v7", "ACTIVA",
+                null, null, "admin", VALID)));
+        assertEquals(VALID, service.activeTemplateHtml());
+    }
+
 }
